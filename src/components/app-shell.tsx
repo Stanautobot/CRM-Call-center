@@ -49,9 +49,9 @@ export async function AppShell({
           </nav>
           <div className="ml-auto flex items-center gap-3">
             <LanguageSwitcher current={locale} label={t.common.language} />
-            <span className="text-sm text-slate-600" data-testid="current-user" title={`${user.name} · ${t.roles[user.role]}`}>
+            <Link href="/account" className="text-sm text-slate-600 hover:underline" data-testid="current-user" title={`${t.account.title}: ${user.name} · ${t.roles[user.role]}`}>
               {user.name} <span className="hidden xl:inline">· {t.roles[user.role]}</span>
-            </span>
+            </Link>
             <form action={logout}>
               <Button variant="outline" type="submit">
                 {t.nav.logout}

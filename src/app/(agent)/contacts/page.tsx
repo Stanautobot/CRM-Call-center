@@ -13,10 +13,11 @@ import { callButtonLabels } from "@/components/calls/labels";
 import { contactName, searchContacts } from "@/modules/contacts/search";
 import { marketingCallAllowed } from "@/modules/contacts/consent";
 
-export default async function ContactsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function ContactsPage({ searchParams }: { searchParams: Promise<{ q?: string; erased?: string }> }) {
   const user = await requireRole("AGENT", "SUPERVISOR", "ADMIN");
   const { t } = await getDictionary();
-  const q = (await searchParams).q ?? "";
+  const sp = await searchParams;
+  const q = sp.q ?? "";
   const found = await searchContacts(q, 50);
   const contacts = await prisma.contact.findMany({
     where: { id: { in: found.map((c) => c.id) } },
@@ -35,6 +36,11 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
           + {t.contacts.new}
         </Link>
       </div>
+      {sp.erased === "1" && (
+        <p role="status" className="mb-4 rounded-md bg-green-50 px-4 py-2 text-sm text-green-800" data-testid="erased">
+          {t.privacy.done}
+        </p>
+      )}
       <form className="mb-4 flex gap-2" role="search">
         <Input name="q" defaultValue={q} placeholder={t.contacts.search} aria-label={t.contacts.search} autoFocus />
         <Button type="submit">{t.contacts.searchButton}</Button>

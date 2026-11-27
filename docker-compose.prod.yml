@@ -1,0 +1,94 @@
+name: crm-prod
+
+# Produktion: docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+# Anleitung: README → „Deployment (VPS in Deutschland)“
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt}
+      POSTGRES_DB: crm
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crm"]
+      interval: 5s
+      retries: 20
+    # bewusst KEIN Port nach außen
+
+  app:
+    build: .
+    image: crm-call-center:latest
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://crm:${POSTGRES_PASSWORD}@db:5432/crm?schema=public
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET fehlt}
+      AUTH_URL: https://${DOMAIN:?DOMAIN fehlt}
+      AUTH_TRUST_HOST: "true"
+      CRON_SECRET: ${CRON_SECRET:?CRON_SECRET fehlt}
+      DEFAULT_PHONE_COUNTRY: DE
+      TZ: Europe/Berlin
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL fehlt}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: crm
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: crm
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+      TZ: Europe/Berlin
+    volumes:
+      - ./backups:/backups
+      - ./deploy/backup.sh:/backup.sh:ro
+    entrypoint: ["sh", "/backup.sh"]
+
+  cron:
+    image: curlimages/curl:8.10.1
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      CRON_SECRET: ${CRON_SECRET}
+    # Löschfristen: 10 min nach Start, danach alle 24 h
+    entrypoint:
+      - sh
+      - -c
+      - |
+        sleep 600
+        while true; do
+          curl -fsS -X POST -H "Authorization: Bearer $$CRON_SECRET" http://app:3000/api/internal/retention && echo
+          sleep 86400
+        done
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

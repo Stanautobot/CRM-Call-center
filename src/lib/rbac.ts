@@ -8,6 +8,7 @@ const RULES: { prefix: string; roles: Role[] }[] = [
   { prefix: "/import", roles: ["SUPERVISOR", "ADMIN"] },
   { prefix: "/dialer", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/deals", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
+  { prefix: "/account", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/agent", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/contacts", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/calls", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
@@ -15,7 +16,8 @@ const RULES: { prefix: string; roles: Role[] }[] = [
   { prefix: "/kb", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
 ];
 
-export const PUBLIC_PATHS = ["/login", "/api/auth"];
+// /api/internal/* prüft selbst ein Secret (Cron), daher ohne Login erreichbar
+export const PUBLIC_PATHS = ["/login", "/api/auth", "/api/internal"];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));

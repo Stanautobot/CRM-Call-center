@@ -15,6 +15,7 @@ import { contactName } from "@/modules/contacts/search";
 import { marketingCallAllowed } from "@/modules/contacts/consent";
 import { slaState } from "@/modules/tickets/sla";
 import { PriorityBadge, SlaBadge } from "@/components/tickets/sla-badge";
+import { EraseForm } from "@/components/privacy/erase-form";
 
 export default async function ContactPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireRole("AGENT", "SUPERVISOR", "ADMIN");
@@ -98,6 +99,15 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
               ))}
             </ul>
           </div>
+          {user.role !== "AGENT" && (
+            <div className="space-y-2 border-t pt-3" data-testid="privacy">
+              <p className="text-slate-500">{t.privacy.title}</p>
+              <a href={`/api/contacts/${contact.id}/export`} className="block text-sm underline" data-testid="privacy-export">
+                ⬇ {t.privacy.export}
+              </a>
+              {user.role === "ADMIN" && <EraseForm contactId={contact.id} labels={t.privacy} />}
+            </div>
+          )}
         </Card>
 
         <div className="space-y-4 lg:col-span-2">
