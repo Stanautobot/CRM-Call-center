@@ -56,6 +56,23 @@ enum ContactSource {
   WHATSAPP
 }
 
+/// Status eines Leads aus Sicht des Vertriebs (Startseite Agent). Wird durch Anrufergebnisse
+/// automatisch gesetzt und kann vom Agenten manuell geändert werden (Verlauf im Audit-Log).
+enum LeadStatus {
+  NEW
+  IN_PROGRESS
+  NO_ANSWER
+  CALLBACK
+  INTERESTED
+  MEETING_SCHEDULED
+  OFFER_SENT
+  EMAIL_SENT
+  WON
+  NOT_INTERESTED
+  WRONG_NUMBER
+  DO_NOT_CALL
+}
+
 enum ConsentType {
   CALLS
   MARKETING
@@ -214,22 +231,25 @@ model Company {
 }
 
 model Contact {
-  id        String        @id @default(cuid())
-  firstName String?
-  lastName  String?
-  email     String?
-  locale    Locale        @default(de)
-  isB2C     Boolean       @default(true) // B2C: Werbeanrufe nur mit ausdrücklicher Einwilligung (UWG §7)
-  source    ContactSource @default(MANUAL)
-  sourceRef String? // z. B. Partnername, Dateiname, Formular-URL
-  notes     String?
-  companyId String?
-  company   Company?      @relation(fields: [companyId], references: [id])
-  ownerId   String?
-  owner     User?         @relation("ContactOwner", fields: [ownerId], references: [id])
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  deletedAt DateTime? // DSGVO: Soft-Delete vor endgültiger Löschung
+  id            String        @id @default(cuid())
+  firstName     String?
+  lastName      String?
+  email         String?
+  locale        Locale        @default(de)
+  isB2C         Boolean       @default(true) // B2C: Werbeanrufe nur mit ausdrücklicher Einwilligung (UWG §7)
+  source        ContactSource @default(MANUAL)
+  sourceRef     String? // z. B. Partnername, Dateiname, Formular-URL
+  notes         String?
+  companyId     String?
+  company       Company?      @relation(fields: [companyId], references: [id])
+  ownerId       String?
+  owner         User?         @relation("ContactOwner", fields: [ownerId], references: [id])
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  deletedAt     DateTime? // DSGVO: Soft-Delete vor endgültiger Löschung
+  leadStatus    LeadStatus    @default(NEW)
+  leadStatusAt  DateTime?
+  lastContactAt DateTime? // letzter Anruf / E-Mail / SMS / WhatsApp
 
   phones          Phone[]
   consents        Consent[]
@@ -241,6 +261,8 @@ model Contact {
 
   @@index([lastName, firstName])
   @@index([email])
+  @@index([ownerId, leadStatus])
+  @@index([leadStatus])
 }
 
 model Phone {

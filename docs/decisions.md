@@ -96,6 +96,18 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
 - **Löschung (Art. 17):** Kontakt, Nummern, Einwilligungen, Aufgaben, Deals, Kampagneneinträge werden gelöscht; Anrufe/Tickets anonymisiert. Nummern bleiben standardmäßig auf der Sperrliste (Art. 17 Abs. 3) — **juristisch prüfen lassen**.
 - **Aufbewahrungsfristen (Vorschlag):** Anrufe 24 Monate (danach anonymisiert), Audit-Log 24, Statusverlauf 12, inaktive Kontakte 24 Monate — **mit Datenschutzbeauftragtem abstimmen**.
 
+## Startseite Agent nach Entwurf (2026-11-27)
+
+- **Lead-Status** (`Contact.leadStatus`) ist neu und ergänzt — ersetzt nicht — Anrufergebnisse, Kampagnen-Einträge und Deals. Er wird gesetzt
+  - automatisch beim Anrufabschluss (nicht erreicht/besetzt/Mailbox → „Nicht erreicht“, Rückruf → „Rückruf“, kein Interesse, falsche Nummer, nicht anrufen, Erfolg → „Gewonnen“, Gespräch → „In Bearbeitung“; Support-Ergebnisse ändern ihn nicht),
+  - manuell im Dropdown (Verlauf im Audit-Log, Aktion `lead_status`). „Nicht anrufen“ setzt **alle** Nummern des Kontakts auf die Sperrliste, „Rückruf“ legt eine Aufgabe beim Betreuer an.
+  - Bestandsdaten: Migration leitet den Status aus dem letzten Anruf bzw. Deal (Angebot/Gewonnen) und der Sperrliste ab.
+- **„Meine Leads“** = Kontakte mit Betreuer = angemeldeter Agent. Supervisor/Admin sehen alle (mit Spalte „Betreuer“).
+- **Kacheln** wie im Entwurf: Neue Leads, Nicht erreicht, Rückruf, Angebot gesendet, E-Mail gesendet. Weitere Status (Interessiert, Termin, Gewonnen …) über Reiter „Leads“.
+- **Kontaktaktionen:** Anrufen (bestehender Ablauf inkl. Sperrliste/Einwilligung), E-Mail (`mailto:`; setzt „E-Mail gesendet“, wenn der Lead noch neu/in Bearbeitung/nicht erreicht war), SMS (`sms:`), WhatsApp (`wa.me`). SMS/WhatsApp werden **nicht** aus dem CRM versendet, sondern im Programm des Agenten geöffnet — Versand/Empfang im CRM braucht einen Anbieter (später). Gesperrte Nummern: Anrufen/SMS/WhatsApp deaktiviert. B2C ohne Einwilligung: Rückfrage (UWG §7 gilt auch für E-Mail/SMS/Messenger). Jede Aktion wird protokolliert und setzt „letzter Kontakt“.
+- **Datenschutz-Hinweis WhatsApp:** Beim Öffnen von `wa.me` geht die Nummer an WhatsApp/Meta. Vor dem Livegang mit dem Datenschutzbeauftragten klären, ob/wie WhatsApp genutzt werden darf.
+- Eingangsfeld „Nummer des Anrufers“ und Rückruf-Termine bleiben auf der Startseite (Eingang aufklappbar, Termin unter dem Status).
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

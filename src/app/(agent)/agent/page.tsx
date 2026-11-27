@@ -1,112 +1,63 @@
 import Link from "next/link";
-import { prisma } from "@/lib/db";
+import { LeadStatus } from "@prisma/client";
 import { requireRole } from "@/lib/session";
-import { fmt, getDictionary } from "@/i18n";
-import { dateTimeFormatter } from "@/lib/format";
+import { getDictionary } from "@/i18n";
 import { AppShell } from "@/components/app-shell";
-import { Card, CardTitle } from "@/components/ui/card";
-import { StatusSwitcher } from "@/components/calls/status-switcher";
 import { InboundLookup } from "@/components/calls/inbound-lookup";
-import { CallButton } from "@/components/calls/call-button";
-import { callButtonLabels, inboundLabels } from "@/components/calls/labels";
-import { formatPhone } from "@/lib/phone";
-import { marketingCallAllowed } from "@/modules/contacts/consent";
-import { slaState } from "@/modules/tickets/sla";
-import { PriorityBadge, SlaBadge } from "@/components/tickets/sla-badge";
+import { inboundLabels } from "@/components/calls/labels";
+import { AgentHeader } from "@/components/leads/agent-header";
+import { LeadTable, isLeadStatus } from "@/components/leads/lead-table";
+import { LEAD_BUCKETS, leadCounts, listLeads } from "@/modules/leads/status";
+import { agentContext } from "@/modules/leads/agent-context";
+import { cn } from "@/lib/cn";
 
-export default async function AgentPage({ searchParams }: { searchParams: Promise<{ forbidden?: string }> }) {
+type SP = { forbidden?: string; status?: string; page?: string };
+
+export default async function AgentHome({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireRole("AGENT", "SUPERVISOR", "ADMIN");
   const { t, locale } = await getDictionary();
-  const [me, activeCalls, tasks, tickets] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: user.id } }),
-    prisma.call.count({ where: { agentId: user.id, state: "IN_PROGRESS" } }),
-    prisma.task.findMany({
-      where: { assigneeId: user.id, status: "OPEN" },
-      orderBy: { dueAt: "asc" },
-      take: 10,
-      include: { contact: { include: { phones: { orderBy: { isPrimary: "desc" }, take: 1 }, consents: true } } },
-    }),
-    prisma.ticket.findMany({
-      where: { assigneeId: user.id, status: { notIn: ["RESOLVED", "CLOSED"] } },
-      orderBy: [{ priority: "asc" }, { slaDueAt: "asc" }],
-      take: 10,
-    }),
-  ]);
-  const dnc = new Set(
-    (await prisma.doNotCall.findMany({ where: { e164: { in: tasks.flatMap((x) => x.contact?.phones.map((p) => p.e164) ?? []) } } })).map((d) => d.e164),
-  );
-  const dt = dateTimeFormatter(locale);
-  const now = Date.now();
+  const sp = await searchParams;
+  const ctx = await agentContext(user);
+  const status: LeadStatus = isLeadStatus(sp.status, LEAD_BUCKETS) ? sp.status : "NEW";
+  const page = Number(sp.page) || 1;
+  const [counts, data] = await Promise.all([leadCounts(ctx.scope), listLeads(ctx.scope, { status, page })]);
 
   return (
-    <AppShell user={user} forbidden={(await searchParams).forbidden === "1"}>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{fmt(t.agent.welcome, { name: me.name })}</h1>
-        <StatusSwitcher status={me.status} hasActiveCall={activeCalls > 0} labels={{ ...t.statusSwitch, status: t.status }} />
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card className="md:col-span-2">
-          <CardTitle>{t.inbound.title}</CardTitle>
-          <InboundLookup labels={inboundLabels(t)} disabled={activeCalls > 0} />
-        </Card>
-        <Card>
-          <CardTitle>{t.agent.myTasks}</CardTitle>
-          {tasks.length === 0 && <p className="text-sm text-slate-400">{t.common.empty}</p>}
-          <ul className="divide-y text-sm">
-            {tasks.map((task) => {
-              const phone = task.contact?.phones[0];
-              const overdue = task.dueAt.getTime() < now;
-              return (
-                <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <span>
-                    {task.contactId ? (
-                      <Link href={`/contacts/${task.contactId}`} className="hover:underline">
-                        {task.title}
-                      </Link>
-                    ) : (
-                      task.title
-                    )}
-                    <span className={overdue ? "block text-xs text-red-600" : "block text-xs text-slate-500"}>
-                      {dt.format(task.dueAt)} {overdue && `· ${t.agent.overdue}`}
-                    </span>
-                  </span>
-                  {phone && task.contact && (
-                    <CallButton
-                      e164={phone.e164}
-                      display={formatPhone(phone.e164)}
-                      contactId={task.contactId}
-                      blocked={dnc.has(phone.e164)}
-                      noConsent={!marketingCallAllowed(task.contact)}
-                      labels={callButtonLabels(t)}
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-        <Card>
-          <CardTitle>{t.agent.myTickets}</CardTitle>
-          {tickets.length === 0 && <p className="text-sm text-slate-400">{t.common.empty}</p>}
-          <ul className="divide-y text-sm">
-            {tickets.map((ticket) => {
-              const st = slaState(ticket);
-              return (
-                <li key={ticket.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <Link href={`/tickets/${ticket.id}`} className="hover:underline">
-                    <span className="mr-2 font-mono text-xs text-slate-500">#{ticket.number}</span>
-                    {ticket.subject}
-                  </Link>
-                  <span className="flex items-center gap-1">
-                    <SlaBadge state={st} label={t.slaState[st]} />
-                    <PriorityBadge priority={ticket.priority} />
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      </div>
+    <AppShell user={user} forbidden={sp.forbidden === "1"}>
+      <AgentHeader t={t} name={ctx.me.name} status={ctx.me.status} hasActiveCall={ctx.hasActiveCall} active="home" openTickets={ctx.openTickets} />
+
+      <details className="mb-5 rounded-lg border border-slate-200 bg-white p-3" open>
+        <summary className="cursor-pointer text-sm font-medium text-slate-700">📞 {t.home.inbound}</summary>
+        <div className="mt-3">
+          <InboundLookup labels={inboundLabels(t)} disabled={ctx.hasActiveCall} />
+        </div>
+      </details>
+
+      <ul className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" data-testid="lead-buckets">
+        {LEAD_BUCKETS.map((b) => (
+          <li key={b}>
+            <Link
+              href={`/agent?status=${b}`}
+              aria-current={status === b ? "page" : undefined}
+              data-bucket={b}
+              className={cn(
+                "flex items-baseline justify-between rounded-lg border px-3 py-2 text-sm hover:bg-slate-50",
+                status === b ? "border-slate-900 bg-white ring-1 ring-slate-900" : "border-slate-200 bg-white",
+              )}
+            >
+              <span>{t.leadStatus[b]}</span>
+              <span className="text-lg font-semibold tabular-nums" data-testid={`bucket-${b}`}>
+                {counts[b] ?? 0}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      <h2 className="mb-2 text-lg font-semibold" data-testid="lead-table-title">
+        {t.leadStatus[status]} ({data.total})
+      </h2>
+      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} pageHref={(p) => `/agent?status=${status}&page=${p}`} />
     </AppShell>
   );
 }

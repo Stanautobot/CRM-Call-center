@@ -4,6 +4,7 @@ import { normalizePhone } from "@/lib/phone";
 import { audit } from "@/lib/audit";
 import { getTelephony } from "@/telephony";
 import { formatDialNumber } from "@/telephony/dial";
+import { applyCallToLead } from "@/modules/leads/status";
 import { marketingCallAllowed } from "@/modules/contacts/consent";
 import { applyCallToCampaign } from "@/modules/campaigns/queue";
 import { changeStatus } from "@/modules/agents/status";
@@ -126,6 +127,7 @@ export async function completeCall(input: {
     await changeStatus(tx, input.agentId, "WRAP_UP", now);
 
     await applyCallToCampaign(tx, call, input.disposition, now, input.callbackAt);
+    await applyCallToLead(tx, call.contactId, input.disposition, now);
 
     if (input.disposition === "DO_NOT_CALL") {
       await tx.doNotCall.upsert({

@@ -16,6 +16,8 @@ import { marketingCallAllowed } from "@/modules/contacts/consent";
 import { slaState } from "@/modules/tickets/sla";
 import { PriorityBadge, SlaBadge } from "@/components/tickets/sla-badge";
 import { EraseForm } from "@/components/privacy/erase-form";
+import { LeadStatusSelect } from "@/components/leads/lead-status-select";
+import { MANUAL_STATUSES } from "@/modules/leads/status";
 
 export default async function ContactPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireRole("AGENT", "SUPERVISOR", "ADMIN");
@@ -50,6 +52,12 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
           {contactName(contact)}
         </h1>
         {!consentOk && <Badge className="bg-amber-100 text-amber-800">{t.contacts.noConsent}</Badge>}
+        <LeadStatusSelect
+          contactId={contact.id}
+          status={contact.leadStatus}
+          options={MANUAL_STATUSES}
+          labels={{ status: t.home.status, callbackAt: t.home.callbackAt, ok: t.home.ok, confirmDnc: t.home.confirmDnc, names: t.leadStatus }}
+        />
         <Link
           href={`/tickets/new?contactId=${contact.id}`}
           className="ml-auto rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50"

@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { normalizePhone } from "../src/lib/phone";
 import { slaDueAt } from "../src/config/sla";
 import { berlinMidnight, berlinToday } from "../src/modules/reports/period";
+import { LEAD_BACKFILL_SQL } from "../src/modules/leads/backfill";
 
 const prisma = new PrismaClient();
 faker.seed(42);
@@ -294,7 +295,35 @@ async function main() {
     ],
   });
 
-  console.log(`Seed fertig: ${agents.length} Agenten, 1 Supervisor, 1 Admin, ${contacts.length} Kontakte, 1 Kampagne, 20 Tickets. Passwort: ${DEMO_PASSWORD}`);
+  // Lead-Status aus den Demo-Anrufen/Deals ableiten (wie die Migration für Bestandsdaten)
+  for (const stmt of LEAD_BACKFILL_SQL.split(";").map((x) => x.trim()).filter(Boolean)) await prisma.$executeRawUnsafe(stmt);
+
+  // ── 60 frische Leads ohne Anruf (Excel-Import), gleichmäßig auf Agenten verteilt ──
+  const companies = ["TechCorp GmbH", "Muster Bau AG", "Elbe Handel KG", "Sachsen Logistik", "Nordlicht Energie", null];
+  for (let i = 0; i < 60; i++) {
+    const firstName = faker.person.firstName();
+    const lastName = faker.person.lastName();
+    const raw = `0170 ${String(3000000 + i * 97).padStart(7, "0")}`;
+    const company = companies[i % companies.length];
+    await prisma.contact.create({
+      data: {
+        firstName,
+        lastName,
+        email: faker.internet.email({ firstName, lastName, provider: "example.de" }).toLowerCase(),
+        source: "EXCEL_IMPORT",
+        sourceRef: "leads_2026-11.xlsx",
+        owner: { connect: { id: agents[i % agents.length].id } },
+        company: company ? { create: { name: company } } : undefined,
+        phones: { create: [{ e164: normalizePhone(raw)!, raw, isPrimary: true }] },
+        consents: i % 5 !== 4 ? { create: [{ type: "CALLS", status: "GRANTED", source: "Webformular (Double-Opt-In)", proof: `DOI-N${i}`, grantedAt: new Date(Date.now() - 10 * 24 * HOUR) }] } : undefined,
+      },
+    });
+  }
+  // einige Leads haben bereits eine E-Mail bekommen
+  const inProgress = await prisma.contact.findMany({ where: { leadStatus: "IN_PROGRESS" }, take: 4, select: { id: true } });
+  await prisma.contact.updateMany({ where: { id: { in: inProgress.map((c) => c.id) } }, data: { leadStatus: "EMAIL_SENT", leadStatusAt: new Date(), lastContactAt: new Date() } });
+
+  console.log(`Seed fertig: ${agents.length} Agenten, 1 Supervisor, 1 Admin, ${contacts.length + 60} Kontakte, 1 Kampagne, 20 Tickets. Passwort: ${DEMO_PASSWORD}`);
 }
 
 main()

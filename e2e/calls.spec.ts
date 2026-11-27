@@ -77,8 +77,11 @@ test("Rückruf vereinbart → Aufgabe auf dem Arbeitsplatz", async ({ page }) =>
   const panel = page.getByTestId("active-call");
   await panel.getByRole("button", { name: "Rückruf vereinbart" }).click();
   await expect(panel).toBeHidden();
-  await page.goto("/agent");
+  // Rückruf-Aufgabe steht beim Kontakt (und der Lead im Status „Rückruf“)
+  await page.goto(`/contacts?q=${encodeURIComponent(CONTACT_OK.raw)}`);
+  await page.getByTestId("contacts-table").getByRole("link").first().click();
   await expect(page.getByText(/^Rückruf /).first()).toBeVisible();
+  await expect(page.getByTestId("lead-status")).toHaveValue("CALLBACK");
 });
 
 test("Journal: Agent sieht nur eigene Anrufe (ohne Agent-Spalte)", async ({ page }) => {

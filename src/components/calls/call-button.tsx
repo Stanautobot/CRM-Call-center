@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { startCallAction } from "@/modules/calls/actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { PhoneIcon } from "@/components/leads/icons";
 
 export type CallButtonLabels = { dial: string; noConsentConfirm: string; copied: string; errors: Record<string, string> };
 
@@ -18,6 +19,7 @@ export function CallButton({
   noConsent,
   labels,
   className,
+  compact,
 }: {
   e164: string;
   display: string;
@@ -27,6 +29,8 @@ export function CallButton({
   noConsent?: boolean;
   labels: CallButtonLabels;
   className?: string;
+  /** nur Icon (Lead-Tabelle) */
+  compact?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -59,6 +63,33 @@ export function CallButton({
       }
       router.refresh();
     });
+  }
+
+  if (compact) {
+    return (
+      <span className={cn("relative inline-flex", className)}>
+        <button
+          type="button"
+          onClick={onClick}
+          disabled={pending || blocked}
+          data-testid={`dial-${e164}`}
+          aria-label={`${labels.dial} ${display}`}
+          title={`${labels.dial} ${display}`}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-30"
+        >
+          <PhoneIcon />
+        </button>
+        {(error || info) && (
+          <span
+            role={error ? "alert" : "status"}
+            data-testid={info ? "dial-copied" : undefined}
+            className={cn("absolute right-0 top-9 z-10 w-56 rounded border bg-white p-1.5 text-xs shadow", error ? "text-red-600" : "text-green-700")}
+          >
+            {error ?? `📋 ${info}`}
+          </span>
+        )}
+      </span>
+    );
   }
 
   return (
