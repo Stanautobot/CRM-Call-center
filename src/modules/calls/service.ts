@@ -5,6 +5,7 @@ import { audit } from "@/lib/audit";
 import { getTelephony } from "@/telephony";
 import { marketingCallAllowed } from "@/modules/contacts/consent";
 import { applyCallToCampaign } from "@/modules/campaigns/queue";
+import { changeStatus } from "@/modules/agents/status";
 
 export type CallError = "INVALID_NUMBER" | "DO_NOT_CALL" | "NO_CONSENT" | "ACTIVE_CALL_EXISTS" | "NOT_FOUND" | "NOT_ACTIVE";
 export type Result<T> = { ok: true; data: T } | { ok: false; error: CallError; callId?: string };
@@ -32,6 +33,7 @@ export async function startCall(input: {
   direction: CallDirection;
   contactId?: string | null;
   campaignId?: string | null;
+  now?: Date;
 }): Promise<Result<{ callId: string; e164: string; dialLink: string | null }>> {
   const e164 = normalizePhone(input.number);
   if (!e164) return { ok: false, error: "INVALID_NUMBER" };
@@ -60,7 +62,7 @@ export async function startCall(input: {
   }
 
   const telephony = getTelephony();
-  const now = new Date();
+  const now = input.now ?? new Date();
   const call = await prisma.$transaction(async (tx) => {
     const c = await tx.call.create({
       data: {
@@ -73,7 +75,7 @@ export async function startCall(input: {
         provider: telephony.id,
       },
     });
-    await tx.user.update({ where: { id: input.agentId }, data: { status: "ON_CALL", statusSince: now } });
+    await changeStatus(tx, input.agentId, "ON_CALL", now);
     return c;
   });
 
@@ -106,7 +108,7 @@ export async function completeCall(input: {
       where: { id: call.id },
       data: { state: "COMPLETED", endedAt: now, durationSec, disposition: input.disposition, note: input.note?.trim() || null },
     });
-    await tx.user.update({ where: { id: input.agentId }, data: { status: "WRAP_UP", statusSince: now } });
+    await changeStatus(tx, input.agentId, "WRAP_UP", now);
 
     await applyCallToCampaign(tx, call, input.disposition, now, input.callbackAt);
 
@@ -141,11 +143,11 @@ export async function completeCall(input: {
 }
 
 /** Status manuell setzen. Während eines laufenden Anrufs nicht möglich. */
-export async function setAgentStatus(agentId: string, status: AgentStatus): Promise<Result<{ status: AgentStatus }>> {
+export async function setAgentStatus(agentId: string, status: AgentStatus, now: Date = new Date()): Promise<Result<{ status: AgentStatus }>> {
   if (status === "ON_CALL") return { ok: false, error: "NOT_ACTIVE" }; // ON_CALL nur über startCall
   const active = await prisma.call.findFirst({ where: { agentId, state: "IN_PROGRESS" }, select: { id: true } });
   if (active) return { ok: false, error: "ACTIVE_CALL_EXISTS", callId: active.id };
-  await prisma.user.update({ where: { id: agentId }, data: { status, statusSince: new Date() } });
+  await prisma.$transaction((tx) => changeStatus(tx, agentId, status, now));
   return { ok: true, data: { status } };
 }
 

@@ -10,11 +10,10 @@ test("Agent landet am Arbeitsplatz und darf nicht in die Verwaltung", async ({ p
   await expect(page.getByTestId("forbidden")).toBeVisible();
 });
 
-test("Supervisor sieht Übersicht mit Seed-Zahlen", async ({ page }) => {
+test("Supervisor landet auf dem Dashboard mit Live-Agenten", async ({ page }) => {
   await login(page, "supervisor@demo.local");
   await expect(page).toHaveURL(/\/supervisor$/);
-  await expect(page.getByTestId("kpi-contacts")).toHaveText("50");
-  await expect(page.getByTestId("kpi-active-campaigns")).toHaveText("1");
+  await expect(page.getByTestId("live-agents").getByRole("listitem")).toHaveCount(5);
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/supervisor\?forbidden=1/);
 });

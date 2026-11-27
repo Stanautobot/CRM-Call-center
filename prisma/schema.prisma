@@ -154,16 +154,30 @@ model User {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
-  ownedContacts   Contact[]       @relation("ContactOwner")
+  ownedContacts   Contact[]        @relation("ContactOwner")
   calls           Call[]
-  assignedTickets Ticket[]        @relation("TicketAssignee")
+  assignedTickets Ticket[]         @relation("TicketAssignee")
   ticketEvents    TicketEvent[]
   deals           Deal[]
-  tasks           Task[]          @relation("TaskAssignee")
-  createdTasks    Task[]          @relation("TaskCreator")
+  tasks           Task[]           @relation("TaskAssignee")
+  createdTasks    Task[]           @relation("TaskCreator")
   campaignEntries CampaignEntry[]
   auditLogs       AuditLog[]
   kbArticles      KbArticle[]
+  statusLogs      AgentStatusLog[]
+}
+
+/// Verlauf der Agentenstatus — Grundlage für Produktivzeit, Anrufe/Stunde und Nachbearbeitungszeit.
+model AgentStatusLog {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    AgentStatus
+  startedAt DateTime
+  endedAt   DateTime? // null = aktueller Status
+
+  @@index([userId, startedAt])
+  @@index([startedAt])
 }
 
 // ───────────── Kontakte ─────────────
@@ -258,7 +272,8 @@ model Call {
   agent       User?         @relation(fields: [agentId], references: [id])
   startedAt   DateTime      @default(now())
   endedAt     DateTime?
-  durationSec Int?
+  durationSec Int? // Gesprächsdauer (Stufe 0: Klick bis Ergebnis)
+  wrapUpSec   Int? // Nachbearbeitung: Ergebnis bis „Bereit“
   disposition Disposition?
   note        String?
   externalId  String?       @unique // ID beim Telefonie-Anbieter (idempotenter Import)

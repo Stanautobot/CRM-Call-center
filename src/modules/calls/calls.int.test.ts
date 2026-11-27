@@ -79,3 +79,24 @@ describe("Anrufablauf (DB)", () => {
     expect((await prisma.call.findUniqueOrThrow({ where: { id: r.data.callId } })).durationSec).toBe(0);
   });
 });
+
+describe("Statusverlauf und Nachbearbeitungszeit (DB)", () => {
+  it("jeder Statuswechsel wird protokolliert; Nachbearbeitung landet am Anruf", async () => {
+    await resetDb();
+    const agentId = (await makeAgent()).id;
+    const t0 = new Date("2026-11-30T09:00:00Z");
+    const at = (s: number) => new Date(t0.getTime() + s * 1000);
+    await setAgentStatus(agentId, "AVAILABLE", at(0));
+    const r = await startCall({ agentId, number: "0351 4000137", direction: "OUTBOUND", now: at(60) });
+    if (!r.ok) throw new Error();
+    await completeCall({ callId: r.data.callId, agentId, disposition: "SUCCESS", now: at(60 + 180) });
+    await setAgentStatus(agentId, "AVAILABLE", at(60 + 180 + 45));
+
+    const call = await prisma.call.findUniqueOrThrow({ where: { id: r.data.callId } });
+    expect(call).toMatchObject({ durationSec: 180, wrapUpSec: 45 });
+    const logs = await prisma.agentStatusLog.findMany({ where: { userId: agentId }, orderBy: { startedAt: "asc" } });
+    expect(logs.map((l) => l.status)).toEqual(["AVAILABLE", "ON_CALL", "WRAP_UP", "AVAILABLE"]);
+    expect(logs.filter((l) => l.endedAt === null)).toHaveLength(1);
+    expect(logs[1].endedAt).toEqual(at(240));
+  });
+});

@@ -3,7 +3,9 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { isLocale, LOCALE_COOKIE } from "@/i18n";
-import { signOut } from "@/auth";
+import { auth, signOut } from "@/auth";
+import { prisma } from "@/lib/db";
+import { changeStatus } from "@/modules/agents/status";
 
 export async function setLocale(formData: FormData) {
   const locale = formData.get("locale");
@@ -13,5 +15,12 @@ export async function setLocale(formData: FormData) {
 }
 
 export async function logout() {
+  // Beim Abmelden offline gehen (sofern kein Anruf läuft), damit die Produktivzeit stimmt.
+  const session = await auth();
+  if (session?.user?.id) {
+    const id = session.user.id;
+    const active = await prisma.call.count({ where: { agentId: id, state: "IN_PROGRESS" } });
+    if (!active) await prisma.$transaction((tx) => changeStatus(tx, id, "OFFLINE", new Date()));
+  }
   await signOut({ redirectTo: "/login" });
 }

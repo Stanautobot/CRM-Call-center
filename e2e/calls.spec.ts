@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
 import { CONTACT_DNC, CONTACT_OK, login } from "./helpers";
+import { E2E_DB } from "../playwright.config";
 
 test.describe.configure({ mode: "serial" });
 
@@ -98,7 +100,12 @@ test("Journal: Supervisor filtert nach Agent", async ({ page }) => {
 });
 
 test("Hängender Status „Im Gespräch“ ohne Anruf lässt sich zurücksetzen", async ({ page }) => {
-  await login(page, "agent2@demo.local"); // Seed: Status ON_CALL, aber kein laufender Anruf
+  // z. B. Browser während des Gesprächs geschlossen: Status ON_CALL, aber kein laufender Anruf
+  const db = new PrismaClient({ datasources: { db: { url: E2E_DB } } });
+  await db.call.updateMany({ where: { agent: { email: "agent2@demo.local" }, state: "IN_PROGRESS" }, data: { state: "COMPLETED" } });
+  await db.user.update({ where: { email: "agent2@demo.local" }, data: { status: "ON_CALL" } });
+  await db.$disconnect();
+  await login(page, "agent2@demo.local");
   await page.getByRole("button", { name: "Bereit für nächsten Anruf" }).click();
   await expect(page.getByRole("button", { name: "Verfügbar" })).toHaveAttribute("aria-pressed", "true");
 });

@@ -95,7 +95,7 @@ test("Gelöst → Wissensartikel aus Ticket (vorausgefüllt) → Suche", async (
 
 test("Überfällige Tickets: rot markiert, Filter und Supervisor-Kennzahl", async ({ page }) => {
   await login(page, "supervisor@demo.local");
-  const kpi = Number(await page.getByTestId("kpi-overdue-tickets").textContent());
+  const kpi = Number((await page.getByTestId("kpi-overdue-tickets").textContent())!.replace(/\D/g, ""));
   expect(kpi).toBeGreaterThan(0);
   await page.goto("/tickets?overdue=1");
   const rows = page.getByTestId("tickets-table").getByRole("row");

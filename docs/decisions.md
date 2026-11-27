@@ -70,6 +70,23 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
   - Wiederholter Import derselben Datei erzeugt keine Duplikate.
 - **Telefonnummern:** deutsche Nummern brauchen mind. 7 Ziffern ohne Landesvorwahl (z. B. `12345` wird abgelehnt). Fehlende führende 0 aus Excel (`1701112223`) wird korrekt erkannt.
 
+## Phase 5 — Berichte (2026-11-27)
+
+- **Definitionen** (auch im Code `src/modules/reports/metrics.ts` und als Hilfetext auf dem Dashboard):
+  - *Verpasst* = eingehender Anruf ohne Agent oder mit „keine Antwort“. In Stufe 0 gibt es kaum verpasste Anrufe im CRM — vollständig erst mit dem Fonial-Journal (Phase 6).
+  - *AHT* = Ø (Gesprächszeit + Nachbearbeitung). Nachbearbeitung = Zeit von „Ergebnis gewählt“ bis zum nächsten Statuswechsel (meist „Bereit“).
+  - *FCR* = Anteil bearbeiteter eingehender Anrufe, nach denen dieselbe Nummer **7 Tage** lang nicht erneut anruft (auch über das Periodenende hinaus geprüft).
+  - *Erreichbarkeit* = erreicht / Wählversuche; nicht erreicht = keine Antwort, besetzt, Mailbox, falsche Nummer.
+  - *Konversion* = Erfolge / erreichte Kontakte.
+  - *Anrufe/Std.* = Wählversuche / Produktivstunden; produktiv = verfügbar, im Gespräch, Nachbearbeitung (Pause und offline zählen nicht).
+  - *SLA eingehalten* = im Zeitraum gelöste Tickets mit Lösung ≤ SLA-Frist.
+- **Statusverlauf** (`AgentStatusLog`) wird bei jedem Statuswechsel geschrieben (eine zentrale Funktion). **Abmelden setzt den Agenten auf „offline“**, damit die Produktivzeit nicht weiterläuft.
+- **Zeitraum** in Berliner Kalendertagen (Sommer-/Winterzeit korrekt); „7 Tage“ = heute + 6 Tage zurück.
+- **Live-Status** per Server-Sent Events (`/api/live/agents`): Server prüft alle 2 s die Datenbank und sendet nur bei Änderungen. Reicht für 15 Agenten und eine App-Instanz; bei mehreren Instanzen später Postgres LISTEN/NOTIFY.
+- **CSV-Export** für deutsches Excel (Semikolon, Dezimalkomma, UTF-8 mit BOM). Exporte werden im Audit-Log protokolliert; der Einzelnachweis „Anrufe“ enthält personenbezogene Daten.
+- **Prüfung:** Integrationstest spielt einen Arbeitstag durch (2 Agenten, Pausen, Rückruf derselben Nummer) und vergleicht mit von Hand berechneten Werten; E2E vergleicht Dashboard-Zahlen mit der Datenbank.
+- Navigation: Menüpunkt „Supervisor“ heißt jetzt „Dashboard“.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

@@ -4,6 +4,7 @@ import { faker } from "@faker-js/faker/locale/de";
 import bcrypt from "bcryptjs";
 import { normalizePhone } from "../src/lib/phone";
 import { slaDueAt } from "../src/config/sla";
+import { berlinMidnight, berlinToday } from "../src/modules/reports/period";
 
 const prisma = new PrismaClient();
 faker.seed(42);
@@ -15,6 +16,7 @@ async function wipe() {
   // Reihenfolge wegen Fremdschlüsseln
   await prisma.$transaction([
     prisma.auditLog.deleteMany(),
+    prisma.agentStatusLog.deleteMany(),
     prisma.ticketEvent.deleteMany(),
     prisma.call.deleteMany(),
     prisma.task.deleteMany(),
@@ -112,6 +114,27 @@ async function main() {
     contacts.push(contact);
   }
 
+  // ── Statusverlauf: letzte 7 Tage je Agent 08:00–12:00 verfügbar, 12:00–12:30 Pause, 12:30–16:30 verfügbar ──
+  const today = berlinToday();
+  for (const [ai, a] of agents.entries()) {
+    for (let d = 7; d >= 1; d--) {
+      const day = new Date(berlinMidnight(today).getTime() - d * 24 * HOUR);
+      const at = (h: number) => new Date(day.getTime() + h * HOUR);
+      await prisma.agentStatusLog.createMany({
+        data: [
+          { userId: a.id, status: "AVAILABLE", startedAt: at(8), endedAt: at(12) },
+          { userId: a.id, status: "PAUSE", startedAt: at(12), endedAt: at(12.5) },
+          { userId: a.id, status: "AVAILABLE", startedAt: at(12.5), endedAt: at(16.5) },
+          { userId: a.id, status: "OFFLINE", startedAt: at(16.5), endedAt: d === 1 ? new Date(Date.now() - (ai + 1) * 600_000) : at(32) },
+        ],
+      });
+    }
+    // aktueller Status seit (ai+1)·10 min
+    const since = new Date(Date.now() - (ai + 1) * 600_000);
+    await prisma.agentStatusLog.create({ data: { userId: a.id, status: a.status, startedAt: since } });
+    await prisma.user.update({ where: { id: a.id }, data: { statusSince: since } });
+  }
+
   // ── Sperrliste: 3 Nummern ──
   for (const c of contacts.slice(0, 3)) {
     await prisma.doNotCall.create({ data: { e164: c.phones[0].e164, reason: "Wunsch des Kunden", createdBy: supervisor.id } });
@@ -175,6 +198,7 @@ async function main() {
         startedAt,
         endedAt: new Date(startedAt.getTime() + durationSec * 1000),
         durationSec,
+        wrapUpSec: talked ? 20 + ((i * 13) % 70) : 5,
         disposition: inbound && disposition === "SUCCESS" ? "RESOLVED" : disposition,
         provider: "manual",
       },
