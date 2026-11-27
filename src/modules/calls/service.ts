@@ -3,8 +3,10 @@ import { prisma } from "@/lib/db";
 import { normalizePhone } from "@/lib/phone";
 import { audit } from "@/lib/audit";
 import { getTelephony } from "@/telephony";
+import { marketingCallAllowed } from "@/modules/contacts/consent";
+import { applyCallToCampaign } from "@/modules/campaigns/queue";
 
-export type CallError = "INVALID_NUMBER" | "DO_NOT_CALL" | "ACTIVE_CALL_EXISTS" | "NOT_FOUND" | "NOT_ACTIVE";
+export type CallError = "INVALID_NUMBER" | "DO_NOT_CALL" | "NO_CONSENT" | "ACTIVE_CALL_EXISTS" | "NOT_FOUND" | "NOT_ACTIVE";
 export type Result<T> = { ok: true; data: T } | { ok: false; error: CallError; callId?: string };
 
 /** Ergebnisse, bei denen kein Gespräch stattfand. */
@@ -48,6 +50,15 @@ export async function startCall(input: {
     contactId = phone?.contactId ?? null;
   }
 
+  // Kampagnenanruf = Werbeanruf: B2C nur mit Einwilligung (UWG §7) — auch hier serverseitig erzwungen.
+  if (input.campaignId && input.direction === "OUTBOUND") {
+    const contact = contactId ? await prisma.contact.findUnique({ where: { id: contactId }, include: { consents: true } }) : null;
+    if (!contact || !marketingCallAllowed(contact)) {
+      await audit({ userId: input.agentId, action: "dial_blocked_consent", entityType: "Contact", entityId: contactId, meta: { e164 } });
+      return { ok: false, error: "NO_CONSENT" };
+    }
+  }
+
   const telephony = getTelephony();
   const now = new Date();
   const call = await prisma.$transaction(async (tx) => {
@@ -79,12 +90,13 @@ export async function completeCall(input: {
   disposition: Disposition;
   note?: string | null;
   callbackAt?: Date | null;
+  now?: Date;
 }): Promise<Result<{ callId: string; taskId?: string }>> {
   const call = await prisma.call.findUnique({ where: { id: input.callId }, include: { contact: true } });
   if (!call || call.agentId !== input.agentId) return { ok: false, error: "NOT_FOUND" };
   if (call.state !== "IN_PROGRESS") return { ok: false, error: "NOT_ACTIVE" };
 
-  const now = new Date();
+  const now = input.now ?? new Date();
   const durationSec = NOT_REACHED.includes(input.disposition)
     ? 0
     : Math.max(0, Math.round((now.getTime() - call.startedAt.getTime()) / 1000));
@@ -95,6 +107,8 @@ export async function completeCall(input: {
       data: { state: "COMPLETED", endedAt: now, durationSec, disposition: input.disposition, note: input.note?.trim() || null },
     });
     await tx.user.update({ where: { id: input.agentId }, data: { status: "WRAP_UP", statusSince: now } });
+
+    await applyCallToCampaign(tx, call, input.disposition, now, input.callbackAt);
 
     if (input.disposition === "DO_NOT_CALL") {
       await tx.doNotCall.upsert({

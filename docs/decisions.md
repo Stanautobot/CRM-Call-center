@@ -53,6 +53,23 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
 - **Zugriff:** alle Rollen sehen und bearbeiten Tickets (gemeinsame Support-Warteschlange). Öffnen eines Tickets wird im Audit-Log protokolliert.
 - **Ticket aus Anruf:** Link im Anrufpanel; Kontakt und Anruf werden automatisch verknüpft, das Panel bleibt offen, bis das Ergebnis gewählt ist.
 
+## Phase 4 — Kampagnen / Outbound (2026-11-27)
+
+- **Warteschlange** (`src/modules/campaigns/queue.ts`) ist die einzige Stelle, die Kampagnenkontakte ausgibt. Bei jeder Ausgabe werden Sperrliste und Einwilligung **frisch** geprüft (auch wenn sich seit dem Import etwas geändert hat). Zusätzlich lehnt `startCall` einen Kampagnenanruf ohne Einwilligung ab (zweite Sicherung auf dem Server).
+- **Ausschluss mit Grund:** ungeeignete Einträge werden auf `EXCLUDED` gesetzt (`DO_NOT_CALL`, `NO_CONSENT`, `NO_PHONE`, `DELETED`) — für den Supervisor sichtbar. Steht *irgendeine* Nummer eines Kontakts auf der Sperrliste, wird der Kontakt nicht angerufen.
+- **B2C ohne Einwilligung = nie in Kampagnen**, auch nicht als vereinbarter Rückruf (der Rückruf läuft dann als normaler Anruf über die Aufgabe, mit Warnhinweis).
+- **Reihenfolge:** fällige Rückrufe → fällige Wiedervorlagen → neue Kontakte (in Importreihenfolge).
+- **Reservierung:** ein Kontakt ist max. 15 min für einen Agenten reserviert (atomar, zwei Agenten bekommen nie denselben Kontakt). Neuladen der Seite setzt am selben Kontakt fort.
+- **Ergebnisse:** nicht erreicht/besetzt/Mailbox → +1 Versuch, Wiedervorlage nach Intervall, nach Max. Versuchen `FAILED`; Rückruf → Termin, zählt nicht gegen das Limit; Erfolg/kein Interesse/Gespräch → `DONE`; falsche Nummer → `FAILED`; nicht mehr anrufen → Sperrliste + `EXCLUDED`.
+- **Zeitfenster** in Europe/Berlin (Sommer-/Winterzeit korrekt), Ende exklusiv. Standard Mo–Fr 09:00–20:00. Hinweis: gesetzlich gibt es keine feste Uhrzeitgrenze, aber diese Zeiten gelten als üblich/zumutbar. **Demo-Kampagne** ist rund um die Uhr offen, damit jederzeit getestet werden kann.
+- **Trichter:** Erfolg im Kampagnenanruf → Deal „Gewonnen“ (neu oder bestehend), kein Interesse → offener Deal „Verloren“. Kanban mit Verschieben per Auswahlfeld (funktioniert auch auf Touch/ohne Drag & Drop).
+- **Lead-Import:** `.xlsx` (erstes Blatt) und `.csv` (`;`/`,`/Tab automatisch, UTF-8 mit/ohne BOM). Spalten werden über bekannte Überschriften (DE/EN/RU) automatisch zugeordnet und sind in der Vorschau änderbar. Ohne Beispieldatei — bitte mit echter Datei prüfen.
+  - Zeilen ohne gültige Nummer und Duplikate innerhalb der Datei werden **nicht** importiert (Fehlerbericht, CSV-Download).
+  - Nummer schon im CRM → kein neuer Kontakt; wird aber zur gewählten Kampagne hinzugefügt; eine neue Einwilligung aus der Datei wird als zusätzlicher Nachweis angehängt.
+  - **Einwilligung nur mit Datum** (sonst kein Nachweis) → Hinweis im Bericht, Kontakt wird ohne Einwilligung angelegt und in Kampagnen nicht angerufen.
+  - Wiederholter Import derselben Datei erzeugt keine Duplikate.
+- **Telefonnummern:** deutsche Nummern brauchen mind. 7 Ziffern ohne Landesvorwahl (z. B. `12345` wird abgelehnt). Fehlende führende 0 aus Excel (`1701112223`) wird korrekt erkannt.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.
@@ -60,6 +77,6 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
 ## Offen / noch benötigt
 
 - Echte Ticket-Kategorien und 2–3 typische Kundenantworten (sonst bleiben die Standardvorlagen).
-- Beispiel-Excel/CSV mit Leads (gern anonymisiert) — für Phase 4.
+- Beispiel-Excel/CSV mit Leads (gern anonymisiert) — um die automatische Spaltenzuordnung an echten Daten zu prüfen.
 - Fonial: CSV-Export des Anrufjournals + Info, ob Tarif Webhooks/API bietet — für Phase 6.
 - Hosting-Entscheidung — spätestens vor Phase 7.

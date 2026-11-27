@@ -2,7 +2,7 @@
 
 CRM für ein gemischtes Call-Center (Inbound-Support + Outbound-Vertrieb) mit Telefonie über **Fonial** und Softphone **Zoiper**. Oberfläche: Deutsch / Русский / English.
 
-Status: **Phase 3** — Kontakte und Anrufe (Click-to-Call über Zoiper), Tickets mit SLA und Eskalation, E-Mail-Vorlagen, Wissensdatenbank.
+Status: **Phase 4** — Kontakte und Anrufe (Click-to-Call über Zoiper), Tickets mit SLA und Eskalation, Wissensdatenbank, Outbound-Kampagnen mit Warteschlange und Skript, Lead-Import (Excel/CSV), Vertriebstrichter.
 
 ## Voraussetzungen
 

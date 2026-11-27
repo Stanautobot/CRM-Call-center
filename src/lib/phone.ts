@@ -1,6 +1,7 @@
 import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
 
 const DEFAULT_COUNTRY = (process.env.DEFAULT_PHONE_COUNTRY ?? "DE") as CountryCode;
+const MIN_DE_NATIONAL_DIGITS = 7;
 
 /**
  * Normalisiert eine Telefonnummer in E.164 (+493511234567).
@@ -15,6 +16,9 @@ export function normalizePhone(input: string | null | undefined, country: Countr
   s = s.replace(/^00(?=[1-9])/, "+");
   const parsed = parsePhoneNumberFromString(s, country);
   if (!parsed || !parsed.isValid()) return null;
+  // Deutsche Rufnummern ohne Landesvorwahl haben praktisch mind. 7 Ziffern (Vorwahl + Teilnehmer).
+  // Kürzere „gültige“ Nummern (z. B. 12345) sind fast immer Tippfehler oder Platzhalter.
+  if (parsed.countryCallingCode === "49" && parsed.nationalNumber.length < MIN_DE_NATIONAL_DIGITS) return null;
   return parsed.number;
 }
 

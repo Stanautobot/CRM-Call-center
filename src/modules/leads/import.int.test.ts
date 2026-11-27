@@ -1,0 +1,74 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import ExcelJS from "exceljs";
+import { prisma } from "@/lib/db";
+import { resetDb, makeAgent, makeContact } from "@/test/db";
+import { parseSheet } from "./parse";
+import { guessMapping } from "./mapping";
+import { importLeads } from "./import";
+
+async function xlsx(rows: (string | Date)[][]) {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Leads");
+  rows.forEach((r) => ws.addRow(r));
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+describe("Lead-Import (DB)", () => {
+  let userId: string;
+  beforeEach(async () => {
+    await resetDb();
+    userId = (await makeAgent("Sup", "200")).id;
+  });
+
+  it("Excel: neue Kontakte + Einwilligung, bestehende Nummer nicht doppelt, Fehlerbericht, Kampagne", async () => {
+    const existing = await makeContact("+493514009999", { lastName: "Bestand" });
+    const campaign = await prisma.campaign.create({ data: { name: "Winter", status: "ACTIVE" } });
+    const buf = await xlsx([
+      ["Vorname", "Nachname", "Telefon", "E-Mail", "Einwilligung", "Einwilligungsdatum", "Nachweis"],
+      ["Anna", "Müller", "0351 4001234", "anna@example.de", "ja", new Date(Date.UTC(2026, 2, 1)), "DOI-1"],
+      ["Boris", "Iwanow", "+49 151 22223333", "", "nein", "", ""],
+      ["Kaputt", "Nummer", "123", "", "", "", ""],
+      ["Doppelt", "InDatei", "0351/4001234", "", "", "", ""],
+      ["Schon", "Da", "0351 4009999", "", "ja", "02.03.2026", ""],
+    ]);
+    const sheet = await parseSheet(buf, "leads.xlsx");
+    expect(sheet.rows).toHaveLength(5);
+    const report = await importLeads(sheet, guessMapping(sheet.headers), {
+      userId,
+      source: "PARTNER",
+      sourceRef: "Partner Muster GmbH",
+      campaignId: campaign.id,
+    });
+
+    expect(report).toMatchObject({ total: 5, created: 2, existing: 1, addedToCampaign: 3, consents: 2 });
+    expect(report.errors.map((e) => [e.row, e.reason])).toEqual([
+      [4, "NO_VALID_PHONE"],
+      [5, "DUPLICATE_IN_FILE"],
+    ]);
+    expect(await prisma.contact.count()).toBe(3);
+
+    const anna = await prisma.contact.findFirstOrThrow({ where: { lastName: "Müller" }, include: { consents: true, phones: true } });
+    expect(anna).toMatchObject({ source: "PARTNER", sourceRef: "Partner Muster GmbH", email: "anna@example.de" });
+    expect(anna.consents[0]).toMatchObject({ type: "CALLS", status: "GRANTED", proof: "DOI-1", source: "Partner: Partner Muster GmbH" });
+    expect(anna.phones[0]).toMatchObject({ e164: "+493514001234", isPrimary: true });
+    expect((await prisma.consent.count({ where: { contactId: existing.id } }))).toBe(1);
+  });
+
+  it("CSV mit Semikolon und BOM; zweiter Import derselben Datei erzeugt keine Duplikate", async () => {
+    const csv = Buffer.from("﻿Name;Telefon;Einwilligung;Datum Einwilligung\nOlga Petrova;0171 2345678;ja;15.01.2026\n");
+    const sheet = await parseSheet(csv, "web.csv");
+    expect(sheet.headers).toEqual(["Name", "Telefon", "Einwilligung", "Datum Einwilligung"]);
+    const mapping = guessMapping(sheet.headers);
+    mapping[3] = "consentDate"; // Spalte manuell zugeordnet
+    const r1 = await importLeads(sheet, mapping, { userId, source: "WEBSITE", sourceRef: "web.csv" });
+    const r2 = await importLeads(sheet, mapping, { userId, source: "WEBSITE", sourceRef: "web.csv" });
+    expect(r1).toMatchObject({ created: 1, consents: 1 });
+    expect(r2).toMatchObject({ created: 0, existing: 1 });
+    expect(await prisma.contact.count()).toBe(1);
+    expect(await prisma.contact.findFirst()).toMatchObject({ firstName: "Olga", lastName: "Petrova" });
+  });
+
+  it("unbekanntes Format wird abgelehnt", async () => {
+    await expect(parseSheet(Buffer.from("x"), "leads.pdf")).rejects.toThrow("UNSUPPORTED_FORMAT");
+  });
+});

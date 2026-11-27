@@ -124,7 +124,7 @@ async function main() {
       locale: "de",
       content: {
         steps: [
-          { id: "intro", text: "Guten Tag, hier ist {agent} von … Spreche ich mit {contact}?" },
+          { id: "intro", text: "Guten Tag, hier ist {agent} von Muster Energie. Spreche ich mit {contact}?" },
           { id: "recording", text: "Darf ich das Gespräch zu Qualitätszwecken aufzeichnen?" },
           { id: "need", text: "Sie hatten Interesse an einem günstigeren Tarif bekundet …" },
           { id: "offer", text: "Wir können Ihnen … anbieten." },
@@ -138,7 +138,17 @@ async function main() {
     },
   });
   const campaign = await prisma.campaign.create({
-    data: { name: "Tarifwechsel Winter 2026", goal: "Bestandskunden auf neuen Tarif umstellen", status: "ACTIVE", scriptId: script.id, maxAttempts: 3, retryIntervalMin: 240 },
+    data: {
+      name: "Tarifwechsel Winter 2026",
+      goal: "Bestandskunden auf neuen Tarif umstellen. (Demo: Zeitfenster rund um die Uhr, damit jederzeit getestet werden kann.)",
+      status: "ACTIVE",
+      scriptId: script.id,
+      maxAttempts: 3,
+      retryIntervalMin: 240,
+      callWindowStart: "00:00",
+      callWindowEnd: "23:59",
+      callDays: [1, 2, 3, 4, 5, 6, 7],
+    },
   });
   for (const c of contacts.slice(0, 30)) {
     await prisma.campaignEntry.create({ data: { campaignId: campaign.id, contactId: c.id } });

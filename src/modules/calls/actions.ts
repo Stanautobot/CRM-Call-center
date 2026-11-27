@@ -16,6 +16,7 @@ const startSchema = z.object({
   number: z.string().min(1),
   direction: z.nativeEnum(CallDirection),
   contactId: z.string().optional().nullable(),
+  campaignId: z.string().optional().nullable(),
 });
 
 export async function startCallAction(input: z.infer<typeof startSchema>) {

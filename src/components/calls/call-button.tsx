@@ -13,6 +13,7 @@ export function CallButton({
   e164,
   display,
   contactId,
+  campaignId,
   blocked,
   noConsent,
   labels,
@@ -21,6 +22,7 @@ export function CallButton({
   e164: string;
   display: string;
   contactId?: string | null;
+  campaignId?: string | null;
   blocked?: boolean;
   noConsent?: boolean;
   labels: CallButtonLabels;
@@ -34,7 +36,7 @@ export function CallButton({
     if (noConsent && !window.confirm(labels.noConsentConfirm)) return;
     setError(null);
     start(async () => {
-      const res = await startCallAction({ number: e164, direction: "OUTBOUND", contactId });
+      const res = await startCallAction({ number: e164, direction: "OUTBOUND", contactId, campaignId });
       if (!res.ok) {
         setError(labels.errors[res.error] ?? res.error);
         return;

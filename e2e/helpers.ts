@@ -7,7 +7,10 @@ export async function login(page: Page, email: string, password = PASSWORD) {
   await page.getByLabel(/E-Mail/).fill(email);
   await page.getByLabel(/Passwort/).fill(password);
   await page.getByRole("button", { name: "Anmelden" }).click();
-  if (password === PASSWORD) await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  if (password === PASSWORD) {
+    await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+    await page.waitForLoadState("networkidle");
+  }
 }
 
 // Aus prisma/seed.ts: Kontakt #5 (mit Einwilligung), Kontakt #1 (Sperrliste)

@@ -4,6 +4,10 @@ import type { Role } from "@prisma/client";
 const RULES: { prefix: string; roles: Role[] }[] = [
   { prefix: "/admin", roles: ["ADMIN"] },
   { prefix: "/supervisor", roles: ["SUPERVISOR", "ADMIN"] },
+  { prefix: "/campaigns", roles: ["SUPERVISOR", "ADMIN"] },
+  { prefix: "/import", roles: ["SUPERVISOR", "ADMIN"] },
+  { prefix: "/dialer", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
+  { prefix: "/deals", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/agent", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/contacts", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/calls", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
