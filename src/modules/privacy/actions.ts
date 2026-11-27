@@ -9,7 +9,7 @@ export type EraseState = { error?: "CONFIRM" | "FORBIDDEN" | "NOT_FOUND" } | und
 export async function eraseContactAction(_prev: EraseState, fd: FormData): Promise<EraseState> {
   const session = await auth();
   if (session?.user?.role !== "ADMIN") return { error: "FORBIDDEN" };
-  if (String(fd.get("confirm") ?? "").trim() !== "LÖSCHEN") return { error: "CONFIRM" };
+  if (String(fd.get("confirm") ?? "").trim().normalize("NFC").toUpperCase() !== "LÖSCHEN") return { error: "CONFIRM" };
   const r = await eraseContact(String(fd.get("contactId")), session.user.id, { keepDoNotCall: fd.get("keepDnc") === "on" });
   if (!r.ok) return { error: "NOT_FOUND" };
   redirect("/contacts?erased=1");

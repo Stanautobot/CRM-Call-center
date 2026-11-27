@@ -18,6 +18,13 @@ enum Role {
   ADMIN
 }
 
+/// Welche Link-Art „Anrufen“ öffnet. Das Betriebssystem entscheidet, welches Programm den Link bekommt.
+enum DialScheme {
+  TEL // tel:+49…   (Standard; oft von Skype/Teams belegt)
+  SIP // sip:+49…   (meist SIP-Softphones wie Zoiper)
+  CALLTO // callto:+49…
+}
+
 enum AgentStatus {
   AVAILABLE
   ON_CALL
@@ -150,6 +157,7 @@ model User {
   extension    String?     @unique // interne Durchwahl / SIP-Login (Fonial)
   languages    Locale[]    @default([de])
   uiLocale     Locale      @default(de)
+  dialScheme   DialScheme  @default(TEL)
   active       Boolean     @default(true)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt

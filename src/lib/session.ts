@@ -10,7 +10,7 @@ export async function requireRole(...roles: Role[]) {
   if (!session?.user) redirect("/login");
   // Deaktivierte Benutzer verlieren sofort den Zugriff (nicht erst nach Ablauf der Sitzung)
   const active = await prisma.user.findUnique({ where: { id: session.user.id }, select: { active: true } });
-  if (!active?.active) redirect("/login");
+  if (!active?.active) redirect("/api/session/end"); // Sitzung beenden, sonst Umleitungsschleife /login ↔ Startseite
   if (roles.length && !roles.includes(session.user.role)) redirect(`${homeFor(session.user.role)}?forbidden=1`);
   return session.user;
 }

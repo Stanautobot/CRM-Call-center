@@ -87,6 +87,15 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
 - **Prüfung:** Integrationstest spielt einen Arbeitstag durch (2 Agenten, Pausen, Rückruf derselben Nummer) und vergleicht mit von Hand berechneten Werten; E2E vergleicht Dashboard-Zahlen mit der Datenbank.
 - Navigation: Menüpunkt „Supervisor“ heißt jetzt „Dashboard“.
 
+## Phase 7 — Produktion (Zwischenstand, 2026-11-27)
+
+- **Link-Art je Agent** (`tel:` / `sip:` / `callto:`, Standard `tel:`): Skype/Teams belegen häufig `tel:`; mit `sip:` landet der Klick in der Regel bei Zoiper. Einstellbar unter „Mein Konto“ inkl. Test.
+- **Login-Begrenzung:** 5 Fehlversuche je E-Mail, 20 je IP in 15 min; unbekannte IP wird nicht gezählt (sonst könnte ein Nutzer das ganze Team aussperren — Call-Center sitzen oft hinter einer IP).
+- **Deaktivierte Benutzer** verlieren sofort den Zugriff; ihre Sitzung wird beendet.
+- **Docker-Image** auf Debian slim (Prisma braucht OpenSSL; Debian ist für Prisma unproblematischer als Alpine). Lokal gebaut und getestet: Migrationen beim Start, HTTPS über Caddy inkl. HSTS und SSE, Admin-Anlage per Skript, Backup und Wiederherstellung, Löschfristen-Endpunkt mit Secret.
+- **Löschung (Art. 17):** Kontakt, Nummern, Einwilligungen, Aufgaben, Deals, Kampagneneinträge werden gelöscht; Anrufe/Tickets anonymisiert. Nummern bleiben standardmäßig auf der Sperrliste (Art. 17 Abs. 3) — **juristisch prüfen lassen**.
+- **Aufbewahrungsfristen (Vorschlag):** Anrufe 24 Monate (danach anonymisiert), Audit-Log 24, Statusverlauf 12, inaktive Kontakte 24 Monate — **mit Datenschutzbeauftragtem abstimmen**.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

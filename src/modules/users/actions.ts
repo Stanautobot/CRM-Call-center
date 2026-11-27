@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { Role } from "@prisma/client";
+import { DialScheme, Role } from "@prisma/client";
+import { prisma } from "@/lib/db";
 import { auth } from "@/auth";
 import { changeOwnPassword, createUser, resetPassword, setActive } from "./service";
 
@@ -44,4 +45,13 @@ export async function changePasswordAction(_p: UserFormState, fd: FormData): Pro
   if (fd.get("next") !== fd.get("repeat")) return { error: "MISMATCH" };
   const r = await changeOwnPassword(s.user.id, String(fd.get("current") ?? ""), String(fd.get("next") ?? ""));
   return r.ok ? { ok: true } : { error: r.error };
+}
+
+export async function setDialSchemeAction(_p: UserFormState, fd: FormData): Promise<UserFormState> {
+  const s = await auth();
+  if (!s?.user?.id) throw new Error("Nicht angemeldet");
+  const dialScheme = z.nativeEnum(DialScheme).parse(fd.get("dialScheme"));
+  await prisma.user.update({ where: { id: s.user.id }, data: { dialScheme } });
+  revalidatePath("/account");
+  return { ok: true };
 }

@@ -81,7 +81,14 @@ export async function startCall(input: {
 
   return {
     ok: true,
-    data: { callId: call.id, e164, dialLink: input.direction === "OUTBOUND" ? telephony.dialLink(e164) : null },
+    data: {
+      callId: call.id,
+      e164,
+      dialLink:
+        input.direction === "OUTBOUND"
+          ? telephony.dialLink(e164, (await prisma.user.findUnique({ where: { id: input.agentId }, select: { dialScheme: true } }))?.dialScheme)
+          : null,
+    },
   };
 }
 

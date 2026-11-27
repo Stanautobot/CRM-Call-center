@@ -21,6 +21,12 @@ describe("Anrufablauf (DB)", () => {
     expect((await prisma.user.findUniqueOrThrow({ where: { id: agentId } })).status).toBe("ON_CALL");
   });
 
+  it("Link-Art des Agenten wird verwendet (sip: statt tel:)", async () => {
+    await prisma.user.update({ where: { id: agentId }, data: { dialScheme: "SIP" } });
+    const r = await startCall({ agentId, number: "0351 4000137", direction: "OUTBOUND" });
+    expect(r).toMatchObject({ ok: true, data: { dialLink: "sip:+493514000137" } });
+  });
+
   it("Sperrliste blockiert ausgehenden Anruf serverseitig, eingehend erlaubt", async () => {
     await prisma.doNotCall.create({ data: { e164: "+493514000137" } });
     const out = await startCall({ agentId, number: "+49 351 4000137", direction: "OUTBOUND" });

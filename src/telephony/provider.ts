@@ -1,3 +1,5 @@
+import type { DialScheme } from "@prisma/client";
+
 /**
  * Schnittstelle zur Telefonanlage. Der Rest der CRM kennt nur diese Schnittstelle —
  * alles Fonial-Spezifische liegt in diesem Ordner.
@@ -14,8 +16,8 @@ export type CallEvent = {
 
 export interface TelephonyProvider {
   readonly id: string;
-  /** Link für Click-to-Call (tel:, sip:) oder null, wenn der Anbieter selbst wählt. */
-  dialLink(e164: string): string | null;
+  /** Link für Click-to-Call (tel:, sip:, callto:) oder null, wenn der Anbieter selbst wählt. */
+  dialLink(e164: string, scheme?: DialScheme): string | null;
   /** Anruf über die Anlage auslösen (nur mit API, Stufe 2). */
   startCall?(agentExtension: string, e164: string): Promise<void>;
   /** Webhook-Ereignisse auswerten (Stufe 2). */

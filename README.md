@@ -50,7 +50,12 @@ Das Betriebssystem gibt diesen Link an die Standard-App für Telefonie weiter �
 2. Standard-App für Anrufe wird unter macOS in *FaceTime → Einstellungen → „Standard für Anrufe“* gewählt. Dort Zoiper auswählen, falls aufgeführt.
 3. Taucht Zoiper dort nicht auf: in den Einstellungen von Zoiper nach der Option für die Registrierung als Standard-App für `tel:`/`sip:`-Links suchen bzw. die Zoiper-Dokumentation zu Ihrer Version prüfen.
 
-**Test:** im Browser `tel:+4930123456` in die Adresszeile eingeben → Zoiper öffnet sich mit der Nummer.
+**Öffnet sich Skype oder Teams statt Zoiper?** Diese Programme belegen oft `tel:`. Zwei Lösungen:
+1. Im Betriebssystem Zoiper als Standard für **TEL** (und **CALLTO**) wählen (siehe oben), oder
+2. im CRM unter **Mein Konto** (Klick auf den eigenen Namen oben rechts) die Link-Art **`sip:`** wählen — `sip:`-Links gehen in der Regel an SIP-Softphones wie Zoiper. Dort gibt es auch einen Test-Knopf.
+   Unter Windows ggf. zusätzlich bei Protokoll **SIP** Zoiper auswählen.
+
+**Test:** im Browser `tel:+4930123456` (bzw. `sip:+4930123456`) in die Adresszeile eingeben → Zoiper öffnet sich mit der Nummer.
 Chrome/Edge fragen beim ersten Mal „Zoiper öffnen?“ — Häkchen „Immer erlauben“ setzen, dann reicht ein Klick.
 
 **Eingehende Anrufe (Stufe 0):** Zoiper zeigt die Nummer des Anrufers → Agent tippt sie auf dem Arbeitsplatz in „Nummer des Anrufers“ → CRM findet den Kontakt sofort → „Anruf annehmen“. Automatisches Öffnen (Screen-Pop) folgt mit der Fonial-Integration (Phase 6), sofern Fonial das unterstützt.

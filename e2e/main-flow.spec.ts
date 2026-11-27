@@ -121,10 +121,16 @@ test("Benutzerverwaltung: anlegen → erster Login → Passwort ändern → deak
   await user.close();
 });
 
-test("Login-Sperre nach 5 Fehlversuchen", async ({ page }) => {
+test("Login-Sperre nach 5 Fehlversuchen — auch das richtige Passwort wird dann abgewiesen", async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, "agent3@demo.local", `falsch${i}`);
-  await login(page, "agent3@demo.local", "demo1234-but-blocked".slice(0, 8)); // = demo1234 → trotzdem gesperrt
-  await expect(page).toHaveURL(/\/login/);
+  await page.goto("/login");
+  await page.getByLabel(/E-Mail/).fill("agent3@demo.local");
+  await page.getByLabel(/Passwort/).fill("demo1234");
+  await page.getByRole("button", { name: "Anmelden" }).click();
   await expect(page.getByTestId("login-error")).toBeVisible();
+  await expect(page).toHaveURL(/\/login/);
   expect(await db.auditLog.count({ where: { action: "login_blocked" } })).toBeGreaterThan(0);
+  // Kollegen sind nicht betroffen
+  await login(page, "agent1@demo.local");
+  await expect(page).toHaveURL(/\/agent/);
 });

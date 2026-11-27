@@ -19,7 +19,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!parsed.success) throw new CredentialsSignin();
         const email = parsed.data.email.toLowerCase();
         const ip = request?.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-        const keys = [`email:${email}`, `ip:${ip}`];
+        const keys = { email, ip };
         if (isBlocked(keys)) {
           await audit({ action: "login_blocked", entityType: "User", meta: { email }, ip });
           throw new CredentialsSignin();
@@ -31,7 +31,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           await audit({ userId: user?.id, action: "login_failed", entityType: "User", meta: { email }, ip });
           throw new CredentialsSignin();
         }
-        resetFailures([`email:${email}`]);
+        resetFailures(keys);
         await audit({ userId: user.id, action: "login", entityType: "User", entityId: user.id, ip });
         return { id: user.id, name: user.name, email: user.email, role: user.role };
       },
