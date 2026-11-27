@@ -86,7 +86,7 @@ export function DialSettings({ current, copyOnDial, labels }: { current: DialPre
             name="sipDomain"
             value={prefs.sipDomain ?? ""}
             onChange={(e) => setPrefs({ ...prefs, sipDomain: e.target.value })}
-            placeholder="z. B. sip.anbieter.de"
+            placeholder="sip.example.de"
             autoComplete="off"
           />
           <p className="text-xs text-slate-500">{labels.sipDomainHint}</p>
