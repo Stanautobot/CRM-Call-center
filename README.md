@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Call-Center CRM
 
-## Getting Started
+CRM für ein gemischtes Call-Center (Inbound-Support + Outbound-Vertrieb) mit Telefonie über **Fonial** und Softphone **Zoiper**. Oberfläche: Deutsch / Русский / English.
 
-First, run the development server:
+Status: **Phase 1 (Grundgerüst)** — Login mit Rollen, Datenmodell, Demo-Daten.
+
+## Voraussetzungen
+
+- Node.js 20+ (`node -v`)
+- Docker Desktop (Windows/macOS) oder Docker Engine (Linux)
+- git
+
+## Lokal starten
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env          # danach AUTH_SECRET in .env setzen: npx auth secret
+npm install
+npm run db:up                 # PostgreSQL in Docker starten
+npx prisma migrate deploy     # Tabellen anlegen
+npm run db:seed               # Demo-Daten (löscht vorhandene Daten!)
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Demo-Zugänge (Passwort `demo1234`)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Rolle | E-Mail | Startseite |
+|---|---|---|
+| Agent | `agent1@demo.local` … `agent5@demo.local` | /agent |
+| Supervisor | `supervisor@demo.local` | /supervisor |
+| Admin | `admin@demo.local` | /admin |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Tests
 
-## Learn More
+```bash
+npm test            # Unit-Tests (Vitest)
+npm run test:e2e    # Browser-Tests (Playwright; baut und startet die App selbst)
+npm run typecheck
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Projektstruktur
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+src/app/(agent)/       Arbeitsplatz Agent
+src/app/(supervisor)/  Supervisor-Übersicht
+src/app/(admin)/       Verwaltung
+src/modules/           Fachmodule (Kontakte, Anrufe, Tickets, Kampagnen …) — ab Phase 2
+src/telephony/         alles Fonial-Spezifische (Provider-Schnittstelle) — ab Phase 2
+src/config/sla.ts      SLA-Regeln je Priorität
+src/i18n/              Übersetzungen de/ru/en
+prisma/schema.prisma   Datenmodell
+docs/decisions.md      Entscheidungen und Annahmen
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Recht (Hinweis, keine Rechtsberatung)
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+DSGVO (Hosting in der EU, Audit-Log, Auskunft/Löschung), UWG §7 (B2C-Werbeanrufe nur mit Einwilligung), Gesprächsaufzeichnung nur mit Zustimmung. Vor dem Livegang juristisch prüfen lassen.

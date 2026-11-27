@@ -1,0 +1,33 @@
+import type { Role } from "@prisma/client";
+
+/** Welche Rollen dürfen welchen Bereich öffnen. Reihenfolge: spezifischster Pfad zuerst. */
+const RULES: { prefix: string; roles: Role[] }[] = [
+  { prefix: "/admin", roles: ["ADMIN"] },
+  { prefix: "/supervisor", roles: ["SUPERVISOR", "ADMIN"] },
+  { prefix: "/agent", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
+];
+
+export const PUBLIC_PATHS = ["/login", "/api/auth"];
+
+export function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));
+}
+
+/** true = Zugriff erlaubt. Pfade ohne Regel sind für alle angemeldeten Benutzer offen. */
+export function canAccess(role: Role | undefined | null, pathname: string): boolean {
+  if (!role) return false;
+  const rule = RULES.find((r) => pathname === r.prefix || pathname.startsWith(r.prefix + "/"));
+  return rule ? rule.roles.includes(role) : true;
+}
+
+/** Startseite nach dem Login je Rolle. */
+export function homeFor(role: Role): string {
+  switch (role) {
+    case "ADMIN":
+      return "/admin";
+    case "SUPERVISOR":
+      return "/supervisor";
+    default:
+      return "/agent";
+  }
+}

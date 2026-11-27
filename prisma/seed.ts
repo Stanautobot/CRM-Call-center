@@ -1,0 +1,255 @@
+/* Demo-Daten. Achtung: löscht vorher ALLE Daten — nur für Entwicklung! */
+import { PrismaClient, type Priority, type TicketStatus, type Channel, type ContactSource, type Disposition } from "@prisma/client";
+import { faker } from "@faker-js/faker/locale/de";
+import bcrypt from "bcryptjs";
+import { normalizePhone } from "../src/lib/phone";
+import { slaDueAt } from "../src/config/sla";
+
+const prisma = new PrismaClient();
+faker.seed(42);
+
+export const DEMO_PASSWORD = "demo1234";
+const HOUR = 3600_000;
+
+async function wipe() {
+  // Reihenfolge wegen Fremdschlüsseln
+  await prisma.$transaction([
+    prisma.auditLog.deleteMany(),
+    prisma.ticketEvent.deleteMany(),
+    prisma.call.deleteMany(),
+    prisma.task.deleteMany(),
+    prisma.deal.deleteMany(),
+    prisma.campaignEntry.deleteMany(),
+    prisma.campaign.deleteMany(),
+    prisma.script.deleteMany(),
+    prisma.kbArticle.deleteMany(),
+    prisma.ticket.deleteMany(),
+    prisma.consent.deleteMany(),
+    prisma.phone.deleteMany(),
+    prisma.contact.deleteMany(),
+    prisma.company.deleteMany(),
+    prisma.doNotCall.deleteMany(),
+    prisma.user.deleteMany(),
+  ]);
+}
+
+function germanPhone(i: number): string {
+  // abwechselnd Mobil- und Dresdner Festnetznummern, eindeutig über i
+  const raw = i % 2 === 0 ? `0151 ${String(20000000 + i * 137).slice(0, 8)}` : `0351 ${String(4000000 + i * 211).slice(0, 7)}`;
+  const e164 = normalizePhone(raw);
+  if (!e164) throw new Error(`ungültige Demo-Nummer ${raw}`);
+  return raw;
+}
+
+async function main() {
+  if (process.env.NODE_ENV === "production") throw new Error("Seed nicht in Produktion ausführen");
+  await wipe();
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+
+  // ── Benutzer: 5 Agenten, 1 Supervisor, 1 Admin ──
+  const agentNames = ["Anna Becker", "Jonas Wagner", "Olga Petrova", "Mehmet Yilmaz", "Laura Schmidt"];
+  const agentStatuses = ["AVAILABLE", "ON_CALL", "WRAP_UP", "PAUSE", "OFFLINE"] as const;
+  const agents = [];
+  for (const [i, name] of agentNames.entries()) {
+    agents.push(
+      await prisma.user.create({
+        data: {
+          name,
+          email: `agent${i + 1}@demo.local`,
+          passwordHash,
+          role: "AGENT",
+          status: agentStatuses[i],
+          extension: String(101 + i),
+          languages: i === 2 ? ["de", "ru"] : i === 3 ? ["de", "en"] : ["de"],
+          uiLocale: i === 2 ? "ru" : "de",
+        },
+      }),
+    );
+  }
+  const supervisor = await prisma.user.create({
+    data: { name: "Stefan Hoffmann", email: "supervisor@demo.local", passwordHash, role: "SUPERVISOR", status: "AVAILABLE", extension: "200", languages: ["de", "en"] },
+  });
+  await prisma.user.create({
+    data: { name: "Admin", email: "admin@demo.local", passwordHash, role: "ADMIN", extension: "900", languages: ["de", "ru", "en"] },
+  });
+
+  // ── 50 Kontakte (B2C) ──
+  const sources: ContactSource[] = ["EXCEL_IMPORT", "WEBSITE", "PARTNER", "INBOUND_CALL", "EMAIL", "WHATSAPP"];
+  const contacts = [];
+  for (let i = 0; i < 50; i++) {
+    const firstName = faker.person.firstName();
+    const lastName = faker.person.lastName();
+    const raw = germanPhone(i);
+    const source = sources[i % sources.length];
+    const contact = await prisma.contact.create({
+      data: {
+        firstName,
+        lastName,
+        email: faker.internet.email({ firstName, lastName, provider: "example.de" }).toLowerCase(),
+        locale: i % 10 === 3 ? "ru" : i % 10 === 7 ? "en" : "de",
+        isB2C: true,
+        source,
+        sourceRef: source === "PARTNER" ? "Partner Muster GmbH" : source === "EXCEL_IMPORT" ? "leads_2026-11.xlsx" : null,
+        ownerId: agents[i % agents.length].id,
+        phones: { create: [{ e164: normalizePhone(raw)!, raw, label: i % 2 === 0 ? "mobil" : "privat", isPrimary: true }] },
+      },
+      include: { phones: true },
+    });
+    // Einwilligung für Werbeanrufe: 70 % ja (UWG §7), 30 % ohne → dürfen nicht angerufen werden
+    if (i % 10 < 7) {
+      await prisma.consent.create({
+        data: {
+          contactId: contact.id,
+          type: "CALLS",
+          status: "GRANTED",
+          source: source === "WEBSITE" ? "Webformular (Double-Opt-In)" : source === "PARTNER" ? "Partner-Einwilligung" : "Telefonisch bestätigt",
+          proof: `DOI-${1000 + i}`,
+          grantedAt: new Date(Date.now() - (30 + i) * 24 * HOUR),
+        },
+      });
+    }
+    contacts.push(contact);
+  }
+
+  // ── Sperrliste: 3 Nummern ──
+  for (const c of contacts.slice(0, 3)) {
+    await prisma.doNotCall.create({ data: { e164: c.phones[0].e164, reason: "Wunsch des Kunden", createdBy: supervisor.id } });
+  }
+
+  // ── Skript + Kampagne ──
+  const script = await prisma.script.create({
+    data: {
+      name: "Tarifwechsel Winter 2026",
+      locale: "de",
+      content: {
+        steps: [
+          { id: "intro", text: "Guten Tag, hier ist {agent} von … Spreche ich mit {contact}?" },
+          { id: "recording", text: "Darf ich das Gespräch zu Qualitätszwecken aufzeichnen?" },
+          { id: "need", text: "Sie hatten Interesse an einem günstigeren Tarif bekundet …" },
+          { id: "offer", text: "Wir können Ihnen … anbieten." },
+          { id: "close", text: "Darf ich Ihnen das Angebot per E-Mail schicken?" },
+        ],
+        objections: [
+          { q: "Keine Zeit", a: "Verstehe. Wann darf ich Sie zurückrufen?" },
+          { q: "Zu teuer", a: "Im Vergleich zu Ihrem aktuellen Tarif sparen Sie …" },
+        ],
+      },
+    },
+  });
+  const campaign = await prisma.campaign.create({
+    data: { name: "Tarifwechsel Winter 2026", goal: "Bestandskunden auf neuen Tarif umstellen", status: "ACTIVE", scriptId: script.id, maxAttempts: 3, retryIntervalMin: 240 },
+  });
+  for (const c of contacts.slice(0, 30)) {
+    await prisma.campaignEntry.create({ data: { campaignId: campaign.id, contactId: c.id } });
+  }
+
+  // ── Anrufe (letzte 7 Tage) ──
+  const dispositions: Disposition[] = ["CONNECTED", "NO_ANSWER", "BUSY", "VOICEMAIL", "SUCCESS", "NOT_INTERESTED", "CALLBACK", "RESOLVED"];
+  for (let i = 0; i < 80; i++) {
+    const contact = contacts[i % contacts.length];
+    const agent = agents[i % agents.length];
+    const inbound = i % 3 === 0;
+    const startedAt = new Date(Date.now() - (i + 1) * 2 * HOUR);
+    const disposition = dispositions[i % dispositions.length];
+    const talked = !["NO_ANSWER", "BUSY", "VOICEMAIL"].includes(disposition);
+    const durationSec = talked ? 60 + ((i * 37) % 540) : 0;
+    await prisma.call.create({
+      data: {
+        direction: inbound ? "INBOUND" : "OUTBOUND",
+        state: "COMPLETED",
+        e164: contact.phones[0].e164,
+        agentId: agent.id,
+        contactId: contact.id,
+        campaignId: inbound ? null : campaign.id,
+        startedAt,
+        endedAt: new Date(startedAt.getTime() + durationSec * 1000),
+        durationSec,
+        disposition: inbound && disposition === "SUCCESS" ? "RESOLVED" : disposition,
+        provider: "manual",
+      },
+    });
+  }
+
+  // ── Tickets (alle Kanäle, alle Prioritäten) ──
+  const subjects = [
+    "Rechnung doppelt abgebucht",
+    "Login funktioniert nicht",
+    "Adresse ändern",
+    "Vertrag kündigen",
+    "Frage zum Tarif",
+    "App stürzt beim Start ab",
+    "Lieferung nicht angekommen",
+    "Wunsch: Rechnung als PDF per E-Mail",
+  ];
+  const priorities: Priority[] = ["P1", "P2", "P3", "P4"];
+  const statuses: TicketStatus[] = ["NEW", "OPEN", "PENDING", "ESCALATED", "RESOLVED", "CLOSED"];
+  const channels: Channel[] = ["PHONE", "EMAIL", "WHATSAPP", "WEBFORM"];
+  for (let i = 0; i < 20; i++) {
+    const priority = priorities[i % 4];
+    const status = statuses[i % statuses.length];
+    const createdAt = new Date(Date.now() - (i * 9 + 1) * HOUR);
+    const ticket = await prisma.ticket.create({
+      data: {
+        subject: subjects[i % subjects.length],
+        category: ["Abrechnung", "Technik", "Vertrag", "Allgemein"][i % 4],
+        channel: channels[i % channels.length],
+        priority,
+        status,
+        createdAt,
+        slaDueAt: slaDueAt(priority, createdAt),
+        resolvedAt: status === "RESOLVED" || status === "CLOSED" ? new Date(createdAt.getTime() + 2 * HOUR) : null,
+        contactId: contacts[(i * 3) % contacts.length].id,
+        assigneeId: agents[i % agents.length].id,
+      },
+    });
+    await prisma.ticketEvent.create({ data: { ticketId: ticket.id, userId: agents[i % agents.length].id, type: "created", createdAt } });
+  }
+
+  // ── Rückrufe / Aufgaben ──
+  for (let i = 0; i < 10; i++) {
+    const c = contacts[10 + i];
+    await prisma.task.create({
+      data: {
+        type: "CALLBACK",
+        title: `Rückruf ${c.firstName} ${c.lastName}`,
+        dueAt: new Date(Date.now() + (i - 3) * 3 * HOUR),
+        contactId: c.id,
+        assigneeId: agents[i % agents.length].id,
+        createdById: supervisor.id,
+      },
+    });
+  }
+
+  // ── Deals ──
+  const stages = ["NEW", "CONTACTED", "QUALIFIED", "OFFER", "WON", "LOST"] as const;
+  for (let i = 0; i < 12; i++) {
+    await prisma.deal.create({
+      data: {
+        title: `Tarifwechsel – ${contacts[i + 5].lastName}`,
+        stage: stages[i % stages.length],
+        amount: 240 + i * 30,
+        probability: [10, 25, 50, 75, 100, 0][i % 6],
+        contactId: contacts[i + 5].id,
+        ownerId: agents[i % agents.length].id,
+        campaignId: campaign.id,
+      },
+    });
+  }
+
+  // ── Wissensdatenbank ──
+  await prisma.kbArticle.createMany({
+    data: [
+      { title: "Passwort zurücksetzen", problem: "Kunde kann sich nicht anmelden", cause: "Passwort vergessen", solution: "Link „Passwort vergessen“ senden, Spam-Ordner prüfen lassen.", tags: ["login", "konto"], locale: "de" },
+      { title: "Doppelte Abbuchung", problem: "Betrag zweimal abgebucht", cause: "Zahlung wiederholt ausgelöst", solution: "Transaktions-IDs prüfen, Erstattung über Buchhaltung anstoßen (P1).", tags: ["abrechnung"], locale: "de" },
+    ],
+  });
+
+  console.log(`Seed fertig: ${agents.length} Agenten, 1 Supervisor, 1 Admin, ${contacts.length} Kontakte, 1 Kampagne, 20 Tickets. Passwort: ${DEMO_PASSWORD}`);
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(() => prisma.$disconnect());

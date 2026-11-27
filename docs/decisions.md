@@ -1,0 +1,32 @@
+# Entscheidungen und Annahmen
+
+Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
+
+## Discovery (2026-11-27)
+
+| Thema | Antwort / Entscheidung |
+|---|---|
+| Agenten | 5 jetzt, ~15 in einem Jahr, 1 Supervisor. Architektur ohne Lastoptimierung ausreichend; ein VPS genügt. |
+| Zielgruppe | **B2C**. Werbeanrufe nur mit vorheriger ausdrücklicher Einwilligung (UWG §7 Abs. 2 Nr. 1). Kontakte ohne Einwilligung `CALLS/GRANTED` werden in Kampagnen **nie** ausgegeben (Prüfung serverseitig, Phase 4). Feld `Contact.isB2C` bleibt, falls später B2B dazukommt. |
+| Kanäle | Telefon + E-Mail + WhatsApp + Webformular. Im Datenmodell: `Ticket.channel` und `ContactSource`. Anbindung der Kanäle nach den Kernphasen (eigene Phase, Anbieter klären: WhatsApp Business API über EU-Anbieter, E-Mail via IMAP/SMTP). |
+| Lead-Quellen | Excel, Website, Partner. Import akzeptiert `.xlsx` **und** `.csv` (Phase 4). Herkunft je Kontakt in `source` + `sourceRef`, Einwilligung mit Quelle/Nachweis in `Consent`. |
+| Hosting | Noch offen („später besprechen"). Bis dahin lokal mit Docker Compose. Vorgabe bleibt: EU/Deutschland (DSGVO). |
+| UI-Sprachen | Deutsch (Standard), Russisch, Englisch. Umschaltung per Cookie, eigene kleine Wörterbücher in `src/i18n/` (Test prüft, dass alle Sprachen dieselben Schlüssel haben). |
+
+## Technik (Phase 1)
+
+- **Stack:** Next.js 15 (App Router) + TypeScript, PostgreSQL 16 + Prisma 6, Auth.js v5 (E-Mail/Passwort, JWT-Session 10 h), Tailwind 4, Vitest, Playwright.
+- **UI-Komponenten:** shadcn/ui-CLI war aus der Build-Umgebung nicht erreichbar → minimale eigene Komponenten im gleichen Stil in `src/components/ui/`. Können später 1:1 durch shadcn ersetzt werden (`npx shadcn@latest add button …`).
+- **Rollen:** `AGENT` → /agent, `SUPERVISOR` → /agent + /supervisor, `ADMIN` → alles. Regeln an einer Stelle (`src/lib/rbac.ts`), geprüft in Middleware **und** serverseitig je Seite.
+- **Telefonnummern:** immer E.164 (`+493511234567`), Standardland DE, eigene Tabelle `Phone` mit eindeutigem Index → eine Nummer gehört genau einem Kontakt.
+- **SLA:** in `src/config/sla.ts`, nicht im Code verstreut. P1 4 h, P2 1 AT, P3 3 AT, P4 5 AT. Feiertage noch nicht berücksichtigt (Annahme; später z. B. sächsische Feiertage ergänzen).
+- **Anruf-Idempotenz:** `Call.externalId` eindeutig → doppelter Import eines Fonial-Journals erzeugt keine Duplikate.
+- **Audit-Log:** Login und fehlgeschlagene Logins werden bereits protokolliert; Lese-/Änderungszugriffe auf Kontakte folgen in Phase 2.
+- **Kontakte löschen:** Soft-Delete (`deletedAt`) + spätere endgültige Löschung (DSGVO-Löschfristen in Phase 7).
+- **Demo-Daten:** 5 Agenten (statt 3 — entspricht der realen Teamgröße), 1 Supervisor, 1 Admin, 50 B2C-Kontakte (70 % mit Einwilligung, 3 auf Sperrliste), 1 aktive Kampagne mit 30 Kontakten, 80 Anrufe, 20 Tickets über alle Kanäle, 10 Rückrufe, 12 Deals, 2 KB-Artikel. Passwort aller Demo-Benutzer: `demo1234`.
+
+## Offen / noch benötigt
+
+- Beispiel-Excel/CSV mit Leads (gern anonymisiert) — für Phase 4.
+- Fonial: CSV-Export des Anrufjournals + Info, ob Tarif Webhooks/API bietet — für Phase 6.
+- Hosting-Entscheidung — spätestens vor Phase 7.

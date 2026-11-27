@@ -1,0 +1,60 @@
+import Link from "next/link";
+import type { Role } from "@prisma/client";
+import { getDictionary } from "@/i18n";
+import { canAccess } from "@/lib/rbac";
+import { logout } from "@/app/actions";
+import { LanguageSwitcher } from "./language-switcher";
+import { Button } from "./ui/button";
+
+export async function AppShell({
+  user,
+  forbidden,
+  children,
+}: {
+  user: { name?: string | null; role: Role };
+  forbidden?: boolean;
+  children: React.ReactNode;
+}) {
+  const { locale, t } = await getDictionary();
+  const links = [
+    { href: "/agent", label: t.nav.workspace },
+    { href: "/supervisor", label: t.nav.supervisor },
+    { href: "/admin", label: t.nav.admin },
+  ].filter((l) => canAccess(user.role, l.href));
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-3">
+          <span className="font-semibold">{t.app.name}</span>
+          <nav className="flex gap-1">
+            {links.map((l) => (
+              <Link key={l.href} href={l.href} className="rounded px-3 py-1.5 text-sm hover:bg-slate-100">
+                {l.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-3">
+            <LanguageSwitcher current={locale} label={t.common.language} />
+            <span className="text-sm text-slate-600" data-testid="current-user">
+              {user.name} · {t.roles[user.role]}
+            </span>
+            <form action={logout}>
+              <Button variant="outline" type="submit">
+                {t.nav.logout}
+              </Button>
+            </form>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-4 py-6">
+        {forbidden && (
+          <p role="alert" data-testid="forbidden" className="mb-4 rounded-md bg-red-50 px-4 py-2 text-sm text-red-700">
+            {t.common.forbidden}
+          </p>
+        )}
+        {children}
+      </main>
+    </div>
+  );
+}

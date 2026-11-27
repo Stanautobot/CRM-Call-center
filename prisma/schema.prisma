@@ -1,0 +1,441 @@
+// CRM Call-Center — Datenmodell
+// Doku zu Entscheidungen: docs/decisions.md
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────── Enums ─────────────
+
+enum Role {
+  AGENT
+  SUPERVISOR
+  ADMIN
+}
+
+enum AgentStatus {
+  AVAILABLE
+  ON_CALL
+  WRAP_UP
+  PAUSE
+  OFFLINE
+}
+
+enum Locale {
+  de
+  ru
+  en
+}
+
+enum ContactSource {
+  MANUAL
+  EXCEL_IMPORT
+  WEBSITE
+  PARTNER
+  INBOUND_CALL
+  EMAIL
+  WHATSAPP
+}
+
+enum ConsentType {
+  CALLS
+  MARKETING
+  RECORDING
+}
+
+enum ConsentStatus {
+  GRANTED
+  REVOKED
+}
+
+enum CallDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum CallState {
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum Disposition {
+  CONNECTED
+  NO_ANSWER
+  BUSY
+  VOICEMAIL
+  WRONG_NUMBER
+  CALLBACK
+  NOT_INTERESTED
+  SUCCESS
+  RESOLVED
+  ESCALATED
+  DO_NOT_CALL
+}
+
+enum Channel {
+  PHONE
+  EMAIL
+  WHATSAPP
+  WEBFORM
+}
+
+enum Priority {
+  P1
+  P2
+  P3
+  P4
+}
+
+enum TicketStatus {
+  NEW
+  OPEN
+  PENDING
+  ESCALATED
+  RESOLVED
+  CLOSED
+}
+
+enum DealStage {
+  NEW
+  CONTACTED
+  QUALIFIED
+  OFFER
+  WON
+  LOST
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  FINISHED
+}
+
+enum CampaignEntryStatus {
+  PENDING
+  IN_PROGRESS
+  CALLBACK
+  DONE
+  FAILED
+  EXCLUDED
+}
+
+enum TaskType {
+  CALLBACK
+  FOLLOW_UP
+  OTHER
+}
+
+enum TaskStatus {
+  OPEN
+  DONE
+  CANCELLED
+}
+
+// ───────────── Benutzer ─────────────
+
+model User {
+  id           String      @id @default(cuid())
+  name         String
+  email        String      @unique
+  passwordHash String
+  role         Role        @default(AGENT)
+  status       AgentStatus @default(OFFLINE)
+  statusSince  DateTime    @default(now())
+  extension    String?     @unique // interne Durchwahl / SIP-Login (Fonial)
+  languages    Locale[]    @default([de])
+  uiLocale     Locale      @default(de)
+  active       Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  ownedContacts   Contact[]       @relation("ContactOwner")
+  calls           Call[]
+  assignedTickets Ticket[]        @relation("TicketAssignee")
+  ticketEvents    TicketEvent[]
+  deals           Deal[]
+  tasks           Task[]          @relation("TaskAssignee")
+  createdTasks    Task[]          @relation("TaskCreator")
+  campaignEntries CampaignEntry[]
+  auditLogs       AuditLog[]
+  kbArticles      KbArticle[]
+}
+
+// ───────────── Kontakte ─────────────
+
+model Company {
+  id        String    @id @default(cuid())
+  name      String
+  industry  String?
+  street    String?
+  zip       String?
+  city      String?
+  country   String?   @default("DE")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  contacts  Contact[]
+}
+
+model Contact {
+  id        String        @id @default(cuid())
+  firstName String?
+  lastName  String?
+  email     String?
+  locale    Locale        @default(de)
+  isB2C     Boolean       @default(true) // B2C: Werbeanrufe nur mit ausdrücklicher Einwilligung (UWG §7)
+  source    ContactSource @default(MANUAL)
+  sourceRef String? // z. B. Partnername, Dateiname, Formular-URL
+  notes     String?
+  companyId String?
+  company   Company?      @relation(fields: [companyId], references: [id])
+  ownerId   String?
+  owner     User?         @relation("ContactOwner", fields: [ownerId], references: [id])
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  deletedAt DateTime? // DSGVO: Soft-Delete vor endgültiger Löschung
+
+  phones          Phone[]
+  consents        Consent[]
+  calls           Call[]
+  tickets         Ticket[]
+  deals           Deal[]
+  campaignEntries CampaignEntry[]
+  tasks           Task[]
+
+  @@index([lastName, firstName])
+  @@index([email])
+}
+
+model Phone {
+  id        String   @id @default(cuid())
+  e164      String   @unique // normalisiert, z. B. +493511234567
+  raw       String? // wie eingegeben
+  label     String? // mobil, büro, privat
+  isPrimary Boolean  @default(false)
+  contactId String
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([contactId])
+}
+
+model Consent {
+  id        String        @id @default(cuid())
+  contactId String
+  contact   Contact       @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  type      ConsentType
+  status    ConsentStatus
+  source    String // woher: Webformular, Telefon, Vertrag ...
+  proof     String? // z. B. Double-Opt-In-ID, Aufnahme-Referenz
+  grantedAt DateTime      @default(now())
+  revokedAt DateTime?
+  createdAt DateTime      @default(now())
+
+  @@index([contactId, type])
+}
+
+model DoNotCall {
+  id        String   @id @default(cuid())
+  e164      String   @unique
+  reason    String?
+  createdBy String? // User-ID
+  createdAt DateTime @default(now())
+}
+
+// ───────────── Anrufe ─────────────
+
+model Call {
+  id          String        @id @default(cuid())
+  direction   CallDirection
+  state       CallState     @default(IN_PROGRESS)
+  e164        String // Gegenstelle
+  agentId     String?
+  agent       User?         @relation(fields: [agentId], references: [id])
+  startedAt   DateTime      @default(now())
+  endedAt     DateTime?
+  durationSec Int?
+  disposition Disposition?
+  note        String?
+  externalId  String?       @unique // ID beim Telefonie-Anbieter (idempotenter Import)
+  provider    String? // manual, fonial-csv, fonial-api
+  contactId   String?
+  contact     Contact?      @relation(fields: [contactId], references: [id])
+  ticketId    String?
+  ticket      Ticket?       @relation(fields: [ticketId], references: [id])
+  campaignId  String?
+  campaign    Campaign?     @relation(fields: [campaignId], references: [id])
+  createdAt   DateTime      @default(now())
+
+  @@index([e164, startedAt])
+  @@index([agentId, startedAt])
+}
+
+// ───────────── Support ─────────────
+
+model Ticket {
+  id          String       @id @default(cuid())
+  number      Int          @unique @default(autoincrement())
+  subject     String
+  description String?
+  category    String?
+  channel     Channel      @default(PHONE)
+  priority    Priority     @default(P3)
+  status      TicketStatus @default(NEW)
+  slaDueAt    DateTime?
+  resolvedAt  DateTime?
+  contactId   String?
+  contact     Contact?     @relation(fields: [contactId], references: [id])
+  assigneeId  String?
+  assignee    User?        @relation("TicketAssignee", fields: [assigneeId], references: [id])
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  events     TicketEvent[]
+  calls      Call[]
+  kbArticles KbArticle[]
+
+  @@index([status, priority])
+  @@index([slaDueAt])
+}
+
+model TicketEvent {
+  id        String   @id @default(cuid())
+  ticketId  String
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  type      String // created, status_changed, priority_changed, comment, escalated, email_sent ...
+  data      Json?
+  createdAt DateTime @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+model KbArticle {
+  id        String   @id @default(cuid())
+  title     String
+  problem   String
+  cause     String?
+  solution  String
+  tags      String[]
+  locale    Locale   @default(de)
+  authorId  String?
+  author    User?    @relation(fields: [authorId], references: [id])
+  tickets   Ticket[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ───────────── Vertrieb ─────────────
+
+model Deal {
+  id          String    @id @default(cuid())
+  title       String
+  stage       DealStage @default(NEW)
+  amount      Decimal?  @db.Decimal(12, 2)
+  probability Int? // 0–100
+  nextStep    String?
+  nextStepAt  DateTime?
+  contactId   String
+  contact     Contact   @relation(fields: [contactId], references: [id])
+  ownerId     String?
+  owner       User?     @relation(fields: [ownerId], references: [id])
+  campaignId  String?
+  campaign    Campaign? @relation(fields: [campaignId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([stage])
+}
+
+model Script {
+  id        String     @id @default(cuid())
+  name      String
+  locale    Locale     @default(de)
+  content   Json // { steps: [...], branches: [...], objections: [...] }
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  campaigns Campaign[]
+}
+
+model Campaign {
+  id               String         @id @default(cuid())
+  name             String
+  goal             String?
+  status           CampaignStatus @default(DRAFT)
+  scriptId         String?
+  script           Script?        @relation(fields: [scriptId], references: [id])
+  callWindowStart  String         @default("09:00") // lokale Zeit Europe/Berlin
+  callWindowEnd    String         @default("20:00")
+  callDays         Int[]          @default([1, 2, 3, 4, 5]) // 1 = Montag ... 7 = Sonntag
+  maxAttempts      Int            @default(3)
+  retryIntervalMin Int            @default(240)
+  startsAt         DateTime?
+  endsAt           DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  entries CampaignEntry[]
+  calls   Call[]
+  deals   Deal[]
+}
+
+model CampaignEntry {
+  id            String              @id @default(cuid())
+  campaignId    String
+  campaign      Campaign            @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contactId     String
+  contact       Contact             @relation(fields: [contactId], references: [id])
+  status        CampaignEntryStatus @default(PENDING)
+  attempts      Int                 @default(0)
+  nextAttemptAt DateTime?
+  lastAttemptAt DateTime?
+  lockedById    String? // Agent, der den Kontakt gerade bearbeitet
+  lockedBy      User?               @relation(fields: [lockedById], references: [id])
+  lockedAt      DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@unique([campaignId, contactId])
+  @@index([campaignId, status, nextAttemptAt])
+}
+
+model Task {
+  id          String     @id @default(cuid())
+  type        TaskType   @default(CALLBACK)
+  status      TaskStatus @default(OPEN)
+  title       String
+  dueAt       DateTime
+  contactId   String?
+  contact     Contact?   @relation(fields: [contactId], references: [id])
+  assigneeId  String?
+  assignee    User?      @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  createdById String?
+  createdBy   User?      @relation("TaskCreator", fields: [createdById], references: [id])
+  createdAt   DateTime   @default(now())
+  doneAt      DateTime?
+
+  @@index([assigneeId, status, dueAt])
+}
+
+// ───────────── DSGVO ─────────────
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String // view, create, update, delete, export, login ...
+  entityType String
+  entityId   String?
+  meta       Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([userId, createdAt])
+}
