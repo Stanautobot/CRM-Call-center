@@ -15,6 +15,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}/login`,
     reuseExistingServer: false,
     timeout: 300_000,
-    env: { DATABASE_URL: E2E_DB, AUTH_TRUST_HOST: "true" },
+    env: { DATABASE_URL: E2E_DB, AUTH_TRUST_HOST: "true", SKIP_ENV_CHECK: "1" }, // Test-DB nutzt Standardpasswort
   },
 });

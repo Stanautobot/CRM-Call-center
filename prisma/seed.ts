@@ -45,7 +45,13 @@ function germanPhone(i: number): string {
 }
 
 async function main() {
-  if (process.env.NODE_ENV === "production") throw new Error("Seed nicht in Produktion ausführen");
+  const demoDeploy = process.env.DEMO_SEED === "1";
+  if (process.env.NODE_ENV === "production" && !demoDeploy) throw new Error("Seed nicht in Produktion ausführen");
+  // Test-Deployment (z. B. Vercel): Demo-Daten nur in eine LEERE Datenbank, niemals vorhandene Daten löschen.
+  if (demoDeploy && (await prisma.user.count()) > 0) {
+    console.log("DEMO_SEED: Datenbank enthält bereits Benutzer — Seed übersprungen.");
+    return;
+  }
   await wipe();
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
 
