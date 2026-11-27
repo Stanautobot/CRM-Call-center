@@ -2,7 +2,7 @@
 
 CRM für ein gemischtes Call-Center (Inbound-Support + Outbound-Vertrieb) mit Telefonie über **Fonial** und Softphone **Zoiper**. Oberfläche: Deutsch / Русский / English.
 
-Status: **Phase 1 (Grundgerüst)** — Login mit Rollen, Datenmodell, Demo-Daten.
+Status: **Phase 2** — Kontakte, Click-to-Call über Zoiper, Ergebnisformular, Agentenstatus, Anrufjournal.
 
 ## Voraussetzungen
 
@@ -21,6 +21,12 @@ npm run db:seed               # Demo-Daten (löscht vorhandene Daten!)
 npm run dev                   # http://localhost:3000
 ```
 
+Für die Tests werden zwei zusätzliche, leere Datenbanken benötigt (einmalig):
+
+```bash
+docker compose exec db psql -U crm -c "CREATE DATABASE crm_test;" -c "CREATE DATABASE crm_e2e;"
+```
+
 ### Demo-Zugänge (Passwort `demo1234`)
 
 | Rolle | E-Mail | Startseite |
@@ -29,11 +35,31 @@ npm run dev                   # http://localhost:3000
 | Supervisor | `supervisor@demo.local` | /supervisor |
 | Admin | `admin@demo.local` | /admin |
 
+## Telefonie Stufe 0: Zoiper als Standard-App für `tel:`-Links
+
+Klick auf „Anrufen“ im CRM legt den Anruf an (Sperrliste wird auf dem Server geprüft) und öffnet einen `tel:+49…`-Link.
+Das Betriebssystem gibt diesen Link an die Standard-App für Telefonie weiter — das muss **Zoiper** sein (mit dem Fonial-SIP-Konto eingerichtet).
+
+**Windows 10/11**
+1. Zoiper installieren und mit dem Fonial-Konto anmelden.
+2. *Einstellungen → Apps → Standard-Apps → „Standardwerte nach Protokoll auswählen“* (Win 11: unten „Standardwerte nach Linktyp auswählen“).
+3. Bei **TEL** (und ggf. **CALLTO**, **SIP**) Zoiper auswählen.
+
+**macOS**
+1. Zoiper installieren und mit dem Fonial-Konto anmelden.
+2. Standard-App für Anrufe wird unter macOS in *FaceTime → Einstellungen → „Standard für Anrufe“* gewählt. Dort Zoiper auswählen, falls aufgeführt.
+3. Taucht Zoiper dort nicht auf: in den Einstellungen von Zoiper nach der Option für die Registrierung als Standard-App für `tel:`/`sip:`-Links suchen bzw. die Zoiper-Dokumentation zu Ihrer Version prüfen.
+
+**Test:** im Browser `tel:+4930123456` in die Adresszeile eingeben → Zoiper öffnet sich mit der Nummer.
+Chrome/Edge fragen beim ersten Mal „Zoiper öffnen?“ — Häkchen „Immer erlauben“ setzen, dann reicht ein Klick.
+
+**Eingehende Anrufe (Stufe 0):** Zoiper zeigt die Nummer des Anrufers → Agent tippt sie auf dem Arbeitsplatz in „Nummer des Anrufers“ → CRM findet den Kontakt sofort → „Anruf annehmen“. Automatisches Öffnen (Screen-Pop) folgt mit der Fonial-Integration (Phase 6), sofern Fonial das unterstützt.
+
 ## Tests
 
 ```bash
-npm test            # Unit-Tests (Vitest)
-npm run test:e2e    # Browser-Tests (Playwright; baut und startet die App selbst)
+npm test            # Unit- und Integrationstests (Vitest, eigene DB crm_test)
+npm run test:e2e    # Browser-Tests (Playwright, eigene DB crm_e2e, Port 3100; baut und startet die App selbst)
 npm run typecheck
 ```
 

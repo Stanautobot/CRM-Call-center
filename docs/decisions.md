@@ -25,6 +25,21 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
 - **Kontakte löschen:** Soft-Delete (`deletedAt`) + spätere endgültige Löschung (DSGVO-Löschfristen in Phase 7).
 - **Demo-Daten:** 5 Agenten (statt 3 — entspricht der realen Teamgröße), 1 Supervisor, 1 Admin, 50 B2C-Kontakte (70 % mit Einwilligung, 3 auf Sperrliste), 1 aktive Kampagne mit 30 Kontakten, 80 Anrufe, 20 Tickets über alle Kanäle, 10 Rückrufe, 12 Deals, 2 KB-Artikel. Passwort aller Demo-Benutzer: `demo1234`.
 
+## Phase 2 — Kontakte und Anrufe (2026-11-27)
+
+- **Ablauf ausgehend:** Klick „Anrufen“ → Server prüft Sperrliste, legt `Call` (IN_PROGRESS) an, Agent → `ON_CALL` → Browser öffnet `tel:`-Link → Zoiper wählt. Ergebnis-Button schließt den Anruf (Agent → `WRAP_UP`), „Bereit“ → `AVAILABLE`. Damit 2 Klicks: Anrufen + Ergebnis.
+- **Reihenfolge:** erst Datensatz, dann `tel:`-Link — so ist jeder Wählversuch im CRM protokolliert, und die Sperrliste kann nicht über die Oberfläche umgangen werden.
+- **Ein laufender Anruf je Agent.** Status kann während eines Anrufs nicht manuell geändert werden.
+- **Anrufpanel** liegt im gemeinsamen Seitenrahmen → sichtbar auf jeder Seite (z. B. in der Kontaktkarte während des Gesprächs).
+- **Ergebnisse:** `DO_NOT_CALL` → Nummer auf Sperrliste; `CALLBACK` → Aufgabe (Standard +24 h, wenn kein Termin gewählt); „nicht erreicht“ (keine Antwort, besetzt, Mailbox, falsche Nummer) → Dauer 0.
+- **Dauer** wird in Stufe 0 vom Klick bis zum Ergebnis gemessen (inkl. Klingeln). Exakte Gesprächsdauer kommt mit dem Fonial-Journal (Phase 6).
+- **Ohne Einwilligung (B2C):** manueller Anruf bleibt möglich (Servicegespräch, Kundenwunsch), aber mit Warnhinweis + Bestätigung. In Kampagnen (Phase 4) werden solche Kontakte gar nicht ausgegeben.
+- **Suche:** vollständige Nummer in jedem Format → exakter Treffer; Teilnummer (`0351 400`) → Teiltreffer; sonst Name/E-Mail/Firma, mehrere Wörter = UND.
+- **Eingehend:** Agent tippt die von Zoiper angezeigte Nummer ein (Sofortsuche nach 3 Zeichen). Unbekannt → neuer Kontakt mit vorausgefüllter Nummer oder Anruf ohne Kontakt.
+- **Datenschutz:** Agenten sehen im Journal nur eigene Anrufe; Supervisor/Admin alle. Öffnen einer Kontaktkarte und Anlegen eines Kontakts werden im Audit-Log protokolliert.
+- **Supervisor-Übersicht** aktualisiert sich alle 10 s (Übergangslösung bis SSE).
+- **Tests:** Integrationstests gegen eigene DB `crm_test`, E2E gegen `crm_e2e` (Port 3100) → Entwicklungsdaten bleiben unberührt.
+
 ## Offen / noch benötigt
 
 - Beispiel-Excel/CSV mit Leads (gern anonymisiert) — für Phase 4.

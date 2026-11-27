@@ -5,6 +5,8 @@ const RULES: { prefix: string; roles: Role[] }[] = [
   { prefix: "/admin", roles: ["ADMIN"] },
   { prefix: "/supervisor", roles: ["SUPERVISOR", "ADMIN"] },
   { prefix: "/agent", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
+  { prefix: "/contacts", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
+  { prefix: "/calls", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
 ];
 
 export const PUBLIC_PATHS = ["/login", "/api/auth"];

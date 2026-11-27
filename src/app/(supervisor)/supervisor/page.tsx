@@ -1,29 +1,37 @@
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/session";
-import { getDictionary } from "@/i18n";
+import { fmt, getDictionary } from "@/i18n";
+import { timeFormatter } from "@/lib/format";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 
 export default async function SupervisorPage({ searchParams }: { searchParams: Promise<{ forbidden?: string }> }) {
   const user = await requireRole("SUPERVISOR", "ADMIN");
-  const { t } = await getDictionary();
-  const [agents, openTickets, activeCampaigns, contacts] = await Promise.all([
+  const { t, locale } = await getDictionary();
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const [agents, openTickets, activeCampaigns, contacts, callsToday] = await Promise.all([
     prisma.user.findMany({ where: { role: "AGENT", active: true }, orderBy: { name: "asc" } }),
     prisma.ticket.count({ where: { status: { notIn: ["RESOLVED", "CLOSED"] } } }),
     prisma.campaign.count({ where: { status: "ACTIVE" } }),
     prisma.contact.count({ where: { deletedAt: null } }),
+    prisma.call.count({ where: { startedAt: { gte: startOfDay } } }),
   ]);
+  const tf = timeFormatter(locale);
   const kpis = [
     { label: t.supervisor.openTickets, value: openTickets, id: "kpi-open-tickets" },
     { label: t.supervisor.activeCampaigns, value: activeCampaigns, id: "kpi-active-campaigns" },
     { label: t.supervisor.contacts, value: contacts, id: "kpi-contacts" },
+    { label: t.supervisor.callsToday, value: callsToday, id: "kpi-calls-today" },
   ];
 
   return (
     <AppShell user={user} forbidden={(await searchParams).forbidden === "1"}>
+      <AutoRefresh seconds={10} />
       <h1 className="mb-6 text-2xl font-semibold">{t.supervisor.title}</h1>
-      <div className="mb-4 grid gap-4 sm:grid-cols-3">
+      <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kpis.map((k) => (
           <Card key={k.id}>
             <CardTitle>{k.label}</CardTitle>
@@ -41,7 +49,10 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
               <span>
                 {a.name} <span className="text-slate-400">· {a.extension}</span>
               </span>
-              <StatusBadge status={a.status} label={t.status[a.status]} />
+              <span className="flex items-center gap-2">
+                <span className="text-xs text-slate-400">{fmt(t.supervisor.since, { time: tf.format(a.statusSince) })}</span>
+                <StatusBadge status={a.status} label={t.status[a.status]} />
+              </span>
             </li>
           ))}
         </ul>

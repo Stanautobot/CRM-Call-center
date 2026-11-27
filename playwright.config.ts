@@ -1,13 +1,20 @@
 import { defineConfig } from "@playwright/test";
 
+// E2E läuft gegen eigene Datenbank + eigenen Port, damit Entwicklungsdaten unberührt bleiben.
+export const E2E_DB = process.env.E2E_DATABASE_URL ?? "postgresql://crm:crm@localhost:5432/crm_e2e?schema=public";
+const PORT = 3100;
+
 export default defineConfig({
   testDir: "./e2e",
   timeout: 60_000,
-  use: { baseURL: "http://localhost:3000", trace: "off" },
+  workers: 1,
+  globalSetup: "./e2e/global-setup.ts",
+  use: { baseURL: `http://localhost:${PORT}`, trace: "off", locale: "de-DE", timezoneId: "Europe/Berlin" },
   webServer: {
-    command: "npm run build && npm run start",
-    url: "http://localhost:3000/login",
-    reuseExistingServer: true,
+    command: `npm run build && npx next start -p ${PORT}`,
+    url: `http://localhost:${PORT}/login`,
+    reuseExistingServer: false,
     timeout: 300_000,
+    env: { DATABASE_URL: E2E_DB, AUTH_TRUST_HOST: "true" },
   },
 });

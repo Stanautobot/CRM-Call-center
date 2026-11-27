@@ -2,7 +2,12 @@ import Link from "next/link";
 import type { Role } from "@prisma/client";
 import { getDictionary } from "@/i18n";
 import { canAccess } from "@/lib/rbac";
+import { formatPhone } from "@/lib/phone";
 import { logout } from "@/app/actions";
+import { DISPOSITIONS, getActiveCall } from "@/modules/calls/service";
+import { contactName } from "@/modules/contacts/search";
+import { ActiveCallPanel } from "./calls/active-call-panel";
+import { activeCallLabels } from "./calls/labels";
 import { LanguageSwitcher } from "./language-switcher";
 import { Button } from "./ui/button";
 
@@ -11,13 +16,16 @@ export async function AppShell({
   forbidden,
   children,
 }: {
-  user: { name?: string | null; role: Role };
+  user: { id: string; name?: string | null; role: Role };
   forbidden?: boolean;
   children: React.ReactNode;
 }) {
   const { locale, t } = await getDictionary();
+  const activeCall = await getActiveCall(user.id);
   const links = [
     { href: "/agent", label: t.nav.workspace },
+    { href: "/contacts", label: t.nav.contacts },
+    { href: "/calls", label: t.nav.calls },
     { href: "/supervisor", label: t.nav.supervisor },
     { href: "/admin", label: t.nav.admin },
   ].filter((l) => canAccess(user.role, l.href));
@@ -27,7 +35,7 @@ export async function AppShell({
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-3">
           <span className="font-semibold">{t.app.name}</span>
-          <nav className="flex gap-1">
+          <nav className="flex flex-wrap gap-1">
             {links.map((l) => (
               <Link key={l.href} href={l.href} className="rounded px-3 py-1.5 text-sm hover:bg-slate-100">
                 {l.label}
@@ -52,6 +60,21 @@ export async function AppShell({
           <p role="alert" data-testid="forbidden" className="mb-4 rounded-md bg-red-50 px-4 py-2 text-sm text-red-700">
             {t.common.forbidden}
           </p>
+        )}
+        {activeCall && (
+          <ActiveCallPanel
+            key={activeCall.id}
+            call={{
+              id: activeCall.id,
+              direction: activeCall.direction,
+              display: formatPhone(activeCall.e164),
+              startedAt: activeCall.startedAt.toISOString(),
+              contactId: activeCall.contactId,
+              contactName: activeCall.contact ? contactName(activeCall.contact) : null,
+            }}
+            dispositions={DISPOSITIONS[activeCall.direction]}
+            labels={activeCallLabels(t)}
+          />
         )}
         {children}
       </main>

@@ -1,20 +1,28 @@
+import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/session";
 import { fmt, getDictionary } from "@/i18n";
+import { dateTimeFormatter } from "@/lib/format";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardTitle } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/badge";
+import { StatusSwitcher } from "@/components/calls/status-switcher";
+import { InboundLookup } from "@/components/calls/inbound-lookup";
+import { CallButton } from "@/components/calls/call-button";
+import { callButtonLabels, inboundLabels } from "@/components/calls/labels";
+import { formatPhone } from "@/lib/phone";
+import { marketingCallAllowed } from "@/modules/contacts/consent";
 
 export default async function AgentPage({ searchParams }: { searchParams: Promise<{ forbidden?: string }> }) {
   const user = await requireRole("AGENT", "SUPERVISOR", "ADMIN");
   const { t, locale } = await getDictionary();
-  const [me, tasks, tickets] = await Promise.all([
+  const [me, activeCalls, tasks, tickets] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: user.id } }),
+    prisma.call.count({ where: { agentId: user.id, state: "IN_PROGRESS" } }),
     prisma.task.findMany({
       where: { assigneeId: user.id, status: "OPEN" },
       orderBy: { dueAt: "asc" },
       take: 10,
-      include: { contact: true },
+      include: { contact: { include: { phones: { orderBy: { isPrimary: "desc" }, take: 1 }, consents: true } } },
     }),
     prisma.ticket.findMany({
       where: { assigneeId: user.id, status: { notIn: ["RESOLVED", "CLOSED"] } },
@@ -22,25 +30,57 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
       take: 10,
     }),
   ]);
-  const dt = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" });
+  const dnc = new Set(
+    (await prisma.doNotCall.findMany({ where: { e164: { in: tasks.flatMap((x) => x.contact?.phones.map((p) => p.e164) ?? []) } } })).map((d) => d.e164),
+  );
+  const dt = dateTimeFormatter(locale);
+  const now = Date.now();
 
   return (
     <AppShell user={user} forbidden={(await searchParams).forbidden === "1"}>
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{fmt(t.agent.welcome, { name: me.name })}</h1>
-        <StatusBadge status={me.status} label={t.status[me.status]} />
+        <StatusSwitcher status={me.status} hasActiveCall={activeCalls > 0} labels={{ ...t.statusSwitch, status: t.status }} />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
+        <Card className="md:col-span-2">
+          <CardTitle>{t.inbound.title}</CardTitle>
+          <InboundLookup labels={inboundLabels(t)} disabled={activeCalls > 0} />
+        </Card>
         <Card>
           <CardTitle>{t.agent.myTasks}</CardTitle>
           {tasks.length === 0 && <p className="text-sm text-slate-400">{t.common.empty}</p>}
           <ul className="divide-y text-sm">
-            {tasks.map((task) => (
-              <li key={task.id} className="flex justify-between py-2">
-                <span>{task.title}</span>
-                <span className="text-slate-500">{dt.format(task.dueAt)}</span>
-              </li>
-            ))}
+            {tasks.map((task) => {
+              const phone = task.contact?.phones[0];
+              const overdue = task.dueAt.getTime() < now;
+              return (
+                <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span>
+                    {task.contactId ? (
+                      <Link href={`/contacts/${task.contactId}`} className="hover:underline">
+                        {task.title}
+                      </Link>
+                    ) : (
+                      task.title
+                    )}
+                    <span className={overdue ? "block text-xs text-red-600" : "block text-xs text-slate-500"}>
+                      {dt.format(task.dueAt)} {overdue && `· ${t.agent.overdue}`}
+                    </span>
+                  </span>
+                  {phone && task.contact && (
+                    <CallButton
+                      e164={phone.e164}
+                      display={formatPhone(phone.e164)}
+                      contactId={task.contactId}
+                      blocked={dnc.has(phone.e164)}
+                      noConsent={!marketingCallAllowed(task.contact)}
+                      labels={callButtonLabels(t)}
+                    />
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </Card>
         <Card>
@@ -59,7 +99,6 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
           </ul>
         </Card>
       </div>
-      <p className="mt-6 text-sm text-slate-500">{t.agent.comingSoon}</p>
     </AppShell>
   );
 }

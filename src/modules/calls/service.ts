@@ -1,0 +1,143 @@
+import type { AgentStatus, CallDirection, Disposition } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { normalizePhone } from "@/lib/phone";
+import { audit } from "@/lib/audit";
+import { getTelephony } from "@/telephony";
+
+export type CallError = "INVALID_NUMBER" | "DO_NOT_CALL" | "ACTIVE_CALL_EXISTS" | "NOT_FOUND" | "NOT_ACTIVE";
+export type Result<T> = { ok: true; data: T } | { ok: false; error: CallError; callId?: string };
+
+/** Ergebnisse, bei denen kein Gespräch stattfand. */
+export const NOT_REACHED: Disposition[] = ["NO_ANSWER", "BUSY", "VOICEMAIL", "WRONG_NUMBER"];
+
+/** Ergebnis-Buttons je Richtung (Reihenfolge = Anzeige). */
+export const DISPOSITIONS: Record<CallDirection, Disposition[]> = {
+  OUTBOUND: ["SUCCESS", "CONNECTED", "CALLBACK", "NOT_INTERESTED", "NO_ANSWER", "BUSY", "VOICEMAIL", "WRONG_NUMBER", "DO_NOT_CALL"],
+  INBOUND: ["RESOLVED", "ESCALATED", "CALLBACK", "CONNECTED", "WRONG_NUMBER", "DO_NOT_CALL"],
+};
+
+export async function isOnDoNotCallList(e164: string) {
+  return (await prisma.doNotCall.count({ where: { e164 } })) > 0;
+}
+
+/**
+ * Anruf beginnen (Stufe 0: Agent klickt auf Nummer bzw. nimmt eingehenden Anruf an).
+ * Sperrliste wird HIER auf dem Server geprüft — nicht nur in der Oberfläche.
+ */
+export async function startCall(input: {
+  agentId: string;
+  number: string;
+  direction: CallDirection;
+  contactId?: string | null;
+  campaignId?: string | null;
+}): Promise<Result<{ callId: string; e164: string; dialLink: string | null }>> {
+  const e164 = normalizePhone(input.number);
+  if (!e164) return { ok: false, error: "INVALID_NUMBER" };
+
+  if (input.direction === "OUTBOUND" && (await isOnDoNotCallList(e164))) {
+    await audit({ userId: input.agentId, action: "dial_blocked_dnc", entityType: "Phone", meta: { e164 } });
+    return { ok: false, error: "DO_NOT_CALL" };
+  }
+
+  const active = await prisma.call.findFirst({ where: { agentId: input.agentId, state: "IN_PROGRESS" } });
+  if (active) return { ok: false, error: "ACTIVE_CALL_EXISTS", callId: active.id };
+
+  let contactId = input.contactId ?? null;
+  if (!contactId) {
+    const phone = await prisma.phone.findUnique({ where: { e164 }, select: { contactId: true } });
+    contactId = phone?.contactId ?? null;
+  }
+
+  const telephony = getTelephony();
+  const now = new Date();
+  const call = await prisma.$transaction(async (tx) => {
+    const c = await tx.call.create({
+      data: {
+        direction: input.direction,
+        e164,
+        agentId: input.agentId,
+        contactId,
+        campaignId: input.campaignId ?? null,
+        startedAt: now,
+        provider: telephony.id,
+      },
+    });
+    await tx.user.update({ where: { id: input.agentId }, data: { status: "ON_CALL", statusSince: now } });
+    return c;
+  });
+
+  return {
+    ok: true,
+    data: { callId: call.id, e164, dialLink: input.direction === "OUTBOUND" ? telephony.dialLink(e164) : null },
+  };
+}
+
+/** Anruf mit Ergebnis abschließen. Agent geht in Nachbearbeitung (WRAP_UP). */
+export async function completeCall(input: {
+  callId: string;
+  agentId: string;
+  disposition: Disposition;
+  note?: string | null;
+  callbackAt?: Date | null;
+}): Promise<Result<{ callId: string; taskId?: string }>> {
+  const call = await prisma.call.findUnique({ where: { id: input.callId }, include: { contact: true } });
+  if (!call || call.agentId !== input.agentId) return { ok: false, error: "NOT_FOUND" };
+  if (call.state !== "IN_PROGRESS") return { ok: false, error: "NOT_ACTIVE" };
+
+  const now = new Date();
+  const durationSec = NOT_REACHED.includes(input.disposition)
+    ? 0
+    : Math.max(0, Math.round((now.getTime() - call.startedAt.getTime()) / 1000));
+
+  const taskId = await prisma.$transaction(async (tx) => {
+    await tx.call.update({
+      where: { id: call.id },
+      data: { state: "COMPLETED", endedAt: now, durationSec, disposition: input.disposition, note: input.note?.trim() || null },
+    });
+    await tx.user.update({ where: { id: input.agentId }, data: { status: "WRAP_UP", statusSince: now } });
+
+    if (input.disposition === "DO_NOT_CALL") {
+      await tx.doNotCall.upsert({
+        where: { e164: call.e164 },
+        update: {},
+        create: { e164: call.e164, reason: input.note?.trim() || "Ergebnis: Nicht mehr anrufen", createdBy: input.agentId },
+      });
+    }
+
+    if (input.disposition === "CALLBACK") {
+      const dueAt = input.callbackAt ?? new Date(now.getTime() + 24 * 3600_000);
+      const name = call.contact ? [call.contact.firstName, call.contact.lastName].filter(Boolean).join(" ") : call.e164;
+      const task = await tx.task.create({
+        data: {
+          type: "CALLBACK",
+          title: `Rückruf ${name}`,
+          dueAt,
+          contactId: call.contactId,
+          assigneeId: input.agentId,
+          createdById: input.agentId,
+        },
+      });
+      return task.id;
+    }
+    return undefined;
+  });
+
+  await audit({ userId: input.agentId, action: "call_completed", entityType: "Call", entityId: call.id, meta: { disposition: input.disposition } });
+  return { ok: true, data: { callId: call.id, taskId } };
+}
+
+/** Status manuell setzen. Während eines laufenden Anrufs nicht möglich. */
+export async function setAgentStatus(agentId: string, status: AgentStatus): Promise<Result<{ status: AgentStatus }>> {
+  if (status === "ON_CALL") return { ok: false, error: "NOT_ACTIVE" }; // ON_CALL nur über startCall
+  const active = await prisma.call.findFirst({ where: { agentId, state: "IN_PROGRESS" }, select: { id: true } });
+  if (active) return { ok: false, error: "ACTIVE_CALL_EXISTS", callId: active.id };
+  await prisma.user.update({ where: { id: agentId }, data: { status, statusSince: new Date() } });
+  return { ok: true, data: { status } };
+}
+
+export async function getActiveCall(agentId: string) {
+  return prisma.call.findFirst({
+    where: { agentId, state: "IN_PROGRESS" },
+    include: { contact: { include: { phones: true } } },
+  });
+}

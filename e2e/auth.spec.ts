@@ -1,13 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
-
-const PASSWORD = "demo1234";
-
-async function login(page: Page, email: string, password = PASSWORD) {
-  await page.goto("/login");
-  await page.getByLabel(/E-Mail/).fill(email);
-  await page.getByLabel(/Passwort/).fill(password);
-  await page.getByRole("button", { name: "Anmelden" }).click();
-}
+import { test, expect } from "@playwright/test";
+import { login } from "./helpers";
 
 test("Agent landet am Arbeitsplatz und darf nicht in die Verwaltung", async ({ page }) => {
   await login(page, "agent1@demo.local");
@@ -50,4 +42,13 @@ test("Sprache umschalten auf Russisch", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();
   await page.getByRole("button", { name: "de" }).click();
   await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();
+});
+
+test("Abmelden beendet die Sitzung", async ({ page }) => {
+  await login(page, "agent2@demo.local");
+  await page.getByRole("button", { name: "Abmelden" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByRole("button", { name: "Anmelden" })).toBeVisible();
+  await page.goto("/agent");
+  await expect(page).toHaveURL(/\/login/);
 });
