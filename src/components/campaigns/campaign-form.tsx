@@ -40,16 +40,16 @@ export function CampaignForm({ t, campaign, scripts }: { t: Dictionary; campaign
           ))}
         </select>
       </div>
-      <fieldset className="space-y-1">
+      <fieldset className="space-y-1 sm:col-span-2">
         <legend className="text-sm font-medium text-slate-700">{t.campaigns.window}</legend>
         <div className="flex items-center gap-2 text-sm">
           {t.campaigns.from}
-          <Input type="time" name="callWindowStart" defaultValue={c?.callWindowStart ?? "09:00"} required aria-label={t.campaigns.from} className="w-28" />
+          <Input type="time" name="callWindowStart" defaultValue={c?.callWindowStart ?? "09:00"} required aria-label={t.campaigns.from} className="w-32" />
           {t.campaigns.to}
-          <Input type="time" name="callWindowEnd" defaultValue={c?.callWindowEnd ?? "20:00"} required aria-label={t.campaigns.to} className="w-28" />
+          <Input type="time" name="callWindowEnd" defaultValue={c?.callWindowEnd ?? "20:00"} required aria-label={t.campaigns.to} className="w-32" />
         </div>
       </fieldset>
-      <fieldset className="space-y-1">
+      <fieldset className="space-y-1 sm:col-span-2">
         <legend className="text-sm font-medium text-slate-700">{t.campaigns.days}</legend>
         <div className="flex flex-wrap gap-2 text-sm">
           {([1, 2, 3, 4, 5, 6, 7] as const).map((d) => (

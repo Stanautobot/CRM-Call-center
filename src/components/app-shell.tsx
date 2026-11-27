@@ -38,19 +38,19 @@ export async function AppShell({
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <span className="font-semibold">{t.app.name}</span>
-          <nav className="flex flex-wrap gap-1">
+          <nav className="flex flex-wrap">
             {links.map((l) => (
-              <Link key={l.href} href={l.href} className="rounded px-3 py-1.5 text-sm hover:bg-slate-100">
+              <Link key={l.href} href={l.href} className="rounded px-2 py-1.5 text-sm hover:bg-slate-100">
                 {l.label}
               </Link>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3">
             <LanguageSwitcher current={locale} label={t.common.language} />
-            <span className="text-sm text-slate-600" data-testid="current-user">
-              {user.name} · {t.roles[user.role]}
+            <span className="text-sm text-slate-600" data-testid="current-user" title={`${user.name} · ${t.roles[user.role]}`}>
+              {user.name} <span className="hidden xl:inline">· {t.roles[user.role]}</span>
             </span>
             <form action={logout}>
               <Button variant="outline" type="submit">
@@ -60,7 +60,7 @@ export async function AppShell({
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto max-w-7xl px-4 py-6">
         {forbidden && (
           <p role="alert" data-testid="forbidden" className="mb-4 rounded-md bg-red-50 px-4 py-2 text-sm text-red-700">
             {t.common.forbidden}
