@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { normalizePhone } from "@/lib/phone";
 import { audit } from "@/lib/audit";
 import { getTelephony } from "@/telephony";
+import { formatDialNumber } from "@/telephony/dial";
 import { marketingCallAllowed } from "@/modules/contacts/consent";
 import { applyCallToCampaign } from "@/modules/campaigns/queue";
 import { changeStatus } from "@/modules/agents/status";
@@ -34,7 +35,7 @@ export async function startCall(input: {
   contactId?: string | null;
   campaignId?: string | null;
   now?: Date;
-}): Promise<Result<{ callId: string; e164: string; dialLink: string | null }>> {
+}): Promise<Result<{ callId: string; e164: string; dialLink: string | null; copyText: string | null }>> {
   const e164 = normalizePhone(input.number);
   if (!e164) return { ok: false, error: "INVALID_NUMBER" };
 
@@ -84,11 +85,18 @@ export async function startCall(input: {
     data: {
       callId: call.id,
       e164,
-      dialLink:
-        input.direction === "OUTBOUND"
-          ? telephony.dialLink(e164, (await prisma.user.findUnique({ where: { id: input.agentId }, select: { dialScheme: true } }))?.dialScheme)
-          : null,
+      ...(input.direction === "OUTBOUND" ? await dialInfo(telephony, input.agentId, e164) : { dialLink: null, copyText: null }),
     },
+  };
+}
+
+/** Link + Text für die Zwischenablage nach den Wählparametern des Agenten. */
+async function dialInfo(telephony: ReturnType<typeof getTelephony>, agentId: string, e164: string) {
+  const u = await prisma.user.findUnique({ where: { id: agentId }, select: { dialScheme: true, dialFormat: true, sipDomain: true, copyOnDial: true } });
+  const prefs = { scheme: u?.dialScheme ?? "TEL", format: u?.dialFormat ?? "E164", sipDomain: u?.sipDomain } as const;
+  return {
+    dialLink: telephony.dialLink(e164, prefs),
+    copyText: u?.copyOnDial === false ? null : formatDialNumber(e164, prefs.format),
   };
 }
 

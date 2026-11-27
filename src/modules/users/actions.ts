@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { DialScheme, Role } from "@prisma/client";
+import { DialNumberFormat, DialScheme, Role } from "@prisma/client";
+import { isValidSipDomain } from "@/telephony/dial";
 import { prisma } from "@/lib/db";
 import { auth } from "@/auth";
 import { changeOwnPassword, createUser, resetPassword, setActive } from "./service";
@@ -47,11 +48,20 @@ export async function changePasswordAction(_p: UserFormState, fd: FormData): Pro
   return r.ok ? { ok: true } : { error: r.error };
 }
 
-export async function setDialSchemeAction(_p: UserFormState, fd: FormData): Promise<UserFormState> {
+export async function setDialPrefsAction(_p: UserFormState, fd: FormData): Promise<UserFormState> {
   const s = await auth();
   if (!s?.user?.id) throw new Error("Nicht angemeldet");
-  const dialScheme = z.nativeEnum(DialScheme).parse(fd.get("dialScheme"));
-  await prisma.user.update({ where: { id: s.user.id }, data: { dialScheme } });
+  const domain = String(fd.get("sipDomain") ?? "").trim().toLowerCase().replace(/^sip:/, "");
+  if (domain && !isValidSipDomain(domain)) return { error: "DOMAIN" };
+  await prisma.user.update({
+    where: { id: s.user.id },
+    data: {
+      dialScheme: z.nativeEnum(DialScheme).parse(fd.get("dialScheme")),
+      dialFormat: z.nativeEnum(DialNumberFormat).parse(fd.get("dialFormat")),
+      sipDomain: domain || null,
+      copyOnDial: fd.get("copyOnDial") === "on",
+    },
+  });
   revalidatePath("/account");
   return { ok: true };
 }

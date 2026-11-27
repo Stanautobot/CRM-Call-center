@@ -6,7 +6,7 @@ import { startCallAction } from "@/modules/calls/actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
-export type CallButtonLabels = { dial: string; noConsentConfirm: string; errors: Record<string, string> };
+export type CallButtonLabels = { dial: string; noConsentConfirm: string; copied: string; errors: Record<string, string> };
 
 /** Click-to-Call: legt Anruf im CRM an (Server prüft Sperrliste) und öffnet dann tel:-Link → Zoiper. */
 export function CallButton({
@@ -31,6 +31,7 @@ export function CallButton({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
 
   function onClick() {
     if (noConsent && !window.confirm(labels.noConsentConfirm)) return;
@@ -40,6 +41,16 @@ export function CallButton({
       if (!res.ok) {
         setError(labels.errors[res.error] ?? res.error);
         return;
+      }
+      if (res.data.copyText) {
+        // Notlösung, falls das Softphone die Nummer aus dem Link nicht übernimmt: Strg+V in Zoiper
+        try {
+          await navigator.clipboard.writeText(res.data.copyText);
+          setInfo(labels.copied.replace("{number}", res.data.copyText));
+          setTimeout(() => setInfo(null), 4000);
+        } catch {
+          /* Zwischenablage nicht erlaubt — kein Problem */
+        }
       }
       if (res.data.dialLink) {
         const a = document.createElement("a");
@@ -69,6 +80,11 @@ export function CallButton({
       {error && (
         <span role="alert" className="text-xs text-red-600">
           {error}
+        </span>
+      )}
+      {info && (
+        <span role="status" className="text-xs text-green-700" data-testid="dial-copied">
+          📋 {info}
         </span>
       )}
     </span>

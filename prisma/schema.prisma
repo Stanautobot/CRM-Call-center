@@ -25,6 +25,13 @@ enum DialScheme {
   CALLTO // callto:+49…
 }
 
+/// In welchem Format die Nummer im Link steht (Softphones verstehen nicht alle Formate gleich).
+enum DialNumberFormat {
+  E164 // +493511234567
+  INTL00 // 00493511234567
+  NATIONAL // 03511234567 (Ausland: 00…)
+}
+
 enum AgentStatus {
   AVAILABLE
   ON_CALL
@@ -147,20 +154,23 @@ enum TaskStatus {
 // ───────────── Benutzer ─────────────
 
 model User {
-  id           String      @id @default(cuid())
+  id           String           @id @default(cuid())
   name         String
-  email        String      @unique
+  email        String           @unique
   passwordHash String
-  role         Role        @default(AGENT)
-  status       AgentStatus @default(OFFLINE)
-  statusSince  DateTime    @default(now())
-  extension    String?     @unique // interne Durchwahl / SIP-Login (Fonial)
-  languages    Locale[]    @default([de])
-  uiLocale     Locale      @default(de)
-  dialScheme   DialScheme  @default(TEL)
-  active       Boolean     @default(true)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  role         Role             @default(AGENT)
+  status       AgentStatus      @default(OFFLINE)
+  statusSince  DateTime         @default(now())
+  extension    String?          @unique // interne Durchwahl / SIP-Login (Fonial)
+  languages    Locale[]         @default([de])
+  uiLocale     Locale           @default(de)
+  dialScheme   DialScheme       @default(TEL)
+  dialFormat   DialNumberFormat @default(E164)
+  sipDomain    String? // optional: sip:NUMMER@sipDomain (Server aus dem Zoiper-Konto)
+  copyOnDial   Boolean          @default(true) // Nummer beim Anrufen zusätzlich in die Zwischenablage
+  active       Boolean          @default(true)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
   ownedContacts   Contact[]        @relation("ContactOwner")
   calls           Call[]

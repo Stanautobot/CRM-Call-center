@@ -4,7 +4,7 @@ import type { ActiveCallLabels } from "./active-call-panel";
 import type { InboundLabels } from "./inbound-lookup";
 
 export function callButtonLabels(t: Dictionary): CallButtonLabels {
-  return { dial: t.call.dial, noConsentConfirm: t.call.noConsentConfirm, errors: t.errors };
+  return { dial: t.call.dial, noConsentConfirm: t.call.noConsentConfirm, copied: t.account.dial.copied, errors: t.errors };
 }
 
 export function activeCallLabels(t: Dictionary): ActiveCallLabels {

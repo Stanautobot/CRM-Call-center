@@ -9,14 +9,21 @@ import { DialSettings } from "@/components/admin/dial-settings";
 export default async function AccountPage() {
   const user = await requireRole("AGENT", "SUPERVISOR", "ADMIN");
   const { t } = await getDictionary();
-  const me = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { dialScheme: true } });
+  const me = await prisma.user.findUniqueOrThrow({
+    where: { id: user.id },
+    select: { dialScheme: true, dialFormat: true, sipDomain: true, copyOnDial: true },
+  });
   return (
     <AppShell user={user}>
       <h1 className="mb-4 text-2xl font-semibold">{t.account.title}</h1>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardTitle>{t.account.dial.title}</CardTitle>
-          <DialSettings current={me.dialScheme} labels={t.account.dial} />
+          <DialSettings
+            current={{ scheme: me.dialScheme, format: me.dialFormat, sipDomain: me.sipDomain ?? "" }}
+            copyOnDial={me.copyOnDial}
+            labels={t.account.dial}
+          />
         </Card>
         <Card>
           <CardTitle>{t.account.changePassword}</CardTitle>

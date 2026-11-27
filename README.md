@@ -55,6 +55,8 @@ Das Betriebssystem gibt diesen Link an die Standard-App für Telefonie weiter �
 2. im CRM unter **Mein Konto** (Klick auf den eigenen Namen oben rechts) die Link-Art **`sip:`** wählen — `sip:`-Links gehen in der Regel an SIP-Softphones wie Zoiper. Dort gibt es auch einen Test-Knopf.
    Unter Windows ggf. zusätzlich bei Protokoll **SIP** Zoiper auswählen.
 
+**Zoiper öffnet sich, aber die Nummer fehlt bzw. es wird nicht gewählt?** Softphones verstehen nicht jedes Format. Unter **Mein Konto → „Varianten testen“** eine Test-Nummer eingeben und die angezeigten Links (`sip:0351…`, `sip:0351…@SIP-Server`, `tel:…`, `callto:…`, jeweils mit `0351…` / `0049…` / `+49…`) der Reihe nach öffnen; die funktionierende mit „Verwenden“ übernehmen. Den SIP-Server findet man in Zoiper in den Kontoeinstellungen (Domain/Host). Als Notlösung kopiert „Anrufen“ die Nummer zusätzlich in die Zwischenablage → in Zoiper Strg+V.
+
 **Test:** im Browser `tel:+4930123456` (bzw. `sip:+4930123456`) in die Adresszeile eingeben → Zoiper öffnet sich mit der Nummer.
 Chrome/Edge fragen beim ersten Mal „Zoiper öffnen?“ — Häkchen „Immer erlauben“ setzen, dann reicht ein Klick.
 
