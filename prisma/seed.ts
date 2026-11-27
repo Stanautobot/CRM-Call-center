@@ -31,6 +31,7 @@ async function wipe() {
     prisma.doNotCall.deleteMany(),
     prisma.user.deleteMany(),
   ]);
+  await prisma.$executeRawUnsafe(`ALTER SEQUENCE "Ticket_number_seq" RESTART WITH 1`);
 }
 
 function germanPhone(i: number): string {
