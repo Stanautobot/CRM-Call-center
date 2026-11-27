@@ -40,8 +40,26 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
 - **Supervisor-Übersicht** aktualisiert sich alle 10 s (Übergangslösung bis SSE).
 - **Tests:** Integrationstests gegen eigene DB `crm_test`, E2E gegen `crm_e2e` (Port 3100) → Entwicklungsdaten bleiben unberührt.
 
+## Phase 3 — Tickets / Support (2026-11-27)
+
+- **Kategorien** (Standard, keine Vorgabe erhalten): Abrechnung, Technik, Vertrag, Lieferung, Allgemein — in `src/config/tickets.ts`, gespeichert als Schlüssel (`BILLING` …), Anzeige übersetzt.
+- **SLA-Ampel:** „bald fällig“ ab 20 % Restzeit des SLA-Fensters, mindestens 1 h vorher; „überfällig“ nach Ablauf; gelöste/geschlossene Tickets nie überfällig. Schwellen in `src/config/tickets.ts`.
+- **Prioritätsänderung** berechnet die SLA-Frist neu **ab Ticket-Erstellung** (nicht ab Änderung) — sonst ließe sich eine Frist durch Herab- und Heraufstufen verlängern.
+- **Status „Wartet auf Kunde“ hält die SLA-Uhr (noch) nicht an** — Annahme; falls gewünscht, später als Pausenzeit ergänzen.
+- **Eskalation:** Pflichtfelder Was passiert / Auswirkung / Was versucht / Was benötigt / Bis wann + Empfänger (Standard: Supervisor). Ticket → `ESCALATED`, Zuständigkeit wechselt, alle Angaben im Verlauf.
+- **Verlauf:** jede Änderung (Status, Priorität, Zuständigkeit, Kategorie, Kommentar, Eskalation, E-Mail, KB-Artikel) als `TicketEvent`.
+- **E-Mail-Vorlagen** (Eingangsbestätigung, Rückfrage, Lösung, Weiterleitung) in DE/RU/EN, Sprache = Sprache des Kontakts. **Noch kein eigener Mailversand:** Text wird bearbeitbar angezeigt und per `mailto:` im E-Mail-Programm des Agenten geöffnet; im Verlauf wird „E-Mail vorbereitet“ vermerkt. Echter Versand + Empfang (SMTP/IMAP, EU-Anbieter) kommt mit der Kanal-Anbindung.
+- **Wissensartikel aus Ticket:** Button nur bei gelösten/geschlossenen Tickets; Vorbelegung: Titel = Betreff, Problem = Betreff + Beschreibung, Lösung = letzter Kommentar, Tag = Kategorie.
+- **Zugriff:** alle Rollen sehen und bearbeiten Tickets (gemeinsame Support-Warteschlange). Öffnen eines Tickets wird im Audit-Log protokolliert.
+- **Ticket aus Anruf:** Link im Anrufpanel; Kontakt und Anruf werden automatisch verknüpft, das Panel bleibt offen, bis das Ergebnis gewählt ist.
+
+## Testzugang (offen)
+
+- Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.
+
 ## Offen / noch benötigt
 
+- Echte Ticket-Kategorien und 2–3 typische Kundenantworten (sonst bleiben die Standardvorlagen).
 - Beispiel-Excel/CSV mit Leads (gern anonymisiert) — für Phase 4.
 - Fonial: CSV-Export des Anrufjournals + Info, ob Tarif Webhooks/API bietet — für Phase 6.
 - Hosting-Entscheidung — spätestens vor Phase 7.

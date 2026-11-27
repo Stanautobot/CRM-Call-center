@@ -11,6 +11,8 @@ import { CallButton } from "@/components/calls/call-button";
 import { callButtonLabels, inboundLabels } from "@/components/calls/labels";
 import { formatPhone } from "@/lib/phone";
 import { marketingCallAllowed } from "@/modules/contacts/consent";
+import { slaState } from "@/modules/tickets/sla";
+import { PriorityBadge, SlaBadge } from "@/components/tickets/sla-badge";
 
 export default async function AgentPage({ searchParams }: { searchParams: Promise<{ forbidden?: string }> }) {
   const user = await requireRole("AGENT", "SUPERVISOR", "ADMIN");
@@ -87,15 +89,21 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
           <CardTitle>{t.agent.myTickets}</CardTitle>
           {tickets.length === 0 && <p className="text-sm text-slate-400">{t.common.empty}</p>}
           <ul className="divide-y text-sm">
-            {tickets.map((ticket) => (
-              <li key={ticket.id} className="flex justify-between gap-2 py-2">
-                <span>
-                  <span className="mr-2 font-mono text-xs text-slate-500">#{ticket.number}</span>
-                  {ticket.subject}
-                </span>
-                <span className="font-semibold">{ticket.priority}</span>
-              </li>
-            ))}
+            {tickets.map((ticket) => {
+              const st = slaState(ticket);
+              return (
+                <li key={ticket.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <Link href={`/tickets/${ticket.id}`} className="hover:underline">
+                    <span className="mr-2 font-mono text-xs text-slate-500">#{ticket.number}</span>
+                    {ticket.subject}
+                  </Link>
+                  <span className="flex items-center gap-1">
+                    <SlaBadge state={st} label={t.slaState[st]} />
+                    <PriorityBadge priority={ticket.priority} />
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </Card>
       </div>

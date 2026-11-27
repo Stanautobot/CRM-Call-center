@@ -26,6 +26,8 @@ export async function AppShell({
     { href: "/agent", label: t.nav.workspace },
     { href: "/contacts", label: t.nav.contacts },
     { href: "/calls", label: t.nav.calls },
+    { href: "/tickets", label: t.nav.tickets },
+    { href: "/kb", label: t.nav.kb },
     { href: "/supervisor", label: t.nav.supervisor },
     { href: "/admin", label: t.nav.admin },
   ].filter((l) => canAccess(user.role, l.href));

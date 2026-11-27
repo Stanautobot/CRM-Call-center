@@ -2,7 +2,7 @@
 
 CRM für ein gemischtes Call-Center (Inbound-Support + Outbound-Vertrieb) mit Telefonie über **Fonial** und Softphone **Zoiper**. Oberfläche: Deutsch / Русский / English.
 
-Status: **Phase 2** — Kontakte, Click-to-Call über Zoiper, Ergebnisformular, Agentenstatus, Anrufjournal.
+Status: **Phase 3** — Kontakte und Anrufe (Click-to-Call über Zoiper), Tickets mit SLA und Eskalation, E-Mail-Vorlagen, Wissensdatenbank.
 
 ## Voraussetzungen
 
@@ -72,6 +72,7 @@ src/app/(admin)/       Verwaltung
 src/modules/           Fachmodule (Kontakte, Anrufe, Tickets, Kampagnen …) — ab Phase 2
 src/telephony/         alles Fonial-Spezifische (Provider-Schnittstelle) — ab Phase 2
 src/config/sla.ts      SLA-Regeln je Priorität
+src/config/tickets.ts  Ticket-Kategorien, SLA-Warnschwelle, E-Mail-Vorlagen (de/ru/en)
 src/i18n/              Übersetzungen de/ru/en
 prisma/schema.prisma   Datenmodell
 docs/decisions.md      Entscheidungen und Annahmen

@@ -191,7 +191,7 @@ async function main() {
     const ticket = await prisma.ticket.create({
       data: {
         subject: subjects[i % subjects.length],
-        category: ["Abrechnung", "Technik", "Vertrag", "Allgemein"][i % 4],
+        category: ["BILLING", "TECHNICAL", "CONTRACT", "DELIVERY", "GENERAL"][i % 5],
         channel: channels[i % channels.length],
         priority,
         status,
@@ -203,6 +203,14 @@ async function main() {
       },
     });
     await prisma.ticketEvent.create({ data: { ticketId: ticket.id, userId: agents[i % agents.length].id, type: "created", createdAt } });
+    if (status === "RESOLVED" || status === "CLOSED") {
+      await prisma.ticketEvent.create({
+        data: { ticketId: ticket.id, userId: agents[i % agents.length].id, type: "comment", data: { text: "Kunde informiert, Problem behoben." }, createdAt: new Date(createdAt.getTime() + HOUR) },
+      });
+      await prisma.ticketEvent.create({
+        data: { ticketId: ticket.id, userId: agents[i % agents.length].id, type: "status_changed", data: { from: "OPEN", to: status }, createdAt: new Date(createdAt.getTime() + 2 * HOUR) },
+      });
+    }
   }
 
   // ── Rückrufe / Aufgaben ──
@@ -239,6 +247,7 @@ async function main() {
   // ── Wissensdatenbank ──
   await prisma.kbArticle.createMany({
     data: [
+      { title: "Пароль: сброс (RU)", problem: "Клиент не может войти", cause: "Забыл пароль", solution: "Отправить ссылку «Забыли пароль?», попросить проверить папку «Спам».", tags: ["login"], locale: "ru" },
       { title: "Passwort zurücksetzen", problem: "Kunde kann sich nicht anmelden", cause: "Passwort vergessen", solution: "Link „Passwort vergessen“ senden, Spam-Ordner prüfen lassen.", tags: ["login", "konto"], locale: "de" },
       { title: "Doppelte Abbuchung", problem: "Betrag zweimal abgebucht", cause: "Zahlung wiederholt ausgelöst", solution: "Transaktions-IDs prüfen, Erstattung über Buchhaltung anstoßen (P1).", tags: ["abrechnung"], locale: "de" },
     ],

@@ -8,7 +8,7 @@ export function callButtonLabels(t: Dictionary): CallButtonLabels {
 }
 
 export function activeCallLabels(t: Dictionary): ActiveCallLabels {
-  return { ...t.call, disposition: t.disposition, errors: t.errors };
+  return { ...t.call, fromCall: t.tickets.fromCall, disposition: t.disposition, errors: t.errors };
 }
 
 export function inboundLabels(t: Dictionary): InboundLabels {

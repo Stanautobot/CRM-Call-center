@@ -17,6 +17,7 @@ export type ActiveCallLabels = {
   callbackAt: string;
   resultHint: string;
   openContact: string;
+  fromCall: string;
   disposition: Record<Disposition, string>;
   errors: Record<string, string>;
 };
@@ -82,6 +83,9 @@ export function ActiveCallPanel({
             {labels.openContact}
           </Link>
         )}
+        <Link href={`/tickets/new?callId=${call.id}`} className="text-sm text-blue-700 underline" data-testid="ticket-from-call">
+          + {labels.fromCall}
+        </Link>
       </div>
       <div className="mb-3 grid gap-3 md:grid-cols-[1fr_auto]">
         <label className="text-sm">

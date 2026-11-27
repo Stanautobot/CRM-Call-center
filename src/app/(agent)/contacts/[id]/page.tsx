@@ -13,6 +13,8 @@ import { CallButton } from "@/components/calls/call-button";
 import { callButtonLabels } from "@/components/calls/labels";
 import { contactName } from "@/modules/contacts/search";
 import { marketingCallAllowed } from "@/modules/contacts/consent";
+import { slaState } from "@/modules/tickets/sla";
+import { PriorityBadge, SlaBadge } from "@/components/tickets/sla-badge";
 
 export default async function ContactPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireRole("AGENT", "SUPERVISOR", "ADMIN");
@@ -47,6 +49,12 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
           {contactName(contact)}
         </h1>
         {!consentOk && <Badge className="bg-amber-100 text-amber-800">{t.contacts.noConsent}</Badge>}
+        <Link
+          href={`/tickets/new?contactId=${contact.id}`}
+          className="ml-auto rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50"
+        >
+          + {t.tickets.new}
+        </Link>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -128,17 +136,22 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
             <CardTitle>{t.contacts.tickets}</CardTitle>
             {contact.tickets.length === 0 && <p className="text-sm text-slate-400">{t.common.empty}</p>}
             <ul className="divide-y text-sm">
-              {contact.tickets.map((tk) => (
-                <li key={tk.id} className="flex justify-between gap-2 py-2">
-                  <span>
-                    <span className="mr-2 font-mono text-xs text-slate-500">#{tk.number}</span>
-                    {tk.subject}
-                  </span>
-                  <span>
-                    {tk.priority} · {tk.status}
-                  </span>
-                </li>
-              ))}
+              {contact.tickets.map((tk) => {
+                const st = slaState(tk);
+                return (
+                  <li key={tk.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <Link href={`/tickets/${tk.id}`} className="hover:underline">
+                      <span className="mr-2 font-mono text-xs text-slate-500">#{tk.number}</span>
+                      {tk.subject}
+                    </Link>
+                    <span className="flex items-center gap-2">
+                      {t.ticketStatus[tk.status]}
+                      <SlaBadge state={st} label={t.slaState[st]} />
+                      <PriorityBadge priority={tk.priority} />
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </Card>
         </div>
