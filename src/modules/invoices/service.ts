@@ -5,6 +5,7 @@ import { contactName } from "@/modules/contacts/search";
 import { nextInvoiceNumber } from "./number";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
+const rateOf = (p: { vatRate: unknown } | null | undefined) => (p ? Number(p.vatRate) : vatRate());
 
 /** Bruttobetrag in Netto + Umsatzsteuer aufteilen (kaufmännisch gerundet). */
 export function splitGross(gross: number, rate: number) {
@@ -16,7 +17,7 @@ export function splitGross(gross: number, rate: number) {
 export async function invoiceDraft(contactId: string, orderId?: string | null) {
   const c = await prisma.contact.findFirst({
     where: { id: contactId, deletedAt: null },
-    include: { product: true, orders: { orderBy: { orderedAt: "desc" } } },
+    include: { product: true, orders: { orderBy: { orderedAt: "desc" }, include: { product: true } } },
   });
   if (!c) return null;
   const order = orderId ? c.orders.find((o) => o.id === orderId) : null;
@@ -29,10 +30,10 @@ export async function invoiceDraft(contactId: string, orderId?: string | null) {
     description,
     discountPct,
     gross,
-    vatRate: vatRate(),
+    vatRate: order ? rateOf(order.product) : rateOf(c.product),
     orders: c.orders.map((o) => ({ id: o.id, number: o.number, product: o.productName, amount: Number(o.amount) })),
     orderId: order?.id ?? null,
-    recipient: { name: contactName(c), street: c.street, zip: c.zip, city: c.city, country: c.country, email: c.email },
+    recipient: { customerNo: c.customerNo, name: contactName(c), street: c.street, zip: c.zip, city: c.city, country: c.country, email: c.email },
     seller,
     problems: invoiceProblems(seller),
   };
@@ -47,12 +48,14 @@ export async function createInvoice(
 ): Promise<{ ok: true; id: string; number: string } | { ok: false; error: InvoiceError }> {
   const description = input.description.trim();
   if (!description || !(input.gross > 0) || input.gross > 1_000_000) return { ok: false, error: "INVALID" };
-  const c = await prisma.contact.findFirst({ where: { id: input.contactId, deletedAt: null } });
+  const c = await prisma.contact.findFirst({ where: { id: input.contactId, deletedAt: null }, include: { product: true } });
   if (!c) return { ok: false, error: "NOT_FOUND" };
-  if (input.orderId && !(await prisma.order.count({ where: { id: input.orderId, contactId: c.id } }))) return { ok: false, error: "INVALID" };
+  const order = input.orderId ? await prisma.order.findFirst({ where: { id: input.orderId, contactId: c.id }, include: { product: true } }) : null;
+  if (input.orderId && !order) return { ok: false, error: "INVALID" };
 
   const now = input.now ?? new Date();
-  const rate = vatRate();
+  // USt.-Satz des Produkts (z. B. 7 % für Nahrungsergänzungsmittel), sonst Standardsatz — serverseitig, nicht vom Browser
+  const rate = order ? rateOf(order.product) : rateOf(c.product);
   const { net, vat, gross } = splitGross(input.gross, rate);
   const seller = input.seller ?? sellerConfig();
   const inv = await prisma.$transaction(async (tx) => {
@@ -70,7 +73,7 @@ export async function createInvoice(
         vatRate: rate,
         vatAmount: vat,
         grossAmount: gross,
-        recipient: { name: contactName(c), street: c.street, zip: c.zip, city: c.city, country: c.country, email: c.email },
+        recipient: { customerNo: c.customerNo, name: contactName(c), street: c.street, zip: c.zip, city: c.city, country: c.country, email: c.email },
         seller,
       },
     });

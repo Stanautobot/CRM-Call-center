@@ -46,7 +46,10 @@ export async function setLeadComment(userId: string, contactId: string, text: st
   if (!c) return { ok: false, error: "NOT_FOUND" };
   if ((c.leadComment ?? "") === value) return { ok: true };
   await prisma.$transaction([
-    prisma.contact.update({ where: { id: c.id }, data: { leadComment: value || null, lastActionAt: now } }),
+    prisma.contact.update({
+      where: { id: c.id },
+      data: { leadComment: value || null, leadCommentAt: value ? now : null, leadCommentById: value ? userId : null, lastActionAt: now },
+    }),
     prisma.activity.create({ data: { contactId: c.id, userId, type: "COMMENT", body: value || null, data: value ? {} : { cleared: true }, createdAt: now } }),
   ]);
   return { ok: true };

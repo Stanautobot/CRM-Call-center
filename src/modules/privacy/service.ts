@@ -31,6 +31,7 @@ export async function exportContact(contactId: string, userId: string) {
     exportedAt: new Date().toISOString(),
     purpose: "Auskunft nach Art. 15 DSGVO",
     contact: {
+      customerNo: c.customerNo,
       firstName: c.firstName,
       lastName: c.lastName,
       email: c.email,

@@ -136,6 +136,15 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
 - **Kundenhistorie:** „Rechnung erstellt“ und „Rechnung versendet“ (mit Zustellstatus) mit Bearbeiter.
 - **DSGVO:** Auskunft enthält Rechnungen. Bei Löschung bleibt die Rechnung samt Empfänger erhalten (Aufbewahrungspflicht 10 Jahre, Art. 17 Abs. 3 lit. b DSGVO), wird aber vom gelöschten Kontakt getrennt.
 
+## Nahrungsergänzungsmittel, Kundennummer, Kommentar-Zeitstempel (2026-11-28)
+
+- **Produktkatalog:** 10 Nahrungsergänzungsmittel (Artikelnr. `NEM-001` … `NEM-010`, Bruttopreise 14,90–39,90 €) per Migration angelegt — auch in bestehenden Datenbanken (vorhandene Artikelnummern bleiben unverändert). Demo-Daten (Bestellungen, Kampagne „Winterpaket Vitamine 2026“, Skript) auf Nahrungsergänzung umgestellt.
+- **USt. je Produkt** (`Product.vatRate`): Nahrungsergänzungsmittel 7 % (Lebensmittel, ermäßigter Satz), sonst 19 %. Rechnungen nehmen den Satz des Produkts (aus Bestellung bzw. Lead), serverseitig — nicht aus dem Browser. **Vom Steuerberater bestätigen lassen** (Einzelfälle können abweichen).
+- **Skript ohne Heilversprechen:** Für Nahrungsergänzungsmittel sind nur zugelassene gesundheitsbezogene Angaben erlaubt (VO (EG) 1924/2006, HCVO). Das Demo-Skript enthält einen Einwand mit entsprechendem Hinweis.
+- **Kundennummer** (`Contact.customerNo`): automatisch, eindeutig (DB-Index), fortlaufend ab **10001** (5-stellig bis 99999 = ~90 000 Kunden; danach 6-stellig). Bestandskontakte wurden in der Migration nach Anlagedatum nummeriert. Sichtbar in Tabelle, aufklappbarer Karte, Kontaktkarte, Rechnung und Rechnungs-E-Mail; Suche nach `10023` oder `#10023`; Teil der DSGVO-Auskunft. Nummern werden nach Löschung nicht neu vergeben.
+- **Kommentar:** Beim Speichern werden Datum, Uhrzeit und Autor gespeichert (`leadCommentAt`, `leadCommentBy`) und unter dem Kommentar angezeigt („✎ 28.11.2026, 14:05 · Anna Becker“); jede Änderung bleibt zusätzlich in der Kundenhistorie.
+- Arbeitsbereich auf max. 1536 px verbreitert, damit die Lead-Tabelle ab 1280 px ohne horizontales Scrollen passt.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

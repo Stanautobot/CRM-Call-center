@@ -36,6 +36,14 @@ export default async function ProductsPage() {
             <span className="block text-slate-500">{P.price}</span>
             <Input name="price" inputMode="decimal" className="w-28" />
           </label>
+          <label className="text-sm">
+            <span className="block text-slate-500">{P.vat}</span>
+            <select name="vatRate" defaultValue="19" className="h-9 rounded-md border border-slate-300 bg-white px-2">
+              <option value="19">19 %</option>
+              <option value="7">7 %</option>
+              <option value="0">0 %</option>
+            </select>
+          </label>
           <Button type="submit">{P.add}</Button>
         </form>
       </Card>
@@ -50,6 +58,11 @@ export default async function ProductsPage() {
                     <Input name="name" defaultValue={p.name} required className="w-64" aria-label={P.name} />
                     <Input name="sku" defaultValue={p.sku ?? ""} className="w-28" aria-label={P.sku} />
                     <Input name="price" defaultValue={p.price ? String(p.price) : ""} className="w-24" aria-label={P.price} />
+                    <select name="vatRate" defaultValue={String(Number(p.vatRate))} aria-label={P.vat} className="h-9 rounded-md border border-slate-300 bg-white px-2 text-sm">
+                      <option value="19">19 %</option>
+                      <option value="7">7 %</option>
+                      <option value="0">0 %</option>
+                    </select>
                     <Button type="submit" variant="outline" className="h-8">
                       {P.save}
                     </Button>

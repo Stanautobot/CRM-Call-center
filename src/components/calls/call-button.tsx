@@ -75,7 +75,7 @@ export function CallButton({
           data-testid={`dial-${e164}`}
           aria-label={`${labels.dial} ${display}`}
           title={`${labels.dial} ${display}`}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-30"
+          className="inline-flex h-8 w-7 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-30"
         >
           <PhoneIcon />
         </button>

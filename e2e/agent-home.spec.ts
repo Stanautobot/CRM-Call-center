@@ -64,7 +64,7 @@ test("50 je Seite, Blättern, Gesamtzahl; Suche nach E-Mail und Telefon; Filter;
   await expect(row(page, c.id)).toBeVisible();
 
   await page.goto("/agent/leads");
-  const p = await db.product.findFirstOrThrow({ where: { name: "Gas Komfort" } });
+  const p = await db.product.findFirstOrThrow({ where: { name: "Omega-3 Fischöl 120 Kapseln" } });
   await page.getByRole("search").getByLabel("Produkt").selectOption(p.id);
   await page.getByRole("button", { name: "Anwenden" }).click();
   await expect(page.getByTestId("lead-total")).toHaveText(`${await db.contact.count({ where: { productId: p.id } })} Leads`);
@@ -84,7 +84,7 @@ test("Produkt, Rabatt, Kommentar in der Zeile: gespeichert, „letzte Aktion“ 
   await login(page, "agent1@demo.local");
   const r = rows(page).first();
   const id = (await r.getAttribute("data-lead"))!;
-  const product = await db.product.findFirstOrThrow({ where: { name: "Wärmepumpen-Tarif" } });
+  const product = await db.product.findFirstOrThrow({ where: { name: "Kollagen-Pulver 300 g" } });
 
   await r.getByTestId("lead-product").selectOption(product.id);
   await expect.poll(async () => (await db.contact.findUniqueOrThrow({ where: { id } })).productId).toBe(product.id);
@@ -95,6 +95,10 @@ test("Produkt, Rabatt, Kommentar in der Zeile: gespeichert, „letzte Aktion“ 
   await row(page, id).getByTestId("comment-input").fill("Will Angebot bis Freitag");
   await row(page, id).getByTestId("comment-input").press("Enter");
   await expect(row(page, id).getByTestId("comment-view")).toHaveText("Will Angebot bis Freitag");
+  // Zeitpunkt und Autor des Kommentars
+  const today = new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeZone: "Europe/Berlin" }).format(new Date());
+  await expect(row(page, id).getByTestId("comment-meta")).toContainText(today);
+  await expect(row(page, id).getByTestId("comment-meta")).toContainText("Anna Becker");
   // Escape verwirft
   await row(page, id).getByTestId("comment-view").click();
   await row(page, id).getByTestId("comment-input").fill("verworfen");
@@ -105,7 +109,7 @@ test("Produkt, Rabatt, Kommentar in der Zeile: gespeichert, „letzte Aktion“ 
   await row(page, id).getByTestId("lead-name").click();
   const hist = page.getByTestId("lead-card").getByTestId("card-history");
   await expect(hist).toContainText("Produkt geändert");
-  await expect(hist).toContainText("Wärmepumpen-Tarif");
+  await expect(hist).toContainText("Kollagen-Pulver 300 g");
   await expect(hist).toContainText("Rabatt geändert");
   await expect(hist).toContainText("Will Angebot bis Freitag");
   await expect(hist).toContainText("Anna Becker");
@@ -250,4 +254,21 @@ test("Reiter Statistik und Supervisor-Spalte Betreuer", async ({ page }) => {
   await expect(page.getByTestId("my-lead-bars")).toBeVisible();
   await page.getByRole("link", { name: "Leads", exact: true }).click();
   await expect(page.getByRole("columnheader", { name: "Betreuer" })).toHaveCount(0);
+});
+
+test("Fünfstellige Kundennummer: in Tabelle, Karte und Suche", async ({ page }) => {
+  await login(page, "agent1@demo.local");
+  const r = rows(page).first();
+  const id = (await r.getAttribute("data-lead"))!;
+  const c = await db.contact.findUniqueOrThrow({ where: { id } });
+  expect(c.customerNo).toBeGreaterThanOrEqual(10001);
+  expect(String(c.customerNo)).toMatch(/^\d{5}$/);
+  await expect(r.getByTestId("customer-no")).toHaveText(`#${c.customerNo}`);
+  await r.getByTestId("lead-name").click();
+  await expect(page.getByTestId("lead-card")).toContainText(`#${c.customerNo}`);
+  await page.goto(`/agent/leads?q=${c.customerNo}`);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(row(page, id)).toBeVisible();
+  const all = await db.contact.findMany({ select: { customerNo: true } });
+  expect(new Set(all.map((x) => x.customerNo)).size).toBe(all.length);
 });

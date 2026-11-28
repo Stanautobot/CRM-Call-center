@@ -98,6 +98,7 @@ export function LeadDetailsPanel({ contactId, locale, labels }: { contactId: str
       <section className="rounded-md border border-slate-200 bg-white p-3">
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">A · {L.personal}</h3>
         <dl>
+          <Field label={L.customerNo} value={`#${d.personal.customerNo}`} />
           <Field label={L.name} value={[d.personal.firstName, d.personal.lastName].filter(Boolean).join(" ")} />
           <Field label={L.street} value={d.personal.street} />
           <Field label={L.zip} value={d.personal.zip} />

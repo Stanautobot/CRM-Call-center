@@ -457,6 +457,7 @@ export const ru: Dictionary = {
     myLeads: "Мои лиды по статусам",
   },
   lead: {
+    customerNo: "№ клиента",
     name: "Имя",
     product: "Продукт",
     discount: "Скидка",
@@ -482,6 +483,7 @@ export const ru: Dictionary = {
     act: { RECHNUNG: "Rechnung (счёт)", EMAIL: "E-mail", MAHNUNG: "Mahnung (напоминание об оплате)", CALL: "Позвонить", WHATSAPP: "WhatsApp", SMS: "SMS" },
   },
   card: {
+    customerNo: "Номер клиента",
     loading: "Загрузка …",
     personal: "Личные данные",
     contactData: "Контактные данные",
@@ -560,6 +562,7 @@ export const ru: Dictionary = {
     },
   },
   products: {
+    vat: "НДС",
     title: "Каталог продуктов",
     name: "Продукт",
     sku: "Артикул",
@@ -601,6 +604,7 @@ export const ru: Dictionary = {
     },
     invalid: "Укажите услугу и сумму больше 0.",
     page: {
+      customerNo: "Номер клиента",
       invoice: "Счёт",
       date: "Дата счёта",
       deliveryNote: "Дата оказания услуги совпадает с датой счёта, если не указано иное.",

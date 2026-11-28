@@ -51,6 +51,9 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
         <h1 className="text-2xl font-semibold" data-testid="contact-name">
           {contactName(contact)}
         </h1>
+        <span className="font-mono text-sm text-slate-500" title={t.card.customerNo} data-testid="contact-customer-no">
+          #{contact.customerNo}
+        </span>
         {!consentOk && <Badge className="bg-amber-100 text-amber-800">{t.contacts.noConsent}</Badge>}
         <LeadStatusSelect
           contactId={contact.id}

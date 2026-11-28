@@ -73,7 +73,7 @@ export function LeadStatusSelect({
         onChange={(e) => onChange(e.target.value as LeadStatus)}
         disabled={pending}
         aria-label={labels.status}
-        className={cn("h-8 w-48 rounded-md border border-slate-300 bg-white px-2 text-sm", tone[status])}
+        className={cn("h-8 w-40 rounded-md border border-slate-300 bg-white px-2 text-sm", tone[status])}
         data-testid="lead-status"
       >
         {list.map((s) => (

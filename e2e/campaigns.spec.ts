@@ -63,7 +63,7 @@ test("Supervisor sieht Fortschritt und Ausschlussgründe; Erfolg erscheint im Tr
   await expect(page.getByTestId("entries-table")).toContainText("Keine Einwilligung");
 
   await page.goto("/deals");
-  await expect(page.locator('[data-stage="WON"]')).toContainText("Tarifwechsel Winter 2026 –");
+  await expect(page.locator('[data-stage="WON"]')).toContainText("Winterpaket Vitamine 2026 –");
 });
 
 test("Trichter: Deal verschieben", async ({ page }) => {
@@ -89,7 +89,7 @@ test("Lead-Import CSV: Vorschau mit automatischer Zuordnung → Bericht mit Fehl
   ].join("\n");
   await page.getByLabel("Quelle", { exact: true }).selectOption("PARTNER");
   await page.getByLabel(/Bezeichnung/).fill("Partner E2E GmbH");
-  await page.getByLabel("Direkt zur Kampagne hinzufügen").selectOption({ label: "Tarifwechsel Winter 2026" });
+  await page.getByLabel("Direkt zur Kampagne hinzufügen").selectOption({ label: "Winterpaket Vitamine 2026" });
   await page.getByLabel("Datei (.xlsx oder .csv)").setInputFiles({ name: "partner.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
 
   const preview = page.getByTestId("import-preview");

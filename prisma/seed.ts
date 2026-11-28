@@ -19,6 +19,7 @@ async function wipe() {
     prisma.auditLog.deleteMany(),
     prisma.agentStatusLog.deleteMany(),
     prisma.activity.deleteMany(),
+    prisma.invoice.deleteMany(),
     prisma.order.deleteMany(),
     prisma.ticketEvent.deleteMany(),
     prisma.call.deleteMany(),
@@ -36,8 +37,10 @@ async function wipe() {
     prisma.company.deleteMany(),
     prisma.doNotCall.deleteMany(),
     prisma.user.deleteMany(),
+    prisma.invoiceCounter.deleteMany(),
   ]);
   await prisma.$executeRawUnsafe(`ALTER SEQUENCE "Ticket_number_seq" RESTART WITH 1`);
+  await prisma.$executeRawUnsafe(`ALTER SEQUENCE "Contact_customerNo_seq" RESTART WITH 10001`);
 }
 
 function germanPhone(i: number): string {
@@ -153,27 +156,28 @@ async function main() {
   // ── Skript + Kampagne ──
   const script = await prisma.script.create({
     data: {
-      name: "Tarifwechsel Winter 2026",
+      name: "Winterpaket Vitamine 2026",
       locale: "de",
       content: {
         steps: [
-          { id: "intro", text: "Guten Tag, hier ist {agent} von Muster Energie. Spreche ich mit {contact}?" },
+          { id: "intro", text: "Guten Tag, hier ist {agent} von Autobot. Spreche ich mit {contact}?" },
           { id: "recording", text: "Darf ich das Gespräch zu Qualitätszwecken aufzeichnen?" },
-          { id: "need", text: "Sie hatten Interesse an einem günstigeren Tarif bekundet …" },
-          { id: "offer", text: "Wir können Ihnen … anbieten." },
+          { id: "need", text: "Sie hatten sich für unsere Nahrungsergänzungsmittel interessiert. Welche Produkte nehmen Sie aktuell?" },
+          { id: "offer", text: "Im Winterpaket bekommen Sie Vitamin D3 + K2 und Vitamin C Depot zusammen mit 5 % Rabatt." },
           { id: "close", text: "Darf ich Ihnen das Angebot per E-Mail schicken?" },
         ],
         objections: [
           { q: "Keine Zeit", a: "Verstehe. Wann darf ich Sie zurückrufen?" },
-          { q: "Zu teuer", a: "Im Vergleich zu Ihrem aktuellen Tarif sparen Sie …" },
+          { q: "Zu teuer", a: "Im 3er-Pack sparen Sie zusätzlich — soll ich Ihnen das ausrechnen?" },
+          { q: "Hilft das gegen Erkältung?", a: "Dazu darf ich keine Heilversprechen machen. Vitamin C trägt zu einer normalen Funktion des Immunsystems bei." },
         ],
       },
     },
   });
   const campaign = await prisma.campaign.create({
     data: {
-      name: "Tarifwechsel Winter 2026",
-      goal: "Bestandskunden auf neuen Tarif umstellen. (Demo: Zeitfenster rund um die Uhr, damit jederzeit getestet werden kann.)",
+      name: "Winterpaket Vitamine 2026",
+      goal: "Interessenten das Winterpaket Vitamine anbieten. (Demo: Zeitfenster rund um die Uhr, damit jederzeit getestet werden kann.)",
       status: "ACTIVE",
       scriptId: script.id,
       maxAttempts: 3,
@@ -278,7 +282,7 @@ async function main() {
   for (let i = 0; i < 12; i++) {
     await prisma.deal.create({
       data: {
-        title: `Tarifwechsel – ${contacts[i + 5].lastName}`,
+        title: `Winterpaket – ${contacts[i + 5].lastName}`,
         stage: stages[i % stages.length],
         amount: 240 + i * 30,
         probability: [10, 25, 50, 75, 100, 0][i % 6],
@@ -327,21 +331,27 @@ async function main() {
   await prisma.contact.updateMany({ where: { id: { in: inProgress.map((c) => c.id) } }, data: { leadStatus: "EMAIL_SENT", leadStatusAt: new Date(), lastContactAt: new Date() } });
 
   // ── Produktkatalog, Adressen, Bestellungen, Lead-Felder, Kundenhistorie ──
+  // Nahrungsergänzungsmittel (gleiche Artikelnummern wie in der Migration), Bruttopreise, USt. 7 %
   const products = [];
-  for (const [i, [name, price]] of ([
-    ["Ökostrom Basis 12 Monate", 29.9],
-    ["Ökostrom Plus 24 Monate", 34.9],
-    ["Gas Komfort", 49.0],
-    ["Wärmepumpen-Tarif", 39.9],
-    ["Solar-Check vor Ort", 149.0],
-  ] as const).entries()) {
-    products.push(await prisma.product.create({ data: { name, price, sku: `P-${100 + i}` } }));
+  for (const [sku, name, price] of [
+    ["NEM-001", "Vitamin D3 + K2 Tropfen 50 ml", 24.9],
+    ["NEM-002", "Omega-3 Fischöl 120 Kapseln", 29.9],
+    ["NEM-003", "Magnesium 400 mg 120 Kapseln", 19.9],
+    ["NEM-004", "Vitamin C 1000 mg Depot 100 Tabletten", 17.9],
+    ["NEM-005", "Zink + Selen 90 Tabletten", 14.9],
+    ["NEM-006", "Kollagen-Pulver 300 g", 39.9],
+    ["NEM-007", "Probiotika-Komplex 60 Kapseln", 34.9],
+    ["NEM-008", "Eisen + Vitamin C 60 Kapseln", 16.9],
+    ["NEM-009", "Vitamin B12 1000 µg 60 Lutschtabletten", 15.9],
+    ["NEM-010", "Multivitamin Komplett 120 Tabletten", 27.9],
+  ] as const) {
+    products.push(await prisma.product.create({ data: { sku, name, price, vatRate: 7 } }));
   }
   const cities = [["01067", "Dresden"], ["04109", "Leipzig"], ["09111", "Chemnitz"], ["10115", "Berlin"], ["80331", "München"]] as const;
   const allContacts = await prisma.contact.findMany({ orderBy: { createdAt: "asc" }, include: { phones: true } });
   const orderStatuses = ["PAID", "SHIPPED", "DELIVERED", "OVERDUE", "NEW", "CANCELLED"] as const;
   const payments = ["INVOICE", "SEPA", "CARD", "PAYPAL", "PREPAYMENT"] as const;
-  const comments = ["Will Angebot per E-Mail", "Hat Vertrag bis März", "Bitte nachmittags anrufen", "Interessiert an 24 Monaten", null, null];
+  const comments = ["Will Angebot per E-Mail", "Nimmt schon Vitamin D, interessiert an Omega-3", "Bitte nachmittags anrufen", "Möchte 3er-Pack mit Rabatt", null, null];
   let orderNo = 10001;
   for (const [i, c] of allContacts.entries()) {
     const [zip, city] = cities[i % cities.length];
@@ -357,6 +367,8 @@ async function main() {
         productId: product?.id ?? null,
         discountPct: product && i % 2 === 0 ? 1 + (i % 5) : null,
         leadComment: comments[i % comments.length],
+        leadCommentAt: comments[i % comments.length] ? new Date(Date.now() - (i % 7) * 26 * HOUR) : null,
+        leadCommentById: comments[i % comments.length] ? agents[i % agents.length].id : null,
       },
     });
     // Bestandskunden (die ersten 50) haben 0–3 Bestellungen
@@ -364,14 +376,15 @@ async function main() {
       for (let k = 0; k < i % 4; k++) {
         const p = products[(i + k) % products.length];
         const discount = k % 2 ? 1 + ((i + k) % 5) : null;
-        const amount = Number(p.price) * 12 * (1 - (discount ?? 0) / 100);
+        const qty = 1 + ((i + k) % 3); // 1–3 Packungen
+        const amount = Number(p.price) * qty * (1 - (discount ?? 0) / 100);
         await prisma.order.create({
           data: {
             number: `B-${orderNo++}`,
             orderedAt: new Date(Date.now() - (30 + i * 3 + k * 40) * 24 * HOUR),
             contactId: c.id,
             productId: p.id,
-            productName: p.name,
+            productName: qty > 1 ? `${qty} × ${p.name}` : p.name,
             amount: Math.round(amount * 100) / 100,
             discountPct: discount,
             status: orderStatuses[(i + k) % orderStatuses.length],

@@ -26,6 +26,9 @@ export type LeadRow = {
   productId: string | null;
   discountPct: number | null;
   comment: string | null;
+  commentAt: string | null;
+  commentBy: string | null;
+  customerNo: number;
   status: LeadStatus;
   lastActionAt: string | null;
   callbackDue: string | null;
@@ -48,7 +51,17 @@ export type GridLabels = {
 
 const INTERACTIVE = "button, select, input, textarea, a, label, [data-noexpand]";
 
-function CommentCell({ contactId, value, labels }: { contactId: string; value: string | null; labels: Dictionary["lead"] }) {
+function CommentCell({
+  contactId,
+  value,
+  meta,
+  labels,
+}: {
+  contactId: string;
+  value: string | null;
+  meta: string | null; // „28.11.26, 14:05 · Anna Becker“
+  labels: Dictionary["lead"];
+}) {
   const router = useRouter();
   const [edit, setEdit] = useState(false);
   const [text, setText] = useState(value ?? "");
@@ -61,18 +74,25 @@ function CommentCell({ contactId, value, labels }: { contactId: string; value: s
     });
   if (!edit) {
     return (
+      <span className="block">
       <button
         type="button"
         onClick={() => {
           setText(value ?? "");
           setEdit(true);
         }}
-        className={cn("block max-w-[14rem] truncate text-left hover:underline", !value && "text-slate-400")}
+        className={cn("block max-w-[11rem] truncate text-left hover:underline", !value && "text-slate-400")}
         title={value ?? labels.addComment}
         data-testid="comment-view"
       >
         {value || `+ ${labels.addComment}`}
       </button>
+        {value && meta && (
+          <span className="block text-[11px] text-slate-400" data-testid="comment-meta">
+            ✎ {meta}
+          </span>
+        )}
+      </span>
     );
   }
   return (
@@ -137,7 +157,7 @@ export function LeadGrid({
       router.refresh();
     });
 
-  const iconBtn = "inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-slate-100 disabled:opacity-30";
+  const iconBtn = "inline-flex h-8 w-7 items-center justify-center rounded-md hover:bg-slate-100 disabled:opacity-30";
   const statusLabels = { status: labels.home.status, callbackAt: labels.home.callbackAt, ok: labels.home.ok, confirmDnc: labels.home.confirmDnc, names: labels.leadStatus };
 
   return (
@@ -172,14 +192,17 @@ export function LeadGrid({
                   className={cn("cursor-pointer border-t border-slate-200 hover:bg-slate-50", open === r.id && "bg-sky-50 hover:bg-sky-50")}
                 >
                   <td className="px-2 py-2 text-slate-400">{r.index}.</td>
-                  <td className="px-2 py-2">
-                    <button type="button" onClick={() => toggle(r.id)} className="text-left font-medium hover:underline" aria-expanded={open === r.id} title={L.openCard} data-testid="lead-name">
+                  <td className="min-w-[12rem] max-w-[16rem] px-2 py-2">
+                    <button type="button" onClick={() => toggle(r.id)} className="whitespace-nowrap text-left font-medium hover:underline" aria-expanded={open === r.id} title={L.openCard} data-testid="lead-name">
                       <span className="mr-1 inline-block w-3 text-slate-400">{open === r.id ? "▾" : "▸"}</span>
                       {r.name}
                     </button>
                     <span className="block pl-4 text-xs text-slate-500">
-                      {r.company && <>{r.company} · </>}
-                      <span className={cn("font-mono", r.blocked && "line-through")}>{r.phoneDisplay}</span>
+                      <span className="font-mono text-slate-600" title={L.customerNo} data-testid="customer-no">
+                        #{r.customerNo}
+                      </span>{" "}
+                      · {r.company && <>{r.company} · </>}
+                      <span className={cn("whitespace-nowrap font-mono", r.blocked && "line-through")}>{r.phoneDisplay}</span>
                     </span>
                   </td>
                   <td className="px-2 py-2">
@@ -188,7 +211,7 @@ export function LeadGrid({
                       onChange={(e) => save(() => setLeadProductAction(r.id, e.target.value || null))}
                       aria-label={L.product}
                       title={products.find((p) => p.id === r.productId)?.name ?? L.noProduct}
-                      className="h-8 w-56 rounded-md border border-slate-300 bg-white px-1 text-sm"
+                      className="h-8 w-44 rounded-md border border-slate-300 bg-white px-1 text-sm"
                       data-testid="lead-product"
                     >
                       <option value="">{L.noProduct}</option>
@@ -216,7 +239,12 @@ export function LeadGrid({
                     </select>
                   </td>
                   <td className="px-2 py-2">
-                    <CommentCell contactId={r.id} value={r.comment} labels={L} />
+                    <CommentCell
+                      contactId={r.id}
+                      value={r.comment}
+                      meta={r.commentAt ? [dt.format(new Date(r.commentAt)), r.commentBy].filter(Boolean).join(" · ") : null}
+                      labels={L}
+                    />
                   </td>
                   <td className="px-2 py-2">
                     <LeadStatusSelect contactId={r.id} status={r.status} options={[]} labels={statusLabels} />

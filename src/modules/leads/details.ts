@@ -45,7 +45,7 @@ export async function leadDetails(contactId: string, viewerId: string) {
 
   return {
     id: c.id,
-    personal: { firstName: c.firstName, lastName: c.lastName, street: c.street, zip: c.zip, city: c.city, country: c.country },
+    personal: { customerNo: c.customerNo, firstName: c.firstName, lastName: c.lastName, street: c.street, zip: c.zip, city: c.city, country: c.country },
     contact: {
       phone: c.phones[0]?.e164 ?? null,
       phone2: c.phones[1]?.e164 ?? null,

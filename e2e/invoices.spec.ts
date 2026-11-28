@@ -33,7 +33,7 @@ test("„Rechnung“-Symbol steht vor E-Mail und hat Tooltip", async ({ page }) 
 });
 
 test("Rechnung erstellen: Bankdaten, Hinweis auf fehlende Pflichtangaben, Nummer TTMMJJJJ01, nächste …02", async ({ page }) => {
-  const c = await db.contact.findFirstOrThrow({ where: { owner: { email: "agent1@demo.local" }, orders: { some: {} }, email: { not: null } } });
+  const c = await db.contact.findFirstOrThrow({ where: { owner: { email: "agent1@demo.local" }, orders: { some: {} }, email: { not: null }, productId: { not: null } } });
   contactId = c.id;
   const before = await db.invoice.count({ where: { number: { startsWith: today() } } });
   await login(page, "agent1@demo.local");
@@ -59,7 +59,9 @@ test("Rechnung erstellen: Bankdaten, Hinweis auf fehlende Pflichtangaben, Nummer
   // zweite Rechnung desselben Tages
   await page.locator(`tr[data-lead="${c.id}"]`).getByRole("button", { name: "Rechnung", exact: true }).click();
   await page.getByTestId("invoice-dialog").getByLabel("Leistung").fill("Beratung vor Ort");
-  await page.getByTestId("invoice-dialog").getByLabel("Gesamtbetrag (brutto, €)").fill("119,00");
+  // Produkt des Leads = Nahrungsergänzungsmittel → 7 % USt.
+  await page.getByTestId("invoice-dialog").getByLabel("Gesamtbetrag (brutto, €)").fill("107,00");
+  await expect(page.getByTestId("invoice-sums")).toContainText("USt. 7 %");
   await expect(page.getByTestId("invoice-sums")).toContainText("100,00");
   await page.getByTestId("invoice-dialog").getByRole("button", { name: "Rechnung erstellen" }).click();
   await expect(page.getByTestId("invoice-number")).toHaveText(`${today()}${String(before + 2).padStart(2, "0")}`);
@@ -74,7 +76,8 @@ test("Druckansicht: Nummer, Beträge, Bankverbindung, Verwendungszweck, Warnhinw
   await expect(page.getByTestId("seller-name")).toHaveText("Autobot Unternehemen");
   const bank = page.getByTestId("page-bank");
   for (const s of ["Autobot Unternehemen", "IBAN 123456789123456", "SWIFT XXXBSCD233", `Verwendungszweck: ${inv.number}`]) await expect(bank).toContainText(s);
-  await expect(page.getByTestId("page-sums")).toContainText("USt. 19 %");
+  await expect(page.getByTestId("page-sums")).toContainText("USt. 7 %");
+  await expect(page.getByTestId("page-customer-no")).toHaveText(String((await db.contact.findUniqueOrThrow({ where: { id: contactId } })).customerNo));
   await expect(page.getByTestId("invoice-draft-warning")).toBeVisible();
   await expect(doc).toContainText(inv.description);
 });

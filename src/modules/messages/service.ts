@@ -63,6 +63,7 @@ export async function draftMessage(contactId: string, kind: MessageKind, agentNa
     if (!inv) return null;
     const seller = inv.seller as { name: string; iban: string; bic: string; bank: string };
     Object.assign(vars, {
+      customerNo: String(c.customerNo),
       invoiceNumber: inv.number,
       invoiceDate: date.format(inv.issuedAt),
       description: inv.description,

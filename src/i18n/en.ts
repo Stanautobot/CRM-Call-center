@@ -457,6 +457,7 @@ export const en: Dictionary = {
     myLeads: "My leads by status",
   },
   lead: {
+    customerNo: "Cust. no.",
     name: "Name",
     product: "Product",
     discount: "Discount",
@@ -482,6 +483,7 @@ export const en: Dictionary = {
     act: { RECHNUNG: "Invoice", EMAIL: "Email", MAHNUNG: "Payment reminder (Mahnung)", CALL: "Call", WHATSAPP: "WhatsApp", SMS: "SMS" },
   },
   card: {
+    customerNo: "Customer number",
     loading: "Loading …",
     personal: "Personal data",
     contactData: "Contact data",
@@ -560,6 +562,7 @@ export const en: Dictionary = {
     },
   },
   products: {
+    vat: "VAT",
     title: "Product catalogue",
     name: "Product",
     sku: "SKU",
@@ -601,6 +604,7 @@ export const en: Dictionary = {
     },
     invalid: "Please enter a service and an amount > 0.",
     page: {
+      customerNo: "Customer number",
       invoice: "Invoice",
       date: "Invoice date",
       deliveryNote: "Date of service equals invoice date unless stated otherwise.",

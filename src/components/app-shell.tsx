@@ -38,7 +38,7 @@ export async function AppShell({
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+        <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <span className="font-semibold">{t.app.name}</span>
           <nav className="flex flex-wrap">
             {links.map((l) => (
@@ -60,7 +60,7 @@ export async function AppShell({
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      <main className="mx-auto max-w-screen-2xl px-4 py-6">
         {forbidden && (
           <p role="alert" data-testid="forbidden" className="mb-4 rounded-md bg-red-50 px-4 py-2 text-sm text-red-700">
             {t.common.forbidden}

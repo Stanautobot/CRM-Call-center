@@ -240,6 +240,7 @@ model User {
   auditLogs       AuditLog[]
   kbArticles      KbArticle[]
   statusLogs      AgentStatusLog[]
+  leadComments    Contact[]        @relation("LeadCommentBy")
   activities      Activity[]
   invoices        Invoice[]
 }
@@ -273,35 +274,39 @@ model Company {
 }
 
 model Contact {
-  id            String        @id @default(cuid())
-  firstName     String?
-  lastName      String?
-  email         String?
-  locale        Locale        @default(de)
-  isB2C         Boolean       @default(true) // B2C: Werbeanrufe nur mit ausdrücklicher Einwilligung (UWG §7)
-  source        ContactSource @default(MANUAL)
-  sourceRef     String? // z. B. Partnername, Dateiname, Formular-URL
-  notes         String?
-  companyId     String?
-  company       Company?      @relation(fields: [companyId], references: [id])
-  ownerId       String?
-  owner         User?         @relation("ContactOwner", fields: [ownerId], references: [id])
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  deletedAt     DateTime? // DSGVO: Soft-Delete vor endgültiger Löschung
-  leadStatus    LeadStatus    @default(NEW)
-  leadStatusAt  DateTime?
-  lastContactAt DateTime? // letzter Anruf / E-Mail / SMS / WhatsApp
-  lastActionAt  DateTime? // letzte Aktion jeder Art (Anruf, Nachricht, Status, Kommentar, Produkt, Rabatt)
-  street        String?
-  zip           String?
-  city          String?
-  country       String?       @default("DE")
-  whatsapp      String? // E.164, falls abweichend von der Hauptnummer
-  productId     String?
-  product       Product?      @relation(fields: [productId], references: [id])
-  discountPct   Int? // 1–5 %
-  leadComment   String? // kurzer Kommentar in der Lead-Tabelle
+  id              String        @id @default(cuid())
+  firstName       String?
+  lastName        String?
+  email           String?
+  locale          Locale        @default(de)
+  isB2C           Boolean       @default(true) // B2C: Werbeanrufe nur mit ausdrücklicher Einwilligung (UWG §7)
+  source          ContactSource @default(MANUAL)
+  sourceRef       String? // z. B. Partnername, Dateiname, Formular-URL
+  notes           String?
+  companyId       String?
+  company         Company?      @relation(fields: [companyId], references: [id])
+  ownerId         String?
+  owner           User?         @relation("ContactOwner", fields: [ownerId], references: [id])
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  deletedAt       DateTime? // DSGVO: Soft-Delete vor endgültiger Löschung
+  leadStatus      LeadStatus    @default(NEW)
+  leadStatusAt    DateTime?
+  lastContactAt   DateTime? // letzter Anruf / E-Mail / SMS / WhatsApp
+  lastActionAt    DateTime? // letzte Aktion jeder Art (Anruf, Nachricht, Status, Kommentar, Produkt, Rabatt)
+  street          String?
+  zip             String?
+  city            String?
+  country         String?       @default("DE")
+  whatsapp        String? // E.164, falls abweichend von der Hauptnummer
+  productId       String?
+  product         Product?      @relation(fields: [productId], references: [id])
+  discountPct     Int? // 1–5 %
+  leadComment     String? // kurzer Kommentar in der Lead-Tabelle
+  leadCommentAt   DateTime? // wann der Kommentar zuletzt geschrieben wurde
+  leadCommentById String?
+  leadCommentBy   User?         @relation("LeadCommentBy", fields: [leadCommentById], references: [id])
+  customerNo      Int           @unique @default(autoincrement()) // 5-stellige Kundennummer (ab 10001)
 
   phones          Phone[]
   consents        Consent[]
@@ -559,7 +564,8 @@ model Product {
   id         String    @id @default(cuid())
   name       String
   sku        String?   @unique
-  price      Decimal?  @db.Decimal(12, 2)
+  price      Decimal?  @db.Decimal(12, 2) // Bruttopreis
+  vatRate    Decimal   @default(19) @db.Decimal(5, 2) // USt.-Satz, z. B. 7 für Nahrungsergänzungsmittel
   active     Boolean   @default(true)
   externalId String?   @unique
   createdAt  DateTime  @default(now())

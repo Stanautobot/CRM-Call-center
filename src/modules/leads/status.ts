@@ -171,6 +171,7 @@ export async function listLeads(scope: LeadScope, filter: LeadFilter) {
             { email: { contains: q, mode: "insensitive" } },
             { company: { name: { contains: q, mode: "insensitive" } } },
             ...(digits.length >= 3 ? [{ phones: { some: { e164: { contains: digits.replace(/^0+/, "") } } } }] : []),
+            ...(/^#?\d{5}$/.test(q) ? [{ customerNo: Number(q.replace("#", "")) }] : []),
           ],
         }
       : {}),
@@ -189,6 +190,7 @@ export async function listLeads(scope: LeadScope, filter: LeadFilter) {
         phones: { orderBy: { isPrimary: "desc" } },
         consents: true,
         owner: { select: { name: true } },
+        leadCommentBy: { select: { name: true } },
         // nächster offener Rückruf (Anzeige „wann zurückrufen“)
         tasks: { where: { status: "OPEN", type: "CALLBACK" }, orderBy: { dueAt: "asc" }, take: 1, select: { dueAt: true } },
       },

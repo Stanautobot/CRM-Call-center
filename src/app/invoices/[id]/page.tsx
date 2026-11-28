@@ -6,7 +6,7 @@ import { getInvoice } from "@/modules/invoices/service";
 import { invoiceProblems, type Seller } from "@/config/invoice";
 import { PrintButton } from "./print-button";
 
-type Recipient = { name: string; street?: string | null; zip?: string | null; city?: string | null; country?: string | null };
+type Recipient = { customerNo?: number; name: string; street?: string | null; zip?: string | null; city?: string | null; country?: string | null };
 
 /** Druckansicht der Rechnung (Browser: „Als PDF speichern“). Zeigt die bei Erstellung gespeicherte Momentaufnahme. */
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
@@ -56,6 +56,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             <p>
               {P.date}: {date}
             </p>
+            {r.customerNo && (
+              <p>
+                {P.customerNo}: <span className="font-mono" data-testid="page-customer-no">{r.customerNo}</span>
+              </p>
+            )}
           </div>
         </header>
 

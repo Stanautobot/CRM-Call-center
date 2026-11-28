@@ -455,6 +455,7 @@ export const de = {
     myLeads: "Meine Leads nach Status",
   },
   lead: {
+    customerNo: "Kd.-Nr.",
     name: "Name",
     product: "Produkt",
     discount: "Rabatt",
@@ -480,6 +481,7 @@ export const de = {
     act: { RECHNUNG: "Rechnung", EMAIL: "E-Mail", MAHNUNG: "Mahnung", CALL: "Anrufen", WHATSAPP: "WhatsApp", SMS: "SMS" },
   },
   card: {
+    customerNo: "Kundennummer",
     loading: "Wird geladen …",
     personal: "Persönliche Daten",
     contactData: "Kontaktdaten",
@@ -558,6 +560,7 @@ export const de = {
     },
   },
   products: {
+    vat: "USt.",
     title: "Produktkatalog",
     name: "Produkt",
     sku: "Artikelnr.",
@@ -599,6 +602,7 @@ export const de = {
     },
     invalid: "Bitte Leistung und Betrag > 0 angeben.",
     page: {
+      customerNo: "Kundennummer",
       invoice: "Rechnung",
       date: "Rechnungsdatum",
       deliveryNote: "Leistungsdatum entspricht dem Rechnungsdatum, sofern nicht anders angegeben.",
