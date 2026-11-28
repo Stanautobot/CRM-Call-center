@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { resetDb, makeAgent, makeContact } from "@/test/db";
 import { completeCall, startCall } from "@/modules/calls/service";
-import { contactLead, leadCounts, leadStatusForDisposition, listLeads, setLeadStatus } from "./status";
+import { leadCounts, leadStatusForDisposition, listLeads, setLeadStatus } from "./status";
 
 describe("Lead-Status (DB)", () => {
   let agentId: string;
@@ -37,22 +37,9 @@ describe("Lead-Status (DB)", () => {
     await setLeadStatus(agentId, c.id, "DO_NOT_CALL");
     expect((await prisma.doNotCall.findMany()).map((d) => d.e164).sort()).toEqual(["+491701112223", "+493514000137"]);
     expect(await prisma.auditLog.count({ where: { action: "lead_status", entityId: c.id } })).toBe(2);
+    const hist = await prisma.activity.findMany({ where: { contactId: c.id, type: "STATUS_CHANGE" }, orderBy: { createdAt: "asc" } });
+    expect(hist.map((h) => (h.data as { to: string }).to)).toEqual(["CALLBACK", "DO_NOT_CALL"]);
     expect(await setLeadStatus(agentId, c.id, "NEW")).toEqual({ ok: false, error: "INVALID" });
-  });
-
-  it("E-Mail/SMS/WhatsApp: Sperrliste blockt Nachrichten, Einwilligung nötig oder bestätigt, E-Mail setzt EMAIL_SENT", async () => {
-    const ok = await makeContact("+493514000137", { consent: true });
-    await prisma.contact.update({ where: { id: ok.id }, data: { email: "a@example.de" } });
-    expect(await contactLead(agentId, ok.id, "EMAIL")).toEqual({ ok: true, target: "a@example.de" });
-    expect((await prisma.contact.findUniqueOrThrow({ where: { id: ok.id } })).leadStatus).toBe("EMAIL_SENT");
-    expect(await contactLead(agentId, ok.id, "WHATSAPP")).toEqual({ ok: true, target: "+493514000137" });
-
-    const noConsent = await makeContact("+493514000138", { consent: false });
-    expect(await contactLead(agentId, noConsent.id, "SMS")).toEqual({ ok: false, error: "NO_CONSENT" });
-    expect((await contactLead(agentId, noConsent.id, "SMS", { confirmedWithoutConsent: true })).ok).toBe(true);
-
-    await prisma.doNotCall.create({ data: { e164: "+493514000138" } });
-    expect(await contactLead(agentId, noConsent.id, "WHATSAPP", { confirmedWithoutConsent: true })).toEqual({ ok: false, error: "DO_NOT_CALL" });
   });
 
   it("Zähler und Liste nur für eigene Leads; Seiten à 50", async () => {

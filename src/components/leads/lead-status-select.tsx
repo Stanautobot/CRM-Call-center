@@ -6,6 +6,20 @@ import type { LeadStatus } from "@prisma/client";
 import { setLeadStatusAction } from "@/modules/leads/status-actions";
 import { cn } from "@/lib/cn";
 
+const MANUAL: LeadStatus[] = [
+  "IN_PROGRESS",
+  "NO_ANSWER",
+  "CALLBACK",
+  "INTERESTED",
+  "MEETING_SCHEDULED",
+  "OFFER_SENT",
+  "EMAIL_SENT",
+  "WON",
+  "NOT_INTERESTED",
+  "WRONG_NUMBER",
+  "DO_NOT_CALL",
+];
+
 const tone: Partial<Record<LeadStatus, string>> = {
   NEW: "text-sky-800",
   IN_PROGRESS: "text-green-700",
@@ -49,7 +63,9 @@ export function LeadStatusSelect({
     save(next);
   }
 
-  const list = options.includes(status) ? options : [status, ...options];
+  // leere Liste = alle manuell setzbaren Status
+  const all = options.length ? options : MANUAL;
+  const list = all.includes(status) ? all : [status, ...all];
   return (
     <span className="inline-flex flex-col gap-1">
       <select

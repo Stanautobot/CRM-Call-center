@@ -1,0 +1,161 @@
+import type { Locale, Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { audit } from "@/lib/audit";
+import { MESSAGE_TEMPLATES, type MessageKind } from "@/config/messages";
+import { getMessaging } from "@/messaging";
+import type { MessageChannel } from "@/messaging/provider";
+import { marketingCallAllowed } from "@/modules/contacts/consent";
+import { contactName } from "@/modules/contacts/search";
+import { changeLeadStatusTx } from "@/modules/leads/status";
+
+export type MessageError = "NOT_FOUND" | "NO_TARGET" | "DO_NOT_CALL" | "NO_CONSENT" | "NOT_CONFIGURED" | "SEND_FAILED" | "INVALID";
+
+export const channelOf = (k: MessageKind): MessageChannel => (k === "MAHNUNG" ? "EMAIL" : k);
+const EARLY = ["NEW", "IN_PROGRESS", "NO_ANSWER"] as const;
+
+async function loadContact(contactId: string) {
+  return prisma.contact.findFirst({
+    where: { id: contactId, deletedAt: null },
+    include: { phones: { orderBy: { isPrimary: "desc" } }, consents: true, product: true, orders: { orderBy: { orderedAt: "desc" } } },
+  });
+}
+type C = NonNullable<Awaited<ReturnType<typeof loadContact>>>;
+
+function targetFor(c: C, kind: MessageKind) {
+  if (kind === "EMAIL" || kind === "MAHNUNG") return c.email ?? null;
+  if (kind === "WHATSAPP") return c.whatsapp ?? c.phones[0]?.e164 ?? null;
+  return c.phones[0]?.e164 ?? null;
+}
+
+/** Prüfungen vor jedem Versand/jeder Übergabe. Mahnung = Vertragsabwicklung, braucht keine Werbe-Einwilligung. */
+async function check(c: C, kind: MessageKind, confirmedWithoutConsent?: boolean): Promise<MessageError | null> {
+  if (!targetFor(c, kind)) return "NO_TARGET";
+  if (kind === "SMS" || kind === "WHATSAPP") {
+    const nums = [...c.phones.map((p) => p.e164), ...(c.whatsapp ? [c.whatsapp] : [])];
+    if (await prisma.doNotCall.count({ where: { e164: { in: nums } } })) return "DO_NOT_CALL";
+  }
+  if (kind !== "MAHNUNG" && !marketingCallAllowed(c) && !confirmedWithoutConsent) return "NO_CONSENT";
+  return null;
+}
+
+/** Entwurf für den Dialog: Empfänger, Vorlage in der Sprache des Kunden, ob der Dienst angebunden ist. */
+export async function draftMessage(contactId: string, kind: MessageKind, agentName: string, orderId?: string | null) {
+  const c = await loadContact(contactId);
+  if (!c) return null;
+  const order = kind === "MAHNUNG" ? (c.orders.find((o) => o.id === orderId) ?? c.orders.find((o) => o.status === "OVERDUE") ?? c.orders[0]) : null;
+  const locale: Locale = c.locale;
+  const tpl = MESSAGE_TEMPLATES[locale][kind];
+  const money = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Europe/Berlin" });
+  const vars: Record<string, string> = {
+    name: contactName(c),
+    agent: agentName,
+    product: c.product?.name ?? "",
+    orderNumber: order?.number ?? "",
+    orderDate: order ? date.format(order.orderedAt) : "",
+    amount: order ? money.format(Number(order.amount)) : "",
+  };
+  const fill = (s?: string) => s?.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+  const provider = getMessaging(channelOf(kind));
+  return {
+    to: targetFor(c, kind),
+    subject: fill(tpl.subject) ?? null,
+    body: fill(tpl.body)!,
+    configured: provider.isConfigured(),
+    orders: c.orders.map((o) => ({ id: o.id, number: o.number, status: o.status })),
+    orderId: order?.id ?? null,
+    needsConsentConfirm: kind !== "MAHNUNG" && !marketingCallAllowed(c),
+  };
+}
+
+type SendInput = { contactId: string; kind: MessageKind; subject?: string | null; body: string; orderId?: string | null; confirmedWithoutConsent?: boolean; now?: Date };
+
+async function record(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  c: C,
+  input: SendInput,
+  delivery: "PREPARED" | "SENT" | "FAILED",
+  provider: string,
+  extra: Prisma.InputJsonValue = {},
+) {
+  const now = input.now ?? new Date();
+  const order = input.orderId ? c.orders.find((o) => o.id === input.orderId) : null;
+  const a = await tx.activity.create({
+    data: {
+      contactId: c.id,
+      userId,
+      type: input.kind,
+      delivery,
+      provider,
+      subject: input.subject ?? null,
+      body: input.body,
+      data: { to: targetFor(c, input.kind), ...(order ? { orderNumber: order.number } : {}), ...(extra as object) },
+      createdAt: now,
+    },
+  });
+  await tx.contact.update({ where: { id: c.id }, data: { lastActionAt: now, ...(delivery === "SENT" ? { lastContactAt: now } : {}) } });
+  return a;
+}
+
+/** Nach tatsächlichem Versand (Dienst oder vom Agenten bestätigt): E-Mail an frühen Lead → „E-Mail gesendet“. */
+async function afterDelivered(tx: Prisma.TransactionClient, userId: string, c: C, kind: MessageKind, now: Date) {
+  await tx.contact.update({ where: { id: c.id }, data: { lastContactAt: now, lastActionAt: now } });
+  if (kind === "EMAIL" && (EARLY as readonly string[]).includes(c.leadStatus)) {
+    await changeLeadStatusTx(tx, userId, c, "EMAIL_SENT", now, "email");
+  }
+}
+
+/** Versand über angebundenen Dienst. Ist keiner angebunden: Fehler NOT_CONFIGURED — es wird nichts vorgetäuscht. */
+export async function sendMessage(userId: string, input: SendInput): Promise<{ ok: true; activityId: string } | { ok: false; error: MessageError; detail?: string }> {
+  if (!input.body.trim()) return { ok: false, error: "INVALID" };
+  const c = await loadContact(input.contactId);
+  if (!c) return { ok: false, error: "NOT_FOUND" };
+  const err = await check(c, input.kind, input.confirmedWithoutConsent);
+  if (err) return { ok: false, error: err };
+  const provider = getMessaging(channelOf(input.kind));
+  if (!provider.isConfigured()) return { ok: false, error: "NOT_CONFIGURED" };
+  const res = await provider.send({ to: targetFor(c, input.kind)!, subject: input.subject ?? undefined, body: input.body });
+  const now = input.now ?? new Date();
+  const a = await prisma.$transaction(async (tx) => {
+    const act = await record(tx, userId, c, { ...input, now }, res.ok ? "SENT" : "FAILED", provider.id, res.ok ? { externalId: res.externalId ?? null } : { error: res.error });
+    if (res.ok) await afterDelivered(tx, userId, c, input.kind, now);
+    return act;
+  });
+  await audit({ userId, action: `message_${input.kind.toLowerCase()}`, entityType: "Contact", entityId: c.id, meta: { delivery: res.ok ? "SENT" : "FAILED" } });
+  return res.ok ? { ok: true, activityId: a.id } : { ok: false, error: "SEND_FAILED", detail: res.error };
+}
+
+/** Übergabe an das Programm des Agenten (mailto:/sms:/wa.me). Wird als „vorbereitet“ protokolliert, bis der Agent bestätigt. */
+export async function prepareHandoff(userId: string, input: SendInput): Promise<{ ok: true; activityId: string; link: string } | { ok: false; error: MessageError }> {
+  if (!input.body.trim()) return { ok: false, error: "INVALID" };
+  const c = await loadContact(input.contactId);
+  if (!c) return { ok: false, error: "NOT_FOUND" };
+  const err = await check(c, input.kind, input.confirmedWithoutConsent);
+  if (err) return { ok: false, error: err };
+  const to = targetFor(c, input.kind)!;
+  const enc = encodeURIComponent;
+  const link =
+    input.kind === "SMS"
+      ? `sms:${to}?body=${enc(input.body)}`
+      : input.kind === "WHATSAPP"
+        ? `https://wa.me/${to.replace(/\D/g, "")}?text=${enc(input.body)}`
+        : `mailto:${enc(to)}?subject=${enc(input.subject ?? "")}&body=${enc(input.body)}`;
+  const provider = input.kind === "SMS" ? "manual-sms" : input.kind === "WHATSAPP" ? "manual-whatsapp" : "manual-mailto";
+  const a = await prisma.$transaction((tx) => record(tx, userId, c, input, "PREPARED", provider));
+  await audit({ userId, action: `message_${input.kind.toLowerCase()}`, entityType: "Contact", entityId: c.id, meta: { delivery: "PREPARED" } });
+  return { ok: true, activityId: a.id, link };
+}
+
+/** Agent bestätigt: im eigenen Programm tatsächlich versendet. */
+export async function confirmHandoff(userId: string, activityId: string, now: Date = new Date()) {
+  const a = await prisma.activity.findUnique({ where: { id: activityId } });
+  if (!a || a.delivery !== "PREPARED" || a.userId !== userId) return { ok: false as const, error: "NOT_FOUND" as const };
+  const c = await loadContact(a.contactId);
+  if (!c) return { ok: false as const, error: "NOT_FOUND" as const };
+  await prisma.$transaction(async (tx) => {
+    await tx.activity.update({ where: { id: a.id }, data: { delivery: "CONFIRMED_BY_AGENT" } });
+    await afterDelivered(tx, userId, c, a.type as MessageKind, now);
+  });
+  return { ok: true as const };
+}

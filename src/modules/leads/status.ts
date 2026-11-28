@@ -1,7 +1,6 @@
 import type { Disposition, LeadStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { marketingCallAllowed } from "@/modules/contacts/consent";
 
 type Tx = Prisma.TransactionClient;
 
@@ -47,14 +46,29 @@ export function leadStatusForDisposition(d: Disposition): LeadStatus | null {
   }
 }
 
+/** Statuswechsel mit Eintrag in der Kundenhistorie (eine Stelle für alle Wege: manuell, Anruf, E-Mail). */
+export async function changeLeadStatusTx(
+  tx: Tx,
+  userId: string | null,
+  c: { id: string; leadStatus: LeadStatus },
+  to: LeadStatus,
+  now: Date,
+  via: "manual" | "call" | "email",
+) {
+  await tx.contact.update({ where: { id: c.id }, data: { leadStatus: to, leadStatusAt: now, lastActionAt: now } });
+  if (c.leadStatus !== to) {
+    await tx.activity.create({ data: { contactId: c.id, userId, type: "STATUS_CHANGE", data: { from: c.leadStatus, to, via }, createdAt: now } });
+  }
+}
+
 /** Nach Anrufabschluss (in derselben Transaktion wie der Anruf). */
-export async function applyCallToLead(tx: Tx, contactId: string | null, d: Disposition, now: Date) {
+export async function applyCallToLead(tx: Tx, contactId: string | null, d: Disposition, now: Date, agentId: string | null = null) {
   if (!contactId) return;
+  const c = await tx.contact.findUnique({ where: { id: contactId }, select: { id: true, leadStatus: true } });
+  if (!c) return;
+  await tx.contact.update({ where: { id: c.id }, data: { lastContactAt: now, lastActionAt: now } });
   const status = leadStatusForDisposition(d);
-  await tx.contact.update({
-    where: { id: contactId },
-    data: { lastContactAt: now, ...(status ? { leadStatus: status, leadStatusAt: now } : {}) },
-  });
+  if (status) await changeLeadStatusTx(tx, agentId, c, status, now, "call");
 }
 
 export type LeadError = "NOT_FOUND" | "INVALID" | "DO_NOT_CALL" | "NO_CONSENT";
@@ -72,7 +86,7 @@ export async function setLeadStatus(
   if (!c) return { ok: false, error: "NOT_FOUND" };
 
   await prisma.$transaction(async (tx) => {
-    await tx.contact.update({ where: { id: c.id }, data: { leadStatus: status, leadStatusAt: now } });
+    await changeLeadStatusTx(tx, userId, c, status, now, "manual");
     if (status === "DO_NOT_CALL") {
       for (const p of c.phones) {
         await tx.doNotCall.upsert({ where: { e164: p.e164 }, update: {}, create: { e164: p.e164, reason: "Lead-Status: Nicht mehr anrufen", createdBy: userId } });
@@ -95,43 +109,6 @@ export async function setLeadStatus(
   return { ok: true };
 }
 
-export type Channel = "EMAIL" | "SMS" | "WHATSAPP";
-const EARLY: LeadStatus[] = ["NEW", "IN_PROGRESS", "NO_ANSWER"];
-
-/**
- * E-Mail / SMS / WhatsApp an einen Lead (Link öffnet das Programm des Agenten).
- * SMS/WhatsApp: nicht an Nummern auf der Sperrliste. B2C ohne Einwilligung nur nach Bestätigung (Servicezweck).
- */
-export async function contactLead(
-  userId: string,
-  contactId: string,
-  channel: Channel,
-  opts: { confirmedWithoutConsent?: boolean; now?: Date } = {},
-): Promise<{ ok: true; target: string } | { ok: false; error: LeadError }> {
-  const now = opts.now ?? new Date();
-  const c = await prisma.contact.findFirst({
-    where: { id: contactId, deletedAt: null },
-    include: { phones: { orderBy: { isPrimary: "desc" } }, consents: true },
-  });
-  if (!c) return { ok: false, error: "NOT_FOUND" };
-  const target = channel === "EMAIL" ? c.email : c.phones[0]?.e164;
-  if (!target) return { ok: false, error: "INVALID" };
-  if (channel !== "EMAIL" && (await prisma.doNotCall.count({ where: { e164: { in: c.phones.map((p) => p.e164) } } }))) {
-    return { ok: false, error: "DO_NOT_CALL" };
-  }
-  if (!marketingCallAllowed(c) && !opts.confirmedWithoutConsent) return { ok: false, error: "NO_CONSENT" };
-
-  await prisma.contact.update({
-    where: { id: c.id },
-    data: {
-      lastContactAt: now,
-      ...(channel === "EMAIL" && EARLY.includes(c.leadStatus) ? { leadStatus: "EMAIL_SENT" as const, leadStatusAt: now } : {}),
-    },
-  });
-  await audit({ userId, action: `contact_${channel.toLowerCase()}`, entityType: "Contact", entityId: c.id, meta: { withoutConsent: !marketingCallAllowed(c) } });
-  return { ok: true, target };
-}
-
 export type LeadScope = { ownerId?: string | null };
 
 export async function leadCounts(scope: LeadScope) {
@@ -145,19 +122,55 @@ export async function leadCounts(scope: LeadScope) {
 
 export const PAGE_SIZE = 50;
 
-export async function listLeads(scope: LeadScope, filter: { status?: LeadStatus | null; q?: string; page?: number }) {
+export const SORTS = ["name", "product", "discount", "status", "lastAction"] as const;
+export type LeadSort = (typeof SORTS)[number];
+
+export type LeadFilter = {
+  status?: LeadStatus | null;
+  q?: string;
+  page?: number;
+  productId?: string | null;
+  discount?: number | null;
+  sort?: LeadSort | null;
+  dir?: "asc" | "desc" | null;
+};
+
+function orderBy(f: LeadFilter): Prisma.ContactOrderByWithRelationInput[] {
+  const dir = f.dir === "desc" ? "desc" : "asc";
+  switch (f.sort) {
+    case "name":
+      return [{ lastName: dir }, { firstName: dir }];
+    case "product":
+      return [{ product: { name: dir } }, { lastName: "asc" }];
+    case "discount":
+      return [{ discountPct: { sort: dir, nulls: "last" } }, { lastName: "asc" }];
+    case "status":
+      return [{ leadStatus: dir }, { lastName: "asc" }];
+    case "lastAction":
+      return [{ lastActionAt: { sort: dir, nulls: "last" } }];
+    default:
+      // Standard: neue Leads in Importreihenfolge, sonst zuletzt bearbeitete zuerst
+      return f.status === "NEW" ? [{ createdAt: "asc" }] : [{ lastActionAt: { sort: "desc", nulls: "last" } }, { createdAt: "asc" }];
+  }
+}
+
+export async function listLeads(scope: LeadScope, filter: LeadFilter) {
   const q = filter.q?.trim();
+  const digits = q?.replace(/\D/g, "") ?? "";
   const where: Prisma.ContactWhereInput = {
     deletedAt: null,
     ...(scope.ownerId ? { ownerId: scope.ownerId } : {}),
     ...(filter.status ? { leadStatus: filter.status } : {}),
+    ...(filter.productId ? { productId: filter.productId === "none" ? null : filter.productId } : {}),
+    ...(filter.discount != null ? { discountPct: filter.discount === 0 ? null : filter.discount } : {}),
     ...(q
       ? {
           OR: [
             { firstName: { contains: q, mode: "insensitive" } },
             { lastName: { contains: q, mode: "insensitive" } },
+            { email: { contains: q, mode: "insensitive" } },
             { company: { name: { contains: q, mode: "insensitive" } } },
-            { phones: { some: { e164: { contains: q.replace(/\D/g, "").replace(/^0/, "49") || q } } } },
+            ...(digits.length >= 3 ? [{ phones: { some: { e164: { contains: digits.replace(/^0+/, "") } } } }] : []),
           ],
         }
       : {}),
@@ -167,12 +180,12 @@ export async function listLeads(scope: LeadScope, filter: { status?: LeadStatus 
     prisma.contact.count({ where }),
     prisma.contact.findMany({
       where,
-      // Rückrufe nach Fälligkeit, sonst zuletzt kontaktierte zuerst, neue Leads in Importreihenfolge
-      orderBy: filter.status === "NEW" ? [{ createdAt: "asc" }] : [{ lastContactAt: { sort: "desc", nulls: "last" } }, { createdAt: "asc" }],
+      orderBy: orderBy(filter),
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       include: {
         company: true,
+        product: true,
         phones: { orderBy: { isPrimary: "desc" } },
         consents: true,
         owner: { select: { name: true } },

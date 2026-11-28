@@ -108,6 +108,22 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
 - **Datenschutz-Hinweis WhatsApp:** Beim Öffnen von `wa.me` geht die Nummer an WhatsApp/Meta. Vor dem Livegang mit dem Datenschutzbeauftragten klären, ob/wie WhatsApp genutzt werden darf.
 - Eingangsfeld „Nummer des Anrufers“ und Rückruf-Termine bleiben auf der Startseite (Eingang aufklappbar, Termin unter dem Status).
 
+## Lead-Tabelle v2: Produkt, Rabatt, Kommentar, Kundenkarte, Nachrichten (2026-11-28)
+
+- **Produktkatalog** (`Product`): vom Admin gepflegt (Verwaltung → Produktkatalog). Feld `externalId` für die spätere Synchronisation mit dem Shop der Website — **Schnittstelle des Shops ist noch nicht bekannt**, daher keine Synchronisation implementiert. Inaktive Produkte sind nicht wählbar.
+- **Neue Lead-Felder am Kontakt:** Produkt, Rabatt (1–5 %, Liste in `src/config/messages.ts`), Kurzkommentar (max. 500 Zeichen), Adresse (Straße, PLZ, Ort, Land), WhatsApp-Nummer, **„Letzte Aktion“** (`lastActionAt`).
+- **„Letzte Aktion“** wird bei jedem Anruf, jeder Nachricht (auch „vorbereitet“), jedem Status-, Produkt-, Rabatt- und Kommentarwechsel gesetzt. „Letzter Kontakt“ dagegen nur bei tatsächlichem Kontakt (Anruf, versendete/bestätigte Nachricht).
+- **Kundenhistorie** (`Activity`): E-Mail, Mahnung, SMS, WhatsApp, Statuswechsel (manuell / durch Anruf / durch E-Mail), Kommentar, Produkt- und Rabattwechsel — je mit Zeit und Bearbeiter. Anrufe kommen weiterhin aus `Call` und werden in der Karte zusammengeführt (keine Doppelung).
+- **Bestellungen** (`Order`): Nummer, Datum, Produkt (Name zum Bestellzeitpunkt), Betrag, Rabatt, Status, Zahlungsart. Derzeit Demo-Daten; Import aus dem Shop folgt, sobald die Quelle bekannt ist.
+- **Nachrichten — keine vorgetäuschten Erfolge:** Schnittstelle `MessagingProvider` (wie `TelephonyProvider`).
+  - E-Mail: echter Versand per SMTP, sobald `SMTP_HOST`/`SMTP_FROM` gesetzt sind → Historie „versendet“ bzw. „Versand fehlgeschlagen“.
+  - SMS/WhatsApp: noch **kein Anbieter** → Dialog sagt das deutlich. Möglich ist nur die Übergabe an das Programm des Agenten (`sms:`, `wa.me`, `mailto:`). Das wird als **„vorbereitet“** protokolliert und erst nach Bestätigung durch den Agenten als **„manuell versendet (vom Agenten bestätigt)“** — nie als „versendet“.
+  - Neue Anbieter (z. B. SMS über Fonial, WhatsApp Business API) = neue Klasse in `src/messaging/`, Eintrag in `src/messaging/index.ts`.
+- **Mahnung** = Zahlungserinnerung zu einer Bestellung (rotes Briefsymbol), Vorlage mit Bestellnummer/-datum/-betrag in der Sprache des Kunden. Als Vertragsabwicklung braucht sie **keine Werbe-Einwilligung**; E-Mail/SMS/WhatsApp mit Werbezweck schon (Rückfrage). SMS/WhatsApp nie an gesperrte Nummern. Vorlagentexte sind Entwürfe → mit Buchhaltung/Jurist abstimmen (Fristen, Bankverbindung, ggf. Mahngebühren).
+- **Kundenkarte** klappt direkt unter der Zeile auf (eine zur Zeit, zweiter Klick schließt), Seite/Filter/Sortierung bleiben erhalten; Öffnen wird im Audit-Log protokolliert.
+- **Tabelle:** 50 je Seite, Gesamtzahl, Suche nach Name/Telefon/E-Mail, Filter Produkt/Rabatt (inkl. „ohne“), Sortierung nach Name, Produkt, Rabatt, Status, letzter Aktion — alles über URL-Parameter (Zurück-Knopf und Links funktionieren).
+- **DSGVO:** Auskunft enthält Adresse, Produkt, Rabatt, Kommentar, Bestellungen, Kundenhistorie. Löschung entfernt die Kundenhistorie; **Bestellungen bleiben ohne Personenbezug** (Aufbewahrungspflichten HGB/AO) — juristisch bestätigen lassen.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

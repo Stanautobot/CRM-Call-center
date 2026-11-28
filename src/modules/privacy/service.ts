@@ -18,6 +18,9 @@ export async function exportContact(contactId: string, userId: string) {
       deals: true,
       campaignEntries: { include: { campaign: { select: { name: true } } } },
       owner: { select: { name: true } },
+      product: { select: { name: true } },
+      orders: { orderBy: { orderedAt: "asc" } },
+      activities: { orderBy: { createdAt: "asc" }, include: { user: { select: { name: true } } } },
     },
   });
   if (!c) return null;
@@ -36,6 +39,12 @@ export async function exportContact(contactId: string, userId: string) {
       notes: c.notes,
       company: c.company?.name ?? null,
       owner: c.owner?.name ?? null,
+      address: { street: c.street, zip: c.zip, city: c.city, country: c.country },
+      whatsapp: c.whatsapp,
+      leadStatus: c.leadStatus,
+      product: c.product?.name ?? null,
+      discountPct: c.discountPct,
+      leadComment: c.leadComment,
       createdAt: c.createdAt,
       updatedAt: c.updatedAt,
     },
@@ -62,12 +71,15 @@ export async function exportContact(contactId: string, userId: string) {
     tasks: c.tasks.map((t) => ({ title: t.title, dueAt: t.dueAt, status: t.status })),
     deals: c.deals.map((d) => ({ title: d.title, stage: d.stage, amount: d.amount?.toString() ?? null })),
     campaigns: c.campaignEntries.map((e) => ({ campaign: e.campaign.name, status: e.status, attempts: e.attempts })),
+    orders: c.orders.map((o) => ({ number: o.number, date: o.orderedAt, product: o.productName, amount: o.amount.toString(), discountPct: o.discountPct, status: o.status, payment: o.paymentMethod })),
+    history: c.activities.map((a) => ({ at: a.createdAt, type: a.type, by: a.user?.name ?? null, delivery: a.delivery, subject: a.subject, text: a.body, data: a.data })),
   };
 }
 
 /**
- * Löschung (Art. 17 DSGVO). Kontakt, Nummern, Einwilligungen, Aufgaben, Deals und Kampagneneinträge werden gelöscht;
- * Anrufe und Tickets bleiben anonymisiert für die Statistik erhalten.
+ * Löschung (Art. 17 DSGVO). Kontakt, Nummern, Einwilligungen, Kundenhistorie (Nachrichten, Kommentare), Aufgaben, Deals
+ * und Kampagneneinträge werden gelöscht; Anrufe und Tickets bleiben anonymisiert für die Statistik erhalten.
+ * Bestellungen bleiben ohne Personenbezug erhalten (handels-/steuerrechtliche Aufbewahrungspflicht, contactId → null).
  * keepDoNotCall: Nummern bleiben auf der Sperrliste, damit der Mensch nicht erneut angerufen wird (Art. 17 Abs. 3).
  */
 export async function eraseContact(contactId: string, userId: string | null, opts: { keepDoNotCall: boolean } = { keepDoNotCall: true }) {
@@ -89,6 +101,8 @@ export async function eraseContact(contactId: string, userId: string | null, opt
     await tx.task.deleteMany({ where: { contactId } });
     await tx.deal.deleteMany({ where: { contactId } });
     await tx.campaignEntry.deleteMany({ where: { contactId } });
+    await tx.activity.deleteMany({ where: { contactId } });
+    await tx.order.updateMany({ where: { contactId }, data: { contactId: null } });
     if (!opts.keepDoNotCall) await tx.doNotCall.deleteMany({ where: { e164: { in: numbers } } });
     await tx.contact.delete({ where: { id: contactId } }); // Phones + Consents per Cascade
     if (c.companyId && (await tx.contact.count({ where: { companyId: c.companyId } })) === 0) {

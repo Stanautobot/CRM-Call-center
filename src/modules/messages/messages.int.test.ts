@@ -1,0 +1,76 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import nodemailer from "nodemailer";
+import { prisma } from "@/lib/db";
+import { resetDb, makeAgent, makeContact } from "@/test/db";
+import { setMessagingForTests } from "@/messaging";
+import { smtpProvider } from "@/messaging/smtp";
+import { confirmHandoff, draftMessage, prepareHandoff, sendMessage } from "./service";
+
+describe("Nachrichten: echter Versand, Übergabe, kein vorgetäuschter Erfolg (DB)", () => {
+  let agentId: string;
+  let contactId: string;
+  beforeEach(async () => {
+    await resetDb();
+    agentId = (await makeAgent()).id;
+    contactId = (await makeContact("+493514000137", { firstName: "Anna", lastName: "Müller", consent: true })).id;
+    await prisma.contact.update({ where: { id: contactId }, data: { email: "anna@example.de", locale: "de" } });
+  });
+  afterEach(() => setMessagingForTests({}));
+
+  it("ohne angebundenen Dienst: Senden schlägt ehrlich fehl, nichts wird protokolliert", async () => {
+    for (const kind of ["SMS", "WHATSAPP"] as const) {
+      expect(await sendMessage(agentId, { contactId, kind, body: "Hallo" })).toEqual({ ok: false, error: "NOT_CONFIGURED" });
+    }
+    expect(await prisma.activity.count()).toBe(0);
+    expect((await draftMessage(contactId, "SMS", "Agent"))?.configured).toBe(false);
+  });
+
+  it("E-Mail über SMTP: wirklich versendet → SENT, Lead „E-Mail gesendet“, Statuswechsel in Historie", async () => {
+    const transport = nodemailer.createTransport({ jsonTransport: true });
+    setMessagingForTests({ EMAIL: smtpProvider({ SMTP_FROM: "crm@firma.de" } as unknown as NodeJS.ProcessEnv, transport) });
+    const d = await draftMessage(contactId, "EMAIL", "Jonas");
+    expect(d).toMatchObject({ to: "anna@example.de", configured: true });
+    expect(d?.body).toContain("Guten Tag Anna Müller");
+    const r = await sendMessage(agentId, { contactId, kind: "EMAIL", subject: d!.subject, body: d!.body });
+    expect(r.ok).toBe(true);
+    const acts = await prisma.activity.findMany({ where: { contactId }, orderBy: { createdAt: "asc" } });
+    expect(acts.map((a) => [a.type, a.delivery])).toEqual([["EMAIL", "SENT"], ["STATUS_CHANGE", null]]);
+    expect(await prisma.contact.findUniqueOrThrow({ where: { id: contactId } })).toMatchObject({ leadStatus: "EMAIL_SENT" });
+  });
+
+  it("SMTP-Fehler → FAILED in der Historie, Status bleibt", async () => {
+    const broken = { sendMail: async () => { throw new Error("535 auth failed"); } } as unknown as nodemailer.Transporter;
+    setMessagingForTests({ EMAIL: smtpProvider({ SMTP_FROM: "x@y.de" } as unknown as NodeJS.ProcessEnv, broken) });
+    expect(await sendMessage(agentId, { contactId, kind: "EMAIL", subject: "s", body: "b" })).toMatchObject({ ok: false, error: "SEND_FAILED", detail: "535 auth failed" });
+    expect((await prisma.activity.findFirstOrThrow()).delivery).toBe("FAILED");
+    expect((await prisma.contact.findUniqueOrThrow({ where: { id: contactId } })).leadStatus).toBe("NEW");
+  });
+
+  it("Übergabe an eigenes Programm: erst „vorbereitet“, erst nach Bestätigung „versendet“", async () => {
+    const r = await prepareHandoff(agentId, { contactId, kind: "WHATSAPP", body: "Hallo Anna" });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.link).toBe("https://wa.me/493514000137?text=Hallo%20Anna");
+    expect((await prisma.activity.findUniqueOrThrow({ where: { id: r.activityId } })).delivery).toBe("PREPARED");
+    expect((await prisma.contact.findUniqueOrThrow({ where: { id: contactId } })).lastContactAt).toBeNull();
+    expect(await confirmHandoff("anderer-agent", r.activityId)).toMatchObject({ ok: false });
+    expect(await confirmHandoff(agentId, r.activityId)).toEqual({ ok: true });
+    expect((await prisma.activity.findUniqueOrThrow({ where: { id: r.activityId } })).delivery).toBe("CONFIRMED_BY_AGENT");
+    expect((await prisma.contact.findUniqueOrThrow({ where: { id: contactId } })).lastContactAt).not.toBeNull();
+  });
+
+  it("Sperrliste blockt SMS/WhatsApp; ohne Einwilligung Rückfrage; Mahnung braucht keine Werbe-Einwilligung", async () => {
+    const noConsent = await makeContact("+493514000138", { firstName: "Bo", lastName: "Ohne" });
+    await prisma.contact.update({ where: { id: noConsent.id }, data: { email: "bo@example.de" } });
+    await prisma.order.create({ data: { number: "B-7", orderedAt: new Date("2026-10-01"), contactId: noConsent.id, productName: "Gas", amount: 120, status: "OVERDUE" } });
+    expect(await prepareHandoff(agentId, { contactId: noConsent.id, kind: "EMAIL", subject: "x", body: "y" })).toEqual({ ok: false, error: "NO_CONSENT" });
+    const m = await draftMessage(noConsent.id, "MAHNUNG", "Jonas");
+    expect(m?.subject).toBe("Zahlungserinnerung zu Bestellung B-7");
+    expect(m?.body).toContain("120,00");
+    const r = await prepareHandoff(agentId, { contactId: noConsent.id, kind: "MAHNUNG", subject: m!.subject, body: m!.body, orderId: m!.orderId });
+    expect(r.ok).toBe(true);
+    expect((await prisma.activity.findFirstOrThrow({ where: { type: "MAHNUNG" } })).data).toMatchObject({ orderNumber: "B-7" });
+
+    await prisma.doNotCall.create({ data: { e164: "+493514000138" } });
+    expect(await prepareHandoff(agentId, { contactId: noConsent.id, kind: "SMS", body: "x", confirmedWithoutConsent: true })).toEqual({ ok: false, error: "DO_NOT_CALL" });
+  });
+});

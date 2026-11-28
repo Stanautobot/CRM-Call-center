@@ -73,6 +73,45 @@ enum LeadStatus {
   DO_NOT_CALL
 }
 
+enum OrderStatus {
+  NEW
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURNED
+  OVERDUE // Zahlung überfällig → Mahnung
+}
+
+enum PaymentMethod {
+  INVOICE // Rechnung
+  SEPA
+  CARD
+  PAYPAL
+  PREPAYMENT // Vorkasse
+  OTHER
+}
+
+/// Kundenhistorie: alles außer Anrufen (die stehen in Call).
+enum ActivityType {
+  EMAIL
+  MAHNUNG
+  SMS
+  WHATSAPP
+  STATUS_CHANGE
+  COMMENT
+  PRODUCT_CHANGE
+  DISCOUNT_CHANGE
+}
+
+/// Zustellstatus von Nachrichten — ehrlich: „vorbereitet“ ist nicht „gesendet“.
+enum DeliveryStatus {
+  PREPARED // im Programm des Agenten geöffnet, Versand nicht bestätigt
+  CONFIRMED_BY_AGENT // Agent bestätigt: manuell versendet
+  SENT // über angebundenen Dienst versendet
+  FAILED // Dienst meldet Fehler
+}
+
 enum ConsentType {
   CALLS
   MARKETING
@@ -200,6 +239,7 @@ model User {
   auditLogs       AuditLog[]
   kbArticles      KbArticle[]
   statusLogs      AgentStatusLog[]
+  activities      Activity[]
 }
 
 /// Verlauf der Agentenstatus — Grundlage für Produktivzeit, Anrufe/Stunde und Nachbearbeitungszeit.
@@ -250,6 +290,16 @@ model Contact {
   leadStatus    LeadStatus    @default(NEW)
   leadStatusAt  DateTime?
   lastContactAt DateTime? // letzter Anruf / E-Mail / SMS / WhatsApp
+  lastActionAt  DateTime? // letzte Aktion jeder Art (Anruf, Nachricht, Status, Kommentar, Produkt, Rabatt)
+  street        String?
+  zip           String?
+  city          String?
+  country       String?       @default("DE")
+  whatsapp      String? // E.164, falls abweichend von der Hauptnummer
+  productId     String?
+  product       Product?      @relation(fields: [productId], references: [id])
+  discountPct   Int? // 1–5 %
+  leadComment   String? // kurzer Kommentar in der Lead-Tabelle
 
   phones          Phone[]
   consents        Consent[]
@@ -258,6 +308,8 @@ model Contact {
   deals           Deal[]
   campaignEntries CampaignEntry[]
   tasks           Task[]
+  orders          Order[]
+  activities      Activity[]
 
   @@index([lastName, firstName])
   @@index([email])
@@ -495,4 +547,56 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([userId, createdAt])
+}
+
+// ───────────── Produkte, Bestellungen, Kundenhistorie ─────────────
+
+/// Produktkatalog. externalId für spätere Synchronisation mit dem Shop der Website.
+model Product {
+  id         String    @id @default(cuid())
+  name       String
+  sku        String?   @unique
+  price      Decimal?  @db.Decimal(12, 2)
+  active     Boolean   @default(true)
+  externalId String?   @unique
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  contacts   Contact[]
+  orders     Order[]
+}
+
+model Order {
+  id            String        @id @default(cuid())
+  number        String        @unique
+  orderedAt     DateTime
+  contactId     String? // null nach DSGVO-Löschung (Belege bleiben aufbewahrungspflichtig)
+  contact       Contact?      @relation(fields: [contactId], references: [id])
+  productId     String?
+  product       Product?      @relation(fields: [productId], references: [id])
+  productName   String // Name zum Bestellzeitpunkt
+  amount        Decimal       @db.Decimal(12, 2)
+  discountPct   Int?
+  status        OrderStatus   @default(NEW)
+  paymentMethod PaymentMethod @default(INVOICE)
+  externalId    String?       @unique // Bestell-ID im Shop
+  createdAt     DateTime      @default(now())
+
+  @@index([contactId, orderedAt])
+}
+
+model Activity {
+  id        String          @id @default(cuid())
+  contactId String
+  contact   Contact         @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?           @relation(fields: [userId], references: [id])
+  type      ActivityType
+  delivery  DeliveryStatus? // nur für Nachrichten
+  provider  String? // smtp, manual-mailto, manual-sms, manual-wa …
+  subject   String?
+  body      String?
+  data      Json? // z. B. { from, to } bei Statuswechsel, { orderNumber } bei Mahnung
+  createdAt DateTime        @default(now())
+
+  @@index([contactId, createdAt])
 }

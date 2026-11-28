@@ -19,6 +19,9 @@ describe("DSGVO: Auskunft, Löschung, Fristen (DB)", () => {
     if (!t.ok) throw new Error();
     await addComment({ ticketId: t.data.id, userId: agentId, text: "Kundin Müller informiert" });
     await prisma.doNotCall.create({ data: { e164: "+493514000137", reason: "Widerspruch" } });
+    await prisma.contact.update({ where: { id: contactId }, data: { street: "Hauptstr. 1", city: "Dresden", leadComment: "Frau Müller will Rückruf" } });
+    await prisma.order.create({ data: { number: "B-9", orderedAt: new Date("2026-10-01"), contactId, productName: "Gas", amount: 99, status: "OVERDUE" } });
+    await prisma.activity.create({ data: { contactId, userId: agentId, type: "MAHNUNG", delivery: "PREPARED", subject: "Zahlungserinnerung Müller", body: "Guten Tag Frau Müller" } });
   });
 
   it("Auskunft enthält alle Daten und wird protokolliert", async () => {
@@ -29,6 +32,9 @@ describe("DSGVO: Auskunft, Löschung, Fristen (DB)", () => {
     expect(data?.calls[0]).toMatchObject({ note: "Frau Müller wohnt jetzt in Leipzig", result: "RESOLVED" });
     expect(data?.tickets[0].history.map((h) => h.type)).toEqual(["created", "comment"]);
     expect(data?.doNotCall).toHaveLength(1);
+    expect(data?.contact.address).toMatchObject({ street: "Hauptstr. 1", city: "Dresden" });
+    expect(data?.orders[0]).toMatchObject({ number: "B-9", status: "OVERDUE" });
+    expect(data?.history[0]).toMatchObject({ type: "MAHNUNG", delivery: "PREPARED" });
     expect(await prisma.auditLog.count({ where: { action: "export", entityId: contactId } })).toBe(1);
   });
 
@@ -46,7 +52,16 @@ describe("DSGVO: Auskunft, Löschung, Fristen (DB)", () => {
     expect(ticket.description).toBeNull();
     expect(JSON.stringify(ticket.events)).not.toContain("Müller");
     // nichts mehr mit „Müller“ in der ganzen DB außer Audit-Log-Metadaten? → prüfen:
-    const dump = JSON.stringify([await prisma.call.findMany(), await prisma.ticket.findMany(), await prisma.ticketEvent.findMany(), await prisma.auditLog.findMany()]);
+    const dump = JSON.stringify([
+      await prisma.call.findMany(),
+      await prisma.ticket.findMany(),
+      await prisma.ticketEvent.findMany(),
+      await prisma.auditLog.findMany(),
+      await prisma.activity.findMany(),
+      await prisma.order.findMany(),
+    ]);
+    expect(await prisma.activity.count()).toBe(0);
+    expect(await prisma.order.findFirstOrThrow()).toMatchObject({ number: "B-9", contactId: null });
     expect(dump).not.toContain("Müller");
     expect(await prisma.doNotCall.count()).toBe(1);
     expect(await prisma.auditLog.count({ where: { action: "erase", entityId: contactId } })).toBe(1);

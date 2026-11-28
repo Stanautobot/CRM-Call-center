@@ -18,6 +18,8 @@ async function wipe() {
   await prisma.$transaction([
     prisma.auditLog.deleteMany(),
     prisma.agentStatusLog.deleteMany(),
+    prisma.activity.deleteMany(),
+    prisma.order.deleteMany(),
     prisma.ticketEvent.deleteMany(),
     prisma.call.deleteMany(),
     prisma.task.deleteMany(),
@@ -30,6 +32,7 @@ async function wipe() {
     prisma.consent.deleteMany(),
     prisma.phone.deleteMany(),
     prisma.contact.deleteMany(),
+    prisma.product.deleteMany(),
     prisma.company.deleteMany(),
     prisma.doNotCall.deleteMany(),
     prisma.user.deleteMany(),
@@ -322,6 +325,74 @@ async function main() {
   // einige Leads haben bereits eine E-Mail bekommen
   const inProgress = await prisma.contact.findMany({ where: { leadStatus: "IN_PROGRESS" }, take: 4, select: { id: true } });
   await prisma.contact.updateMany({ where: { id: { in: inProgress.map((c) => c.id) } }, data: { leadStatus: "EMAIL_SENT", leadStatusAt: new Date(), lastContactAt: new Date() } });
+
+  // ── Produktkatalog, Adressen, Bestellungen, Lead-Felder, Kundenhistorie ──
+  const products = [];
+  for (const [i, [name, price]] of ([
+    ["Ökostrom Basis 12 Monate", 29.9],
+    ["Ökostrom Plus 24 Monate", 34.9],
+    ["Gas Komfort", 49.0],
+    ["Wärmepumpen-Tarif", 39.9],
+    ["Solar-Check vor Ort", 149.0],
+  ] as const).entries()) {
+    products.push(await prisma.product.create({ data: { name, price, sku: `P-${100 + i}` } }));
+  }
+  const cities = [["01067", "Dresden"], ["04109", "Leipzig"], ["09111", "Chemnitz"], ["10115", "Berlin"], ["80331", "München"]] as const;
+  const allContacts = await prisma.contact.findMany({ orderBy: { createdAt: "asc" }, include: { phones: true } });
+  const orderStatuses = ["PAID", "SHIPPED", "DELIVERED", "OVERDUE", "NEW", "CANCELLED"] as const;
+  const payments = ["INVOICE", "SEPA", "CARD", "PAYPAL", "PREPAYMENT"] as const;
+  const comments = ["Will Angebot per E-Mail", "Hat Vertrag bis März", "Bitte nachmittags anrufen", "Interessiert an 24 Monaten", null, null];
+  let orderNo = 10001;
+  for (const [i, c] of allContacts.entries()) {
+    const [zip, city] = cities[i % cities.length];
+    const product = i % 4 === 3 ? null : products[i % products.length];
+    await prisma.contact.update({
+      where: { id: c.id },
+      data: {
+        street: `${faker.location.street()} ${1 + (i % 40)}`,
+        zip,
+        city,
+        country: "DE",
+        whatsapp: i % 3 === 0 ? c.phones[0]?.e164 : null,
+        productId: product?.id ?? null,
+        discountPct: product && i % 2 === 0 ? 1 + (i % 5) : null,
+        leadComment: comments[i % comments.length],
+      },
+    });
+    // Bestandskunden (die ersten 50) haben 0–3 Bestellungen
+    if (i < 50) {
+      for (let k = 0; k < i % 4; k++) {
+        const p = products[(i + k) % products.length];
+        const discount = k % 2 ? 1 + ((i + k) % 5) : null;
+        const amount = Number(p.price) * 12 * (1 - (discount ?? 0) / 100);
+        await prisma.order.create({
+          data: {
+            number: `B-${orderNo++}`,
+            orderedAt: new Date(Date.now() - (30 + i * 3 + k * 40) * 24 * HOUR),
+            contactId: c.id,
+            productId: p.id,
+            productName: p.name,
+            amount: Math.round(amount * 100) / 100,
+            discountPct: discount,
+            status: orderStatuses[(i + k) % orderStatuses.length],
+            paymentMethod: payments[(i + k) % payments.length],
+          },
+        });
+      }
+    }
+    // Kundenhistorie (Beispiele)
+    if (i % 6 === 0) {
+      const agent = agents[i % agents.length];
+      await prisma.activity.createMany({
+        data: [
+          { contactId: c.id, userId: agent.id, type: "COMMENT", body: "Kunde möchte Unterlagen per Post", createdAt: new Date(Date.now() - 50 * HOUR) },
+          { contactId: c.id, userId: agent.id, type: "EMAIL", delivery: "CONFIRMED_BY_AGENT", provider: "manual-mailto", subject: "Ihr Angebot", body: "Guten Tag, anbei Ihr Angebot …", createdAt: new Date(Date.now() - 30 * HOUR) },
+          { contactId: c.id, userId: agent.id, type: "STATUS_CHANGE", data: { from: "NEW", to: "IN_PROGRESS" }, createdAt: new Date(Date.now() - 29 * HOUR) },
+        ],
+      });
+    }
+  }
+  await prisma.$executeRawUnsafe(`UPDATE "Contact" SET "lastActionAt" = GREATEST("lastContactAt", "leadStatusAt", (SELECT MAX("createdAt") FROM "Activity" a WHERE a."contactId" = "Contact".id))`);
 
   console.log(`Seed fertig: ${agents.length} Agenten, 1 Supervisor, 1 Admin, ${contacts.length + 60} Kontakte, 1 Kampagne, 20 Tickets. Passwort: ${DEMO_PASSWORD}`);
 }

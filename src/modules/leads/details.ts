@@ -1,0 +1,69 @@
+import { prisma } from "@/lib/db";
+import { audit } from "@/lib/audit";
+
+export type HistoryItem = {
+  id: string;
+  at: string;
+  kind: "CALL_IN" | "CALL_OUT" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP" | "STATUS_CHANGE" | "COMMENT" | "PRODUCT_CHANGE" | "DISCOUNT_CHANGE";
+  user: string | null;
+  text: string | null; // Notiz, Betreff, Kommentar
+  data: Record<string, unknown>;
+};
+
+/** Daten für die aufklappbare Kundenkarte unter der Tabellenzeile. */
+export async function leadDetails(contactId: string, viewerId: string) {
+  const c = await prisma.contact.findFirst({
+    where: { id: contactId, deletedAt: null },
+    include: {
+      phones: { orderBy: { isPrimary: "desc" } },
+      orders: { orderBy: { orderedAt: "desc" } },
+      calls: { orderBy: { startedAt: "desc" }, take: 100, include: { agent: { select: { name: true } } } },
+      activities: { orderBy: { createdAt: "desc" }, take: 200, include: { user: { select: { name: true } } } },
+    },
+  });
+  if (!c) return null;
+  await audit({ userId: viewerId, action: "view", entityType: "Contact", entityId: c.id, meta: { via: "lead-table" } });
+
+  const history: HistoryItem[] = [
+    ...c.calls.map((x) => ({
+      id: `call-${x.id}`,
+      at: x.startedAt.toISOString(),
+      kind: (x.direction === "INBOUND" ? "CALL_IN" : "CALL_OUT") as HistoryItem["kind"],
+      user: x.agent?.name ?? null,
+      text: x.note,
+      data: { disposition: x.disposition, durationSec: x.durationSec, e164: x.e164 },
+    })),
+    ...c.activities.map((a) => ({
+      id: a.id,
+      at: a.createdAt.toISOString(),
+      kind: a.type as HistoryItem["kind"],
+      user: a.user?.name ?? null,
+      text: a.subject ?? a.body,
+      data: { ...((a.data as object) ?? {}), delivery: a.delivery, provider: a.provider },
+    })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+
+  return {
+    id: c.id,
+    personal: { firstName: c.firstName, lastName: c.lastName, street: c.street, zip: c.zip, city: c.city, country: c.country },
+    contact: {
+      phone: c.phones[0]?.e164 ?? null,
+      phone2: c.phones[1]?.e164 ?? null,
+      email: c.email,
+      whatsapp: c.whatsapp ?? null,
+    },
+    orders: c.orders.map((o) => ({
+      id: o.id,
+      number: o.number,
+      orderedAt: o.orderedAt.toISOString(),
+      product: o.productName,
+      amount: Number(o.amount),
+      discountPct: o.discountPct,
+      status: o.status,
+      paymentMethod: o.paymentMethod,
+    })),
+    history,
+  };
+}
+
+export type LeadDetails = NonNullable<Awaited<ReturnType<typeof leadDetails>>>;

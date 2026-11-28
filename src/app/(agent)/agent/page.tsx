@@ -6,12 +6,12 @@ import { AppShell } from "@/components/app-shell";
 import { InboundLookup } from "@/components/calls/inbound-lookup";
 import { inboundLabels } from "@/components/calls/labels";
 import { AgentHeader } from "@/components/leads/agent-header";
-import { LeadTable, isLeadStatus } from "@/components/leads/lead-table";
+import { LeadTable, filterFromParams, isLeadStatus, type LeadParams } from "@/components/leads/lead-table";
 import { LEAD_BUCKETS, leadCounts, listLeads } from "@/modules/leads/status";
 import { agentContext } from "@/modules/leads/agent-context";
 import { cn } from "@/lib/cn";
 
-type SP = { forbidden?: string; status?: string; page?: string };
+type SP = LeadParams & { forbidden?: string };
 
 export default async function AgentHome({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireRole("AGENT", "SUPERVISOR", "ADMIN");
@@ -19,8 +19,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const ctx = await agentContext(user);
   const status: LeadStatus = isLeadStatus(sp.status, LEAD_BUCKETS) ? sp.status : "NEW";
-  const page = Number(sp.page) || 1;
-  const [counts, data] = await Promise.all([leadCounts(ctx.scope), listLeads(ctx.scope, { status, page })]);
+  const [counts, data] = await Promise.all([leadCounts(ctx.scope), listLeads(ctx.scope, { ...filterFromParams(sp), status })]);
 
   return (
     <AppShell user={user} forbidden={sp.forbidden === "1"}>
@@ -57,7 +56,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
       <h2 className="mb-2 text-lg font-semibold" data-testid="lead-table-title">
         {t.leadStatus[status]} ({data.total})
       </h2>
-      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} pageHref={(p) => `/agent?status=${status}&page=${p}`} />
+      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent" params={sp} fixedStatus={status} />
     </AppShell>
   );
 }

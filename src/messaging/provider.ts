@@ -1,0 +1,32 @@
+/**
+ * Schnittstelle für Nachrichtendienste (E-Mail, SMS, WhatsApp) — wie TelephonyProvider für Anrufe.
+ * Neue Anbieter (z. B. SMS über Fonial, WhatsApp Business API) implementieren nur diese Schnittstelle
+ * und werden in src/messaging/index.ts eingetragen. Der Rest der CRM bleibt unverändert.
+ */
+export type MessageChannel = "EMAIL" | "SMS" | "WHATSAPP";
+
+export type OutgoingMessage = {
+  to: string; // E-Mail-Adresse oder E.164-Nummer
+  subject?: string;
+  body: string;
+};
+
+export type SendResult = { ok: true; externalId?: string } | { ok: false; error: string };
+
+export interface MessagingProvider {
+  readonly id: string;
+  readonly channel: MessageChannel;
+  /** true = Versand direkt aus dem CRM möglich */
+  isConfigured(): boolean;
+  send(msg: OutgoingMessage): Promise<SendResult>;
+}
+
+/** Platzhalter, solange kein Dienst angebunden ist: sendet NIE und behauptet nie Erfolg. */
+export function notConfigured(channel: MessageChannel): MessagingProvider {
+  return {
+    id: `none-${channel.toLowerCase()}`,
+    channel,
+    isConfigured: () => false,
+    send: async () => ({ ok: false, error: "NOT_CONFIGURED" }),
+  };
+}

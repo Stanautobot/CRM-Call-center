@@ -1,0 +1,269 @@
+"use client";
+
+import { Fragment, useState, useTransition, type MouseEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { LeadStatus } from "@prisma/client";
+import type { Dictionary } from "@/i18n/de";
+import { setLeadCommentAction, setLeadDiscountAction, setLeadProductAction } from "@/modules/leads/status-actions";
+import { CallButton, type CallButtonLabels } from "@/components/calls/call-button";
+import { LeadStatusSelect } from "./lead-status-select";
+import { LeadDetailsPanel, type CardLabels } from "./lead-details-panel";
+import { MessageDialog, type MessageKind } from "./message-dialog";
+import { ChatIcon, MailIcon, SmsIcon } from "./icons";
+import { cn } from "@/lib/cn";
+
+export type LeadRow = {
+  id: string;
+  index: number;
+  name: string;
+  company: string | null;
+  phone: string | null;
+  phoneDisplay: string;
+  hasEmail: boolean;
+  hasWhatsapp: boolean;
+  productId: string | null;
+  discountPct: number | null;
+  comment: string | null;
+  status: LeadStatus;
+  lastActionAt: string | null;
+  callbackDue: string | null;
+  blocked: boolean;
+  noConsent: boolean;
+  owner: string | null;
+};
+
+export type SortHeader = { key: string; label: string; href: string; active: boolean; dir: "asc" | "desc" } | { key: string; label: string; href?: undefined };
+
+export type GridLabels = {
+  lead: Dictionary["lead"];
+  home: Dictionary["home"];
+  leadStatus: Dictionary["leadStatus"];
+  dialog: Dictionary["dialog"] & { orderStatus: Dictionary["orderStatus"] };
+  call: CallButtonLabels;
+  card: CardLabels;
+};
+
+const INTERACTIVE = "button, select, input, textarea, a, label, [data-noexpand]";
+
+function CommentCell({ contactId, value, labels }: { contactId: string; value: string | null; labels: Dictionary["lead"] }) {
+  const router = useRouter();
+  const [edit, setEdit] = useState(false);
+  const [text, setText] = useState(value ?? "");
+  const [pending, start] = useTransition();
+  const save = () =>
+    start(async () => {
+      await setLeadCommentAction(contactId, text);
+      setEdit(false);
+      router.refresh();
+    });
+  if (!edit) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setText(value ?? "");
+          setEdit(true);
+        }}
+        className={cn("block max-w-[14rem] truncate text-left hover:underline", !value && "text-slate-400")}
+        title={value ?? labels.addComment}
+        data-testid="comment-view"
+      >
+        {value || `+ ${labels.addComment}`}
+      </button>
+    );
+  }
+  return (
+    <span className="flex items-center gap-1">
+      <input
+        autoFocus
+        value={text}
+        maxLength={500}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") save();
+          if (e.key === "Escape") setEdit(false);
+        }}
+        aria-label={labels.comment}
+        className="h-8 w-44 rounded-md border border-slate-300 px-2 text-sm"
+        data-testid="comment-input"
+      />
+      <button type="button" onClick={save} disabled={pending} className="h-8 rounded-md bg-slate-900 px-2 text-xs text-white" aria-label={labels.save}>
+        ✓
+      </button>
+      <button type="button" onClick={() => setEdit(false)} className="h-8 px-1 text-xs text-slate-500" aria-label={labels.cancel}>
+        ×
+      </button>
+    </span>
+  );
+}
+
+/** Lead-Tabelle mit Bearbeitung in der Zeile und aufklappbarer Kundenkarte (immer nur eine offen). */
+export function LeadGrid({
+  rows,
+  products,
+  headers,
+  showOwner,
+  locale,
+  labels,
+}: {
+  rows: LeadRow[];
+  products: { id: string; name: string }[];
+  headers: SortHeader[];
+  showOwner: boolean;
+  locale: string;
+  labels: GridLabels;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<{ contactId: string; kind: MessageKind } | null>(null);
+  const [, start] = useTransition();
+  const dt = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" });
+  const now = Date.now();
+  const L = labels.lead;
+  const cols = 8 + (showOwner ? 1 : 0);
+
+  const toggle = (id: string) => setOpen((o) => (o === id ? null : id));
+  const onRowClick = (e: MouseEvent, id: string) => {
+    if ((e.target as HTMLElement).closest(INTERACTIVE)) return;
+    toggle(id);
+  };
+  const save = (fn: () => Promise<unknown>) =>
+    start(async () => {
+      await fn();
+      router.refresh();
+    });
+
+  const iconBtn = "inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-slate-100 disabled:opacity-30";
+  const statusLabels = { status: labels.home.status, callbackAt: labels.home.callbackAt, ok: labels.home.ok, confirmDnc: labels.home.confirmDnc, names: labels.leadStatus };
+
+  return (
+    <>
+      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-100 text-slate-600">
+            <tr>
+              <th className="w-10 px-2 py-2"></th>
+              {headers.map((h) => (
+                <th key={h.key} className="whitespace-nowrap px-2 py-2 font-medium" aria-sort={h.href && h.active ? (h.dir === "asc" ? "ascending" : "descending") : undefined}>
+                  {h.href ? (
+                    <Link href={h.href} className="inline-flex items-center gap-1 hover:underline" data-testid={`sort-${h.key}`}>
+                      {h.label}
+                      <span className="text-xs text-slate-400">{h.active ? (h.dir === "asc" ? "▲" : "▼") : "↕"}</span>
+                    </Link>
+                  ) : (
+                    h.label
+                  )}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody data-testid="lead-table">
+            {rows.map((r) => (
+              <Fragment key={r.id}>
+                <tr
+                  data-lead={r.id}
+                  data-status={r.status}
+                  aria-expanded={open === r.id}
+                  onClick={(e) => onRowClick(e, r.id)}
+                  className={cn("cursor-pointer border-t border-slate-200 hover:bg-slate-50", open === r.id && "bg-sky-50 hover:bg-sky-50")}
+                >
+                  <td className="px-2 py-2 text-slate-400">{r.index}.</td>
+                  <td className="px-2 py-2">
+                    <button type="button" onClick={() => toggle(r.id)} className="text-left font-medium hover:underline" aria-expanded={open === r.id} title={L.openCard} data-testid="lead-name">
+                      <span className="mr-1 inline-block w-3 text-slate-400">{open === r.id ? "▾" : "▸"}</span>
+                      {r.name}
+                    </button>
+                    <span className="block pl-4 text-xs text-slate-500">
+                      {r.company && <>{r.company} · </>}
+                      <span className={cn("font-mono", r.blocked && "line-through")}>{r.phoneDisplay}</span>
+                    </span>
+                  </td>
+                  <td className="px-2 py-2">
+                    <select
+                      value={r.productId ?? ""}
+                      onChange={(e) => save(() => setLeadProductAction(r.id, e.target.value || null))}
+                      aria-label={L.product}
+                      title={products.find((p) => p.id === r.productId)?.name ?? L.noProduct}
+                      className="h-8 w-56 rounded-md border border-slate-300 bg-white px-1 text-sm"
+                      data-testid="lead-product"
+                    >
+                      <option value="">{L.noProduct}</option>
+                      {products.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-2 py-2">
+                    <select
+                      value={r.discountPct ?? ""}
+                      onChange={(e) => save(() => setLeadDiscountAction(r.id, e.target.value ? Number(e.target.value) : null))}
+                      aria-label={L.discount}
+                      className="h-8 w-16 rounded-md border border-slate-300 bg-white px-1 text-sm"
+                      data-testid="lead-discount"
+                    >
+                      <option value="">{L.noDiscount}</option>
+                      {[1, 2, 3, 4, 5].map((d) => (
+                        <option key={d} value={d}>
+                          {d}%
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-2 py-2">
+                    <CommentCell contactId={r.id} value={r.comment} labels={L} />
+                  </td>
+                  <td className="px-2 py-2">
+                    <LeadStatusSelect contactId={r.id} status={r.status} options={[]} labels={statusLabels} />
+                    {r.callbackDue && (
+                      <span className={`mt-0.5 block text-xs ${new Date(r.callbackDue).getTime() < now ? "font-medium text-red-600" : "text-slate-500"}`} data-testid="callback-due">
+                        ⏰ {dt.format(new Date(r.callbackDue))}
+                      </span>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-2 py-2 text-slate-600" data-testid="last-action">
+                    {r.lastActionAt ? dt.format(new Date(r.lastActionAt)) : "—"}
+                  </td>
+                  {showOwner && <td className="px-2 py-2 text-slate-600">{r.owner ?? "—"}</td>}
+                  <td className="whitespace-nowrap px-1 py-1" data-noexpand>
+                    <span className="inline-flex items-center gap-0.5" data-testid="lead-actions">
+                      <button type="button" className={`${iconBtn} text-slate-700`} disabled={!r.hasEmail} onClick={() => setDialog({ contactId: r.id, kind: "EMAIL" })} title={L.act.EMAIL} aria-label={L.act.EMAIL}>
+                        <MailIcon />
+                      </button>
+                      <button type="button" className={`${iconBtn} text-red-600`} disabled={!r.hasEmail} onClick={() => setDialog({ contactId: r.id, kind: "MAHNUNG" })} title={L.act.MAHNUNG} aria-label={L.act.MAHNUNG}>
+                        <MailIcon />
+                      </button>
+                      {r.phone && <CallButton compact e164={r.phone} display={r.phoneDisplay} contactId={r.id} blocked={r.blocked} noConsent={r.noConsent} labels={labels.call} />}
+                      <button type="button" className={`${iconBtn} text-green-600`} disabled={!r.hasWhatsapp || r.blocked} onClick={() => setDialog({ contactId: r.id, kind: "WHATSAPP" })} title={r.blocked ? labels.home.blocked : L.act.WHATSAPP} aria-label={L.act.WHATSAPP}>
+                        <ChatIcon />
+                      </button>
+                      <button type="button" className={`${iconBtn} text-sky-700`} disabled={!r.phone || r.blocked} onClick={() => setDialog({ contactId: r.id, kind: "SMS" })} title={r.blocked ? labels.home.blocked : L.act.SMS} aria-label={L.act.SMS}>
+                        <SmsIcon />
+                      </button>
+                    </span>
+                  </td>
+                </tr>
+                {open === r.id && (
+                  <tr className="border-t border-sky-200">
+                    <td colSpan={cols} className="p-0">
+                      <LeadDetailsPanel contactId={r.id} locale={locale} labels={labels.card} />
+                      <p className="bg-slate-50 px-4 pb-3 text-right text-xs">
+                        <Link href={`/contacts/${r.id}`} className="underline">
+                          {L.fullCard} →
+                        </Link>
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+        {rows.length === 0 && <p className="p-4 text-sm text-slate-400">{labels.home.empty}</p>}
+      </div>
+      {dialog && <MessageDialog contactId={dialog.contactId} kind={dialog.kind} labels={labels.dialog} onClose={() => setDialog(null)} />}
+    </>
+  );
+}

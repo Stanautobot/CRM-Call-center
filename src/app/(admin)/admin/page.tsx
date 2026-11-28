@@ -16,9 +16,14 @@ export default async function AdminPage() {
     <AppShell user={user}>
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-2xl font-semibold">{t.admin.title}</h1>
-        <Link href="/admin/audit" className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50">
-          🔎 {t.audit.title}
-        </Link>
+        <span className="flex gap-2">
+          <Link href="/admin/products" className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50">
+            📦 {t.products.title}
+          </Link>
+          <Link href="/admin/audit" className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50">
+            🔎 {t.audit.title}
+          </Link>
+        </span>
       </div>
       <Card className="mb-4">
         <CardTitle>{t.admin.newUser}</CardTitle>

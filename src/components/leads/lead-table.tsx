@@ -4,111 +4,173 @@ import type { Dictionary } from "@/i18n/de";
 import { fmt } from "@/i18n";
 import { prisma } from "@/lib/db";
 import { formatPhone } from "@/lib/phone";
-import { dateTimeFormatter } from "@/lib/format";
 import { contactName } from "@/modules/contacts/search";
 import { marketingCallAllowed } from "@/modules/contacts/consent";
-import { MANUAL_STATUSES, type listLeads } from "@/modules/leads/status";
+import { SORTS, type LeadFilter, type LeadSort, type listLeads } from "@/modules/leads/status";
 import { callButtonLabels } from "@/components/calls/labels";
-import { LeadStatusSelect } from "./lead-status-select";
-import { LeadActions } from "./lead-actions";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { LeadGrid, type LeadRow, type SortHeader } from "./lead-grid";
 
 type Data = Awaited<ReturnType<typeof listLeads>>;
 
-/** Lead-Tabelle (Startseite und Reiter „Leads“). */
+/** URL-Parameter der Lead-Tabelle ↔ Filter (Kontext bleibt beim Blättern, Sortieren, Aufklappen erhalten). */
+export type LeadParams = { status?: string; q?: string; product?: string; discount?: string; sort?: string; dir?: string; page?: string };
+
+export function filterFromParams(sp: LeadParams): Omit<LeadFilter, "status"> {
+  const discount = sp.discount === "none" ? 0 : sp.discount && /^[1-5]$/.test(sp.discount) ? Number(sp.discount) : null;
+  return {
+    q: sp.q,
+    productId: sp.product || null,
+    discount,
+    sort: (SORTS as readonly string[]).includes(sp.sort ?? "") ? (sp.sort as LeadSort) : null,
+    dir: sp.dir === "desc" ? "desc" : sp.dir === "asc" ? "asc" : null,
+    page: Number(sp.page) || 1,
+  };
+}
+
+function href(base: string, sp: LeadParams, patch: Partial<LeadParams>) {
+  const merged = { ...sp, ...patch };
+  const q = new URLSearchParams(Object.entries(merged).filter(([, v]) => v) as [string, string][]);
+  return `${base}?${q}`;
+}
+
 export async function LeadTable({
   t,
   locale,
   data,
   showOwner,
-  pageHref,
+  base,
+  params,
+  fixedStatus,
 }: {
   t: Dictionary;
   locale: string;
   data: Data;
   showOwner: boolean;
-  pageHref: (page: number) => string;
+  base: string; // /agent oder /agent/leads
+  params: LeadParams;
+  fixedStatus?: LeadStatus | null; // Startseite: Status kommt aus der Kachel
 }) {
-  const numbers = data.rows.flatMap((r) => r.phones.map((p) => p.e164));
-  const dnc = new Set((await prisma.doNotCall.findMany({ where: { e164: { in: numbers } } })).map((d) => d.e164));
-  const dt = dateTimeFormatter(locale);
-  const statusLabels = { status: t.home.status, callbackAt: t.home.callbackAt, ok: t.home.ok, confirmDnc: t.home.confirmDnc, names: t.leadStatus };
-  const actionLabels = { ...t.home, call: callButtonLabels(t) };
+  const [products, dnc] = await Promise.all([
+    prisma.product.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.doNotCall.findMany({ where: { e164: { in: data.rows.flatMap((r) => r.phones.map((p) => p.e164)) } } }),
+  ]);
+  const blocked = new Set(dnc.map((d) => d.e164));
   const offset = (data.page - 1) * 50;
-  const now = new Date();
+  const rows: LeadRow[] = data.rows.map((c, i) => {
+    const phone = c.phones[0]?.e164 ?? null;
+    return {
+      id: c.id,
+      index: offset + i + 1,
+      name: contactName(c),
+      company: c.company?.name ?? null,
+      phone,
+      phoneDisplay: phone ? formatPhone(phone) : "—",
+      hasEmail: !!c.email,
+      hasWhatsapp: !!(c.whatsapp ?? phone),
+      productId: c.productId,
+      discountPct: c.discountPct,
+      comment: c.leadComment,
+      status: c.leadStatus,
+      lastActionAt: c.lastActionAt?.toISOString() ?? null,
+      callbackDue: c.tasks[0]?.dueAt.toISOString() ?? null,
+      blocked: c.phones.some((p) => blocked.has(p.e164)),
+      noConsent: !marketingCallAllowed(c),
+      owner: c.owner?.name ?? null,
+    };
+  });
 
+  const L = t.lead;
+  const sortable = (key: LeadSort, label: string): SortHeader => {
+    const active = params.sort === key;
+    const dir = active && params.dir !== "desc" ? "asc" : "desc";
+    return { key, label, active, dir: active ? (params.dir === "desc" ? "desc" : "asc") : "asc", href: href(base, params, { sort: key, dir: active && dir === "asc" ? "desc" : "asc", page: "" }) };
+  };
+  const headers: SortHeader[] = [
+    sortable("name", L.name),
+    sortable("product", L.product),
+    sortable("discount", L.discount),
+    { key: "comment", label: L.comment },
+    sortable("status", L.status),
+    sortable("lastAction", L.lastAction),
+    ...(showOwner ? [{ key: "owner", label: t.home.owner }] : []),
+    { key: "actions", label: L.actions },
+  ];
+
+  const select = "h-9 rounded-md border border-slate-300 bg-white px-2 text-sm";
   return (
     <div>
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-100 text-slate-600">
-            <tr>
-              <th className="w-10 px-3 py-2"></th>
-              <th className="px-3 py-2 font-medium">{t.home.leadName}</th>
-              <th className="px-3 py-2 font-medium">{t.home.company}</th>
-              <th className="px-3 py-2 font-medium">{t.home.phone}</th>
-              <th className="px-3 py-2 font-medium">{t.home.lastContact}</th>
-              {showOwner && <th className="px-3 py-2 font-medium">{t.home.owner}</th>}
-              <th className="px-3 py-2 font-medium">{t.home.status}</th>
-              <th className="px-3 py-2 font-medium">{t.home.actions}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y" data-testid="lead-table">
-            {data.rows.map((c, i) => {
-              const phone = c.phones[0]?.e164 ?? null;
-              const blocked = c.phones.some((p) => dnc.has(p.e164));
-              return (
-                <tr key={c.id} data-lead={c.id} data-status={c.leadStatus}>
-                  <td className="px-3 py-2 text-slate-400">{offset + i + 1}.</td>
-                  <td className="px-3 py-2">
-                    <Link href={`/contacts/${c.id}`} className="font-medium hover:underline">
-                      {contactName(c)}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2 text-slate-600">{c.company?.name ?? "—"}</td>
-                  <td className={`whitespace-nowrap px-3 py-2 font-mono ${blocked ? "text-slate-400 line-through" : ""}`}>{phone ? formatPhone(phone) : "—"}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-slate-600">{c.lastContactAt ? dt.format(c.lastContactAt) : "—"}</td>
-                  {showOwner && <td className="px-3 py-2 text-slate-600">{c.owner?.name ?? "—"}</td>}
-                  <td className="px-3 py-2">
-                    <LeadStatusSelect contactId={c.id} status={c.leadStatus} options={MANUAL_STATUSES} labels={statusLabels} />
-                    {c.tasks[0] && (
-                      <span className={`mt-0.5 block text-xs ${c.tasks[0].dueAt < now ? "font-medium text-red-600" : "text-slate-500"}`} data-testid="callback-due">
-                        ⏰ {dt.format(c.tasks[0].dueAt)}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-3 py-1">
-                    <LeadActions
-                      contactId={c.id}
-                      e164={phone}
-                      display={phone ? formatPhone(phone) : ""}
-                      hasEmail={!!c.email}
-                      blocked={blocked}
-                      noConsent={!marketingCallAllowed(c)}
-                      labels={actionLabels}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {data.rows.length === 0 && <p className="p-4 text-sm text-slate-400">{t.home.empty}</p>}
-      </div>
-      {data.pages > 1 && (
-        <div className="mt-3 flex items-center gap-3 text-sm">
-          {data.page > 1 && (
-            <Link href={pageHref(data.page - 1)} className="underline">
-              {t.home.prev}
-            </Link>
-          )}
-          <span className="text-slate-500">{fmt(t.home.pageOf, { page: data.page, pages: data.pages })}</span>
-          {data.page < data.pages && (
-            <Link href={pageHref(data.page + 1)} className="underline" data-testid="next-page">
-              {t.home.next}
-            </Link>
-          )}
-        </div>
-      )}
+      <form className="mb-3 flex flex-wrap items-end gap-2" role="search" action={base}>
+        {fixedStatus && <input type="hidden" name="status" value={fixedStatus} />}
+        {!fixedStatus && params.status && <input type="hidden" name="status" value={params.status} />}
+        {params.sort && <input type="hidden" name="sort" value={params.sort} />}
+        {params.dir && <input type="hidden" name="dir" value={params.dir} />}
+        <Input name="q" defaultValue={params.q} placeholder={L.search} aria-label={L.search} className="w-64" />
+        <select name="product" defaultValue={params.product ?? ""} aria-label={L.product} className={select}>
+          <option value="">{L.allProducts}</option>
+          <option value="none">{L.withoutProduct}</option>
+          {products.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <select name="discount" defaultValue={params.discount ?? ""} aria-label={L.discount} className={select}>
+          <option value="">{L.allDiscounts}</option>
+          <option value="none">{L.withoutDiscount}</option>
+          {[1, 2, 3, 4, 5].map((d) => (
+            <option key={d} value={d}>
+              {d}%
+            </option>
+          ))}
+        </select>
+        <Button type="submit">{L.filter}</Button>
+        {(params.q || params.product || params.discount || params.sort) && (
+          <Link href={href(base, {}, { status: fixedStatus ?? params.status })} className="self-center text-sm underline">
+            {L.reset}
+          </Link>
+        )}
+        <span className="ml-auto self-center text-sm text-slate-500" data-testid="lead-total">
+          {fmt(L.total, { count: data.total })}
+        </span>
+      </form>
+
+      <LeadGrid
+        rows={rows}
+        products={products}
+        headers={headers}
+        showOwner={showOwner}
+        locale={locale}
+        labels={{
+          lead: L,
+          home: t.home,
+          leadStatus: t.leadStatus,
+          dialog: { ...t.dialog, orderStatus: t.orderStatus },
+          call: callButtonLabels(t),
+          card: { card: t.card, historyKind: t.historyKind, delivery: t.delivery, orderStatus: t.orderStatus, payment: t.payment, leadStatus: t.leadStatus, disposition: t.disposition },
+        }}
+      />
+
+      <nav className="mt-3 flex items-center gap-3 text-sm" aria-label="Pagination">
+        {data.page > 1 ? (
+          <Link href={href(base, params, { page: String(data.page - 1), status: fixedStatus ?? params.status })} className="underline" data-testid="prev-page">
+            {t.home.prev}
+          </Link>
+        ) : (
+          <span className="text-slate-300">{t.home.prev}</span>
+        )}
+        <span className="text-slate-500" data-testid="page-info">
+          {fmt(t.home.pageOf, { page: data.page, pages: data.pages })} · {fmt(L.total, { count: data.total })}
+        </span>
+        {data.page < data.pages ? (
+          <Link href={href(base, params, { page: String(data.page + 1), status: fixedStatus ?? params.status })} className="underline" data-testid="next-page">
+            {t.home.next}
+          </Link>
+        ) : (
+          <span className="text-slate-300">{t.home.next}</span>
+        )}
+      </nav>
     </div>
   );
 }

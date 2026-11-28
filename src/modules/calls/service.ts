@@ -127,7 +127,7 @@ export async function completeCall(input: {
     await changeStatus(tx, input.agentId, "WRAP_UP", now);
 
     await applyCallToCampaign(tx, call, input.disposition, now, input.callbackAt);
-    await applyCallToLead(tx, call.contactId, input.disposition, now);
+    await applyCallToLead(tx, call.contactId, input.disposition, now, input.agentId);
 
     if (input.disposition === "DO_NOT_CALL") {
       await tx.doNotCall.upsert({

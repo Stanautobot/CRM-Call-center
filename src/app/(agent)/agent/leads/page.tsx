@@ -2,44 +2,44 @@ import { LeadStatus } from "@prisma/client";
 import { requireRole } from "@/lib/session";
 import { getDictionary } from "@/i18n";
 import { AppShell } from "@/components/app-shell";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { AgentHeader } from "@/components/leads/agent-header";
-import { LeadTable, isLeadStatus } from "@/components/leads/lead-table";
-import { listLeads } from "@/modules/leads/status";
+import { LeadTable, filterFromParams, isLeadStatus, type LeadParams } from "@/components/leads/lead-table";
+import { leadCounts, listLeads } from "@/modules/leads/status";
 import { agentContext } from "@/modules/leads/agent-context";
+import Link from "next/link";
+import { cn } from "@/lib/cn";
 
-type SP = { status?: string; q?: string; page?: string };
 const ALL = Object.values(LeadStatus);
 
-export default async function AgentLeads({ searchParams }: { searchParams: Promise<SP> }) {
+/** Alle eigenen Leads; Status als Filterleiste mit Anzahl. */
+export default async function AgentLeads({ searchParams }: { searchParams: Promise<LeadParams> }) {
   const user = await requireRole("AGENT", "SUPERVISOR", "ADMIN");
   const { t, locale } = await getDictionary();
   const sp = await searchParams;
   const ctx = await agentContext(user);
   const status = isLeadStatus(sp.status, ALL) ? sp.status : null;
-  const data = await listLeads(ctx.scope, { status, q: sp.q, page: Number(sp.page) || 1 });
-  const qs = (page: number) => `/agent/leads?${new URLSearchParams({ ...(status ? { status } : {}), ...(sp.q ? { q: sp.q } : {}), page: String(page) })}`;
+  const [counts, data] = await Promise.all([leadCounts(ctx.scope), listLeads(ctx.scope, { ...filterFromParams(sp), status })]);
+  const total = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
 
   return (
     <AppShell user={user}>
       <AgentHeader t={t} name={ctx.me.name} status={ctx.me.status} hasActiveCall={ctx.hasActiveCall} active="leads" openTickets={ctx.openTickets} />
-      <form className="mb-4 flex flex-wrap gap-2" role="search">
-        <Input name="q" defaultValue={sp.q} placeholder={t.home.search} aria-label={t.home.search} className="max-w-xs" />
-        <select name="status" defaultValue={status ?? ""} aria-label={t.home.status} className="h-9 rounded-md border border-slate-300 bg-white px-2 text-sm">
-          <option value="">{t.home.allStatuses}</option>
-          {ALL.map((s) => (
-            <option key={s} value={s}>
-              {t.leadStatus[s]}
-            </option>
-          ))}
-        </select>
-        <Button type="submit">{t.contacts.searchButton}</Button>
-      </form>
-      <h2 className="mb-2 text-lg font-semibold">
-        {status ? t.leadStatus[status] : t.home.allStatuses} ({data.total})
-      </h2>
-      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} pageHref={qs} />
+      <nav className="mb-4 flex flex-wrap gap-1.5 text-sm" aria-label={t.home.status} data-testid="status-filter">
+        <Link href="/agent/leads" className={cn("rounded-full border px-3 py-1", !status ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50")}>
+          {t.home.allStatuses} ({total})
+        </Link>
+        {ALL.filter((s) => counts[s]).map((s) => (
+          <Link
+            key={s}
+            href={`/agent/leads?status=${s}`}
+            data-status-filter={s}
+            className={cn("rounded-full border px-3 py-1", status === s ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50")}
+          >
+            {t.leadStatus[s]} ({counts[s]})
+          </Link>
+        ))}
+      </nav>
+      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent/leads" params={sp} />
     </AppShell>
   );
 }
