@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { LeadStatus } from "@prisma/client";
 import { requireRole } from "@/lib/session";
 import { getDictionary } from "@/i18n";
 import { formatDuration } from "@/lib/format";
@@ -8,7 +7,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Bars, Kpi } from "@/components/reports/kpi";
 import { AgentHeader } from "@/components/leads/agent-header";
 import { agentContext } from "@/modules/leads/agent-context";
-import { leadCounts } from "@/modules/leads/status";
+import { STATUS_ORDER, leadCounts } from "@/modules/leads/status";
 import { buildReport } from "@/modules/reports/report";
 import { resolvePeriod } from "@/modules/reports/period";
 import { cn } from "@/lib/cn";
@@ -53,7 +52,7 @@ export default async function AgentStats({ searchParams }: { searchParams: Promi
       </div>
       <Card>
         <CardTitle>{t.home.myLeads}</CardTitle>
-        <Bars testId="my-lead-bars" rows={Object.values(LeadStatus).map((s) => ({ label: t.leadStatus[s], value: counts[s] ?? 0 })).filter((x) => x.value > 0)} />
+        <Bars testId="my-lead-bars" rows={STATUS_ORDER.map((s) => ({ label: t.leadStatus[s], value: counts[s] ?? 0 })).filter((x) => x.value > 0)} />
       </Card>
     </AppShell>
   );

@@ -4,8 +4,8 @@ import { audit } from "@/lib/audit";
 
 type Tx = Prisma.TransactionClient;
 
-/** Startseite: Kacheln (Reihenfolge wie im Entwurf). */
-export const LEAD_BUCKETS: LeadStatus[] = ["NEW", "NO_ANSWER", "CALLBACK", "OFFER_SENT", "EMAIL_SENT"];
+/** Startseite: Kacheln (Reihenfolge wie im Entwurf), „Bestellung“ (WON) zuletzt und grün. */
+export const LEAD_BUCKETS: LeadStatus[] = ["NEW", "NO_ANSWER", "CALLBACK", "OFFER_SENT", "EMAIL_SENT", "WON"];
 
 /** Auswahl im Dropdown (manuell setzbar). NEW ist nur Ausgangszustand. */
 export const MANUAL_STATUSES: LeadStatus[] = [
@@ -16,11 +16,14 @@ export const MANUAL_STATUSES: LeadStatus[] = [
   "MEETING_SCHEDULED",
   "OFFER_SENT",
   "EMAIL_SENT",
-  "WON",
   "NOT_INTERESTED",
   "WRONG_NUMBER",
   "DO_NOT_CALL",
+  "WON", // „Bestellung“ — bewusst zuletzt
 ];
+
+/** Anzeige-Reihenfolge aller Status (Filter, Statistik): „Bestellung“ zuletzt. */
+export const STATUS_ORDER: LeadStatus[] = ["NEW", ...MANUAL_STATUSES];
 
 /** Anrufergebnis → Lead-Status. null = Status bleibt (z. B. Support-Anruf). */
 export function leadStatusForDisposition(d: Disposition): LeadStatus | null {

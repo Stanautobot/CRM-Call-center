@@ -5,7 +5,7 @@ import { z } from "zod";
 import { LeadStatus } from "@prisma/client";
 import { auth } from "@/auth";
 import { setLeadStatus } from "./status";
-import { setLeadComment, setLeadDiscount, setLeadProduct } from "./fields";
+import { setLeadComment, setLeadDiscount, setLeadProduct, setLeadQuantity } from "./fields";
 import { leadDetails } from "./details";
 import { confirmHandoff, draftMessage, prepareHandoff, sendMessage } from "@/modules/messages/service";
 import { createInvoice, invoiceDraft } from "@/modules/invoices/service";
@@ -39,6 +39,13 @@ export async function setLeadProductAction(contactId: string, productId: string 
 export async function setLeadDiscountAction(contactId: string, pct: number | null) {
   const u = await me();
   const r = await setLeadDiscount(u.id, id.parse(contactId), pct === null ? null : z.number().int().parse(pct));
+  refresh();
+  return r;
+}
+
+export async function setLeadQuantityAction(contactId: string, qty: number) {
+  const u = await me();
+  const r = await setLeadQuantity(u.id, id.parse(contactId), z.number().int().parse(qty));
   refresh();
   return r;
 }
@@ -96,14 +103,15 @@ export async function invoiceDraftAction(contactId: string, orderId?: string | n
   return invoiceDraft(id.parse(contactId), orderId ?? null);
 }
 
-export async function createInvoiceAction(input: { contactId: string; orderId?: string | null; description: string; gross: number; discountPct?: number | null }) {
+export async function createInvoiceAction(input: { contactId: string; orderId?: string | null; description: string; quantity: number; unitPrice: number; discountPct?: number | null }) {
   const u = await me();
   const r = await createInvoice(u.id, {
     contactId: id.parse(input.contactId),
     orderId: input.orderId ?? null,
     description: z.string().max(300).parse(input.description),
-    gross: z.number().finite().parse(input.gross),
-    discountPct: input.discountPct ?? null,
+    quantity: z.number().int().parse(input.quantity),
+    unitPrice: z.number().finite().parse(input.unitPrice),
+    discountPct: input.discountPct == null ? null : z.number().int().min(0).max(5).parse(input.discountPct),
   });
   refresh();
   return r;

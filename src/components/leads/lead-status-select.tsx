@@ -14,10 +14,10 @@ const MANUAL: LeadStatus[] = [
   "MEETING_SCHEDULED",
   "OFFER_SENT",
   "EMAIL_SENT",
-  "WON",
   "NOT_INTERESTED",
   "WRONG_NUMBER",
   "DO_NOT_CALL",
+  "WON", // „Bestellung“ zuletzt
 ];
 
 const tone: Partial<Record<LeadStatus, string>> = {
@@ -25,7 +25,7 @@ const tone: Partial<Record<LeadStatus, string>> = {
   IN_PROGRESS: "text-green-700",
   INTERESTED: "text-green-700",
   MEETING_SCHEDULED: "text-green-700",
-  WON: "text-green-800 font-semibold",
+  WON: "border-green-500 bg-green-50 text-green-800 font-semibold",
   NOT_INTERESTED: "text-slate-500",
   WRONG_NUMBER: "text-slate-500",
   DO_NOT_CALL: "text-red-700",
@@ -77,7 +77,7 @@ export function LeadStatusSelect({
         data-testid="lead-status"
       >
         {list.map((s) => (
-          <option key={s} value={s}>
+          <option key={s} value={s} className={s === "WON" ? "bg-green-50 font-semibold text-green-800" : undefined}>
             {s === "IN_PROGRESS" ? "★ " : ""}
             {labels.names[s]}
           </option>

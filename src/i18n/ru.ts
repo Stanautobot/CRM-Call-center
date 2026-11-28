@@ -421,7 +421,7 @@ export const ru: Dictionary = {
     MEETING_SCHEDULED: "Назначена встреча",
     OFFER_SENT: "Предложение отправлено",
     EMAIL_SENT: "E-mail отправлен",
-    WON: "Сделка",
+    WON: "Заказ",
     NOT_INTERESTED: "Не интересно",
     WRONG_NUMBER: "Неверный номер",
     DO_NOT_CALL: "Не звонить",
@@ -457,6 +457,7 @@ export const ru: Dictionary = {
     myLeads: "Мои лиды по статусам",
   },
   lead: {
+    quantity: "Количество",
     customerNo: "№ клиента",
     name: "Имя",
     product: "Продукт",
@@ -575,6 +576,7 @@ export const ru: Dictionary = {
     hint: "Продукты доступны для выбора в таблице лидов. Синхронизация с магазином сайта — когда будет известен его интерфейс (поле «внешний ID»).",
   },
   invoice: {
+    quantity: "Кол-во", unitPrice: "Цена за шт. (с НДС, €)",
     title: "Создать счёт (Rechnung)",
     source: "Основание",
     fromProduct: "Продукт лида",
@@ -604,6 +606,7 @@ export const ru: Dictionary = {
     },
     invalid: "Укажите услугу и сумму больше 0.",
     page: {
+      unitPrice: "Цена за шт.",
       customerNo: "Номер клиента",
       invoice: "Счёт",
       date: "Дата счёта",

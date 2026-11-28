@@ -32,7 +32,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
         </div>
       </details>
 
-      <ul className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" data-testid="lead-buckets">
+      <ul className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" data-testid="lead-buckets">
         {LEAD_BUCKETS.map((b) => (
           <li key={b}>
             <Link
@@ -40,8 +40,10 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
               aria-current={status === b ? "page" : undefined}
               data-bucket={b}
               className={cn(
-                "flex items-baseline justify-between rounded-lg border px-3 py-2 text-sm hover:bg-slate-50",
-                status === b ? "border-slate-900 bg-white ring-1 ring-slate-900" : "border-slate-200 bg-white",
+                "flex items-baseline justify-between rounded-lg border px-3 py-2 text-sm",
+                b === "WON"
+                  ? cn("border-green-500 bg-green-50 font-semibold text-green-800 hover:bg-green-100", status === b && "ring-2 ring-green-600")
+                  : cn("bg-white hover:bg-slate-50", status === b ? "border-slate-900 ring-1 ring-slate-900" : "border-slate-200"),
               )}
             >
               <span>{t.leadStatus[b]}</span>

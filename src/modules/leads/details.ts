@@ -56,7 +56,7 @@ export async function leadDetails(contactId: string, viewerId: string) {
       id: o.id,
       number: o.number,
       orderedAt: o.orderedAt.toISOString(),
-      product: o.productName,
+      product: o.quantity > 1 ? `${o.quantity} × ${o.productName}` : o.productName,
       amount: Number(o.amount),
       discountPct: o.discountPct,
       status: o.status,

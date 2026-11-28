@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { resetDb, makeAgent, makeContact } from "@/test/db";
 import { completeCall, startCall } from "@/modules/calls/service";
-import { setLeadComment, setLeadDiscount, setLeadProduct } from "./fields";
+import { setLeadComment, setLeadDiscount, setLeadProduct, setLeadQuantity } from "./fields";
 import { leadDetails } from "./details";
 import { listLeads } from "./status";
 
@@ -69,5 +69,15 @@ describe("Lead-Felder, Historie, Sortierung (DB)", () => {
     expect((await listLeads({}, { discount: 5 })).rows.map((r) => r.lastName)).toEqual(["Zander"]);
     expect((await listLeads({}, { sort: "name", dir: "desc" })).rows.map((r) => r.lastName)).toEqual(["Zander", "Müller"]);
     expect((await listLeads({}, { sort: "discount", dir: "asc" })).rows.map((r) => r.discountPct)).toEqual([2, 5]);
+  });
+
+  it("Menge 1–10: gespeichert, Historie „1 × X → 3 × X“, ungültig abgelehnt", async () => {
+    const p = await prisma.product.create({ data: { name: "Magnesium 400 mg" } });
+    await setLeadProduct(agentId, contactId, p.id);
+    expect(await setLeadQuantity(agentId, contactId, 3)).toEqual({ ok: true });
+    expect(await setLeadQuantity(agentId, contactId, 11)).toEqual({ ok: false, error: "INVALID" });
+    expect((await prisma.contact.findUniqueOrThrow({ where: { id: contactId } })).productQty).toBe(3);
+    const last = await prisma.activity.findFirstOrThrow({ where: { contactId }, orderBy: { createdAt: "desc" } });
+    expect(last.data).toEqual({ from: "1 × Magnesium 400 mg", to: "3 × Magnesium 400 mg" });
   });
 });

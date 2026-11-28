@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { LeadStatus } from "@prisma/client";
 import type { Dictionary } from "@/i18n/de";
-import { setLeadCommentAction, setLeadDiscountAction, setLeadProductAction } from "@/modules/leads/status-actions";
+import { setLeadCommentAction, setLeadDiscountAction, setLeadProductAction, setLeadQuantityAction } from "@/modules/leads/status-actions";
 import { CallButton, type CallButtonLabels } from "@/components/calls/call-button";
 import { LeadStatusSelect } from "./lead-status-select";
 import { LeadDetailsPanel, type CardLabels } from "./lead-details-panel";
@@ -24,6 +24,7 @@ export type LeadRow = {
   hasEmail: boolean;
   hasWhatsapp: boolean;
   productId: string | null;
+  productQty: number;
   discountPct: number | null;
   comment: string | null;
   commentAt: string | null;
@@ -205,13 +206,28 @@ export function LeadGrid({
                       <span className={cn("whitespace-nowrap font-mono", r.blocked && "line-through")}>{r.phoneDisplay}</span>
                     </span>
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="whitespace-nowrap px-2 py-2">
+                    <select
+                      value={r.productQty}
+                      onChange={(e) => save(() => setLeadQuantityAction(r.id, Number(e.target.value)))}
+                      aria-label={L.quantity}
+                      title={L.quantity}
+                      disabled={!r.productId}
+                      className="mr-1 h-8 w-12 rounded-md border border-slate-300 bg-white px-1 text-sm disabled:opacity-40"
+                      data-testid="lead-qty"
+                    >
+                      {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                        <option key={n} value={n}>
+                          {n}×
+                        </option>
+                      ))}
+                    </select>
                     <select
                       value={r.productId ?? ""}
                       onChange={(e) => save(() => setLeadProductAction(r.id, e.target.value || null))}
                       aria-label={L.product}
                       title={products.find((p) => p.id === r.productId)?.name ?? L.noProduct}
-                      className="h-8 w-44 rounded-md border border-slate-300 bg-white px-1 text-sm"
+                      className="h-8 w-40 rounded-md border border-slate-300 bg-white px-1 text-sm"
                       data-testid="lead-product"
                     >
                       <option value="">{L.noProduct}</option>

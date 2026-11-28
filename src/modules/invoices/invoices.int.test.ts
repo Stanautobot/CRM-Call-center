@@ -62,7 +62,7 @@ describe("Rechnungen (DB)", () => {
     expect(await invoiceDraft(contactId)).toMatchObject({ description: "Gas Komfort", gross: 97, discountPct: 3, vatRate: 19 });
     const o = await prisma.order.create({ data: { number: "B-2", orderedAt: day1, contactId, productName: "Solar-Check", amount: 149, discountPct: 1 } });
     const d = await invoiceDraft(contactId, o.id);
-    expect(d).toMatchObject({ description: "Solar-Check", gross: 149, discountPct: 1, orderId: o.id });
+    expect(d).toMatchObject({ description: "Solar-Check", gross: 149, quantity: 1, unitPrice: 149, orderId: o.id });
     expect(d?.problems).toEqual(["COMPANY_ADDRESS", "TAX_ID", "IBAN", "BIC"]);
   });
 
@@ -79,6 +79,20 @@ describe("Rechnungen (DB)", () => {
     expect(h.ok).toBe(true);
     const sent = await prisma.activity.findFirstOrThrow({ where: { contactId, type: "INVOICE", delivery: "PREPARED" } });
     expect(sent.data).toMatchObject({ invoiceNumber: "2711202601", action: "sent" });
+  });
+
+  it("Menge × Einzelpreis − Rabatt wird serverseitig berechnet; Rechnungstext zeigt die Position", async () => {
+    const r = await createInvoice(agentId, { contactId, description: "Omega-3 Fischöl 120 Kapseln", quantity: 2, unitPrice: 29.9, discountPct: 3, now: day1 });
+    if (!r.ok) throw new Error();
+    const inv = await prisma.invoice.findUniqueOrThrow({ where: { id: r.id } });
+    expect([inv.quantity, Number(inv.unitPrice), Number(inv.grossAmount)]).toEqual([2, 29.9, 58.01]);
+    const m = await draftMessage(contactId, "RECHNUNG", "Jonas", null, r.id);
+    const body = m!.body.replace(/\u00a0/g, " ");
+    expect(body).toContain("2 × Omega-3 Fischöl 120 Kapseln à 29,90 €");
+    expect(body).toContain("abzgl. 3 % Rabatt: −1,79 €");
+    expect(body).toContain("Gesamtbetrag: 58,01 €");
+    expect(await createInvoice(agentId, { contactId, description: "x", quantity: 0, unitPrice: 5 })).toEqual({ ok: false, error: "INVALID" });
+    expect(await createInvoice(agentId, { contactId, description: "x", quantity: 1, unitPrice: -5 })).toEqual({ ok: false, error: "INVALID" });
   });
 
   it("DSGVO: Auskunft enthält Rechnungen; Löschung trennt Rechnung vom Kontakt, Rechnung bleibt (Aufbewahrungspflicht)", async () => {

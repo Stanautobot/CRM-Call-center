@@ -27,7 +27,8 @@ export function InvoiceDialog({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [orderId, setOrderId] = useState<string>("");
   const [description, setDescription] = useState("");
-  const [gross, setGross] = useState("");
+  const [qty, setQty] = useState("1");
+  const [unit, setUnit] = useState("");
   const [created, setCreated] = useState<{ id: string; number: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -40,7 +41,8 @@ export function InvoiceDialog({
       setDraft(d);
       setOrderId(d.orderId ?? "");
       setDescription(d.description);
-      setGross(d.gross ? d.gross.toFixed(2).replace(".", ",") : "");
+      setQty(String(d.quantity));
+      setUnit(d.unitPrice ? d.unitPrice.toFixed(2).replace(".", ",") : "");
     });
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -51,14 +53,19 @@ export function InvoiceDialog({
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
 
-  const amount = Number(gross.replace(/\./g, "").replace(",", ".")) || 0;
+  const quantity = Math.max(1, Math.floor(Number(qty) || 1));
+  const unitPrice = Number(unit.replace(/\./g, "").replace(",", ".")) || 0;
+  const discount = draft?.discountPct ?? 0;
+  const subtotal = Math.round(unitPrice * quantity * 100) / 100;
+  const discountAmount = Math.round(((subtotal * discount) / 100) * 100) / 100;
+  const amount = Math.round((subtotal - discountAmount) * 100) / 100;
   const rate = draft?.vatRate ?? 19;
   const net = Math.round((amount / (1 + rate / 100)) * 100) / 100;
 
   function create() {
     setError(null);
     start(async () => {
-      const r = await createInvoiceAction({ contactId, orderId: orderId || null, description, gross: amount, discountPct: draft?.discountPct ?? null });
+      const r = await createInvoiceAction({ contactId, orderId: orderId || null, description, quantity, unitPrice, discountPct: draft?.discountPct ?? null });
       if (!r.ok) return setError(labels.invalid);
       setCreated({ id: r.id, number: r.number });
       router.refresh();
@@ -119,16 +126,24 @@ export function InvoiceDialog({
                     ))}
                   </select>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
+                <div className="grid gap-3 sm:grid-cols-[1fr_6rem_9rem]">
                   <div className="space-y-1">
                     <Label htmlFor="inv-desc">{labels.description}</Label>
                     <Input id="inv-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="inv-gross">{labels.gross}</Label>
-                    <Input id="inv-gross" value={gross} onChange={(e) => setGross(e.target.value)} inputMode="decimal" />
+                    <Label htmlFor="inv-qty">{labels.quantity}</Label>
+                    <Input id="inv-qty" type="number" min={1} max={999} value={qty} onChange={(e) => setQty(e.target.value)} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="inv-unit">{labels.unitPrice}</Label>
+                    <Input id="inv-unit" value={unit} onChange={(e) => setUnit(e.target.value)} inputMode="decimal" />
                   </div>
                 </div>
+                <p className="text-xs text-slate-600" data-testid="invoice-line">
+                  {quantity} × {description || "—"} · {eur.format(unitPrice)} = {eur.format(subtotal)}
+                  {discount ? ` − ${discount} % (${eur.format(discountAmount)})` : ""} = <strong>{eur.format(amount)}</strong>
+                </p>
                 <dl className="grid grid-cols-3 gap-2 rounded-md bg-slate-50 p-2 tabular-nums" data-testid="invoice-sums">
                   <div>
                     <dt className="text-xs text-slate-500">{labels.net}</dt>

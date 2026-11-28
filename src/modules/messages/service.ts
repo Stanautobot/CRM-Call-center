@@ -7,6 +7,7 @@ import type { MessageChannel } from "@/messaging/provider";
 import { marketingCallAllowed } from "@/modules/contacts/consent";
 import { contactName } from "@/modules/contacts/search";
 import { changeLeadStatusTx } from "@/modules/leads/status";
+import { computeOffer, offerText } from "@/modules/leads/offer";
 
 export type MessageError = "NOT_FOUND" | "NO_TARGET" | "DO_NOT_CALL" | "NO_CONSENT" | "NOT_CONFIGURED" | "SEND_FAILED" | "INVALID";
 
@@ -57,13 +58,38 @@ export async function draftMessage(contactId: string, kind: MessageKind, agentNa
     orderNumber: order?.number ?? "",
     orderDate: order ? date.format(order.orderedAt) : "",
     amount: order ? money.format(Number(order.amount)) : "",
+    orderLine: order
+      ? order.unitPrice
+        ? `${order.quantity} × ${order.productName} ${locale === "de" ? "à" : locale === "ru" ? "по" : "at"} ${money.format(Number(order.unitPrice))}`
+        : `${order.quantity > 1 ? `${order.quantity} × ` : ""}${order.productName}`
+      : "",
+    offer: "",
+    offerShort: "",
   };
+  // Gewähltes Produkt des Leads mit Menge und Preis (gleiche Berechnung wie Rechnung)
+  if (c.product?.price) {
+    const o = offerText(
+      computeOffer({ productName: c.product.name, unitPrice: Number(c.product.price), quantity: c.productQty, discountPct: c.discountPct, vatRate: Number(c.product.vatRate) }),
+      locale,
+    );
+    vars.offer = o.block;
+    vars.offerShort = o.short;
+  }
   if (kind === "RECHNUNG") {
     const inv = invoiceId ? await prisma.invoice.findFirst({ where: { id: invoiceId, contactId: c.id } }) : null;
     if (!inv) return null;
     const seller = inv.seller as { name: string; iban: string; bic: string; bank: string };
     Object.assign(vars, {
       customerNo: String(c.customerNo),
+      invoiceLine: offerText(
+        computeOffer({
+          productName: inv.description,
+          unitPrice: inv.unitPrice ? Number(inv.unitPrice) : Number(inv.grossAmount),
+          quantity: inv.quantity,
+          discountPct: inv.unitPrice ? inv.discountPct : null,
+        }),
+        locale,
+      ).positions,
       invoiceNumber: inv.number,
       invoiceDate: date.format(inv.issuedAt),
       description: inv.description,
@@ -77,7 +103,15 @@ export async function draftMessage(contactId: string, kind: MessageKind, agentNa
       bank: seller.bank ?? "",
     });
   }
-  const fill = (s?: string) => s?.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+  // Platzhalter füllen; leere Bausteine (z. B. kein Produkt) hinterlassen keine Lücken
+  const fill = (s?: string) =>
+    s
+      ?.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "")
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/ {2,}/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .replace(/:\n\n(?=\n|Bei|Если|Feel|$)/, ".\n\n")
+      .trim();
   const provider = getMessaging(channelOf(kind));
   return {
     to: targetFor(c, kind),

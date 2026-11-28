@@ -419,7 +419,7 @@ export const de = {
     MEETING_SCHEDULED: "Termin vereinbart",
     OFFER_SENT: "Angebot gesendet",
     EMAIL_SENT: "E-Mail gesendet",
-    WON: "Gewonnen",
+    WON: "Bestellung",
     NOT_INTERESTED: "Kein Interesse",
     WRONG_NUMBER: "Falsche Nummer",
     DO_NOT_CALL: "Nicht anrufen",
@@ -455,6 +455,7 @@ export const de = {
     myLeads: "Meine Leads nach Status",
   },
   lead: {
+    quantity: "Menge",
     customerNo: "Kd.-Nr.",
     name: "Name",
     product: "Produkt",
@@ -573,6 +574,7 @@ export const de = {
     hint: "Produkte erscheinen in der Lead-Tabelle zur Auswahl. Synchronisation mit dem Shop der Website folgt, sobald dessen Schnittstelle bekannt ist (Feld „externe ID“).",
   },
   invoice: {
+    quantity: "Menge", unitPrice: "Einzelpreis (brutto, €)",
     title: "Rechnung erstellen",
     source: "Grundlage",
     fromProduct: "Produkt des Leads",
@@ -602,6 +604,7 @@ export const de = {
     },
     invalid: "Bitte Leistung und Betrag > 0 angeben.",
     page: {
+      unitPrice: "Einzelpreis",
       customerNo: "Kundennummer",
       invoice: "Rechnung",
       date: "Rechnungsdatum",

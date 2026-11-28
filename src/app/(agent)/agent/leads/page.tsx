@@ -4,7 +4,7 @@ import { getDictionary } from "@/i18n";
 import { AppShell } from "@/components/app-shell";
 import { AgentHeader } from "@/components/leads/agent-header";
 import { LeadTable, filterFromParams, isLeadStatus, type LeadParams } from "@/components/leads/lead-table";
-import { leadCounts, listLeads } from "@/modules/leads/status";
+import { STATUS_ORDER, leadCounts, listLeads } from "@/modules/leads/status";
 import { agentContext } from "@/modules/leads/agent-context";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
@@ -28,12 +28,21 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
         <Link href="/agent/leads" className={cn("rounded-full border px-3 py-1", !status ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50")}>
           {t.home.allStatuses} ({total})
         </Link>
-        {ALL.filter((s) => counts[s]).map((s) => (
+        {STATUS_ORDER.filter((s) => counts[s]).map((s) => (
           <Link
             key={s}
             href={`/agent/leads?status=${s}`}
             data-status-filter={s}
-            className={cn("rounded-full border px-3 py-1", status === s ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50")}
+            className={cn(
+              "rounded-full border px-3 py-1",
+              s === "WON"
+                ? status === s
+                  ? "border-green-700 bg-green-600 font-semibold text-white"
+                  : "border-green-500 bg-green-50 font-semibold text-green-800 hover:bg-green-100"
+                : status === s
+                  ? "border-slate-900 bg-slate-900 text-white"
+                  : "border-slate-300 bg-white hover:bg-slate-50",
+            )}
           >
             {t.leadStatus[s]} ({counts[s]})
           </Link>

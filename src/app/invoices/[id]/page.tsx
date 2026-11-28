@@ -84,18 +84,23 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               <th className="py-1">{P.pos}</th>
               <th>{t.invoice.description}</th>
               <th className="text-right">{P.qty}</th>
+              <th className="text-right">{P.unitPrice}</th>
+              <th className="text-right">{t.invoice.discount}</th>
               <th className="text-right">{P.amount}</th>
             </tr>
           </thead>
           <tbody>
             <tr className="border-b border-slate-200">
               <td className="py-2 align-top">1</td>
-              <td className="py-2">
-                {inv.description}
-                {inv.discountPct ? <span className="block text-xs text-slate-500">{t.invoice.discount}: {inv.discountPct} %</span> : null}
+              <td className="py-2">{inv.description}</td>
+              <td className="py-2 text-right" data-testid="page-qty">
+                {inv.quantity}
               </td>
-              <td className="py-2 text-right">1</td>
-              <td className="py-2 text-right tabular-nums">{eur.format(Number(inv.netAmount))}</td>
+              <td className="py-2 text-right tabular-nums" data-testid="page-unit">
+                {eur.format(inv.unitPrice ? Number(inv.unitPrice) : Number(inv.grossAmount))}
+              </td>
+              <td className="py-2 text-right">{inv.unitPrice && inv.discountPct ? `${inv.discountPct} %` : "—"}</td>
+              <td className="py-2 text-right tabular-nums">{eur.format(Number(inv.grossAmount))}</td>
             </tr>
           </tbody>
         </table>

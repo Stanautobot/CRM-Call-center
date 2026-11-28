@@ -54,3 +54,21 @@ export async function setLeadComment(userId: string, contactId: string, text: st
   ]);
   return { ok: true };
 }
+
+export const MAX_QTY = 10;
+
+/** Menge des gewählten Produkts (1–10); Änderung in der Kundenhistorie als Produktänderung „1 × X → 2 × X“. */
+export async function setLeadQuantity(userId: string, contactId: string, qty: number, now = new Date()): Promise<FieldResult> {
+  if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) return { ok: false, error: "INVALID" };
+  const c = await contact(contactId);
+  if (!c) return { ok: false, error: "NOT_FOUND" };
+  if (c.productQty === qty) return { ok: true };
+  const name = c.product?.name ?? "—";
+  await prisma.$transaction([
+    prisma.contact.update({ where: { id: c.id }, data: { productQty: qty, lastActionAt: now } }),
+    prisma.activity.create({
+      data: { contactId: c.id, userId, type: "PRODUCT_CHANGE", data: { from: `${c.productQty} × ${name}`, to: `${qty} × ${name}` }, createdAt: now },
+    }),
+  ]);
+  return { ok: true };
+}

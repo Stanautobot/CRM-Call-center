@@ -70,6 +70,7 @@ export async function LeadTable({
       hasEmail: !!c.email,
       hasWhatsapp: !!(c.whatsapp ?? phone),
       productId: c.productId,
+      productQty: c.productQty,
       discountPct: c.discountPct,
       comment: c.leadComment,
       commentAt: c.leadCommentAt?.toISOString() ?? null,

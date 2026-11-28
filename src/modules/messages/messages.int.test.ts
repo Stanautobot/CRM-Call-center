@@ -73,4 +73,22 @@ describe("Nachrichten: echter Versand, Übergabe, kein vorgetäuschter Erfolg (D
     await prisma.doNotCall.create({ data: { e164: "+493514000138" } });
     expect(await prepareHandoff(agentId, { contactId: noConsent.id, kind: "SMS", body: "x", confirmedWithoutConsent: true })).toEqual({ ok: false, error: "DO_NOT_CALL" });
   });
+
+  it("Gewähltes Produkt mit Menge und Preis steht in E-Mail, WhatsApp und SMS; ohne Produkt keine Lücke", async () => {
+    const empty = await draftMessage(contactId, "EMAIL", "Jonas");
+    expect(empty?.body).not.toMatch(/\n{3,}|\{|×/);
+    const p = await prisma.product.create({ data: { name: "Omega-3 Fischöl 120 Kapseln", price: 29.9, vatRate: 7 } });
+    await prisma.contact.update({ where: { id: contactId }, data: { productId: p.id, productQty: 2, discountPct: 3 } });
+    const nb = (s?: string) => (s ?? "").replace(/\u00a0/g, " ");
+    const email = nb((await draftMessage(contactId, "EMAIL", "Jonas"))?.body);
+    expect(email).toContain("2 × Omega-3 Fischöl 120 Kapseln à 29,90 €\nabzgl. 3 % Rabatt: −1,79 €\nGesamtpreis: 58,01 € (inkl. 7 % USt.)");
+    expect(nb((await draftMessage(contactId, "WHATSAPP", "Jonas"))?.body)).toContain("2 × Omega-3 Fischöl 120 Kapseln à 29,90 €");
+    expect(nb((await draftMessage(contactId, "SMS", "Jonas"))?.body)).toContain("Ihr Angebot: 2 × Omega-3 Fischöl 120 Kapseln für 58,01 €.");
+  });
+
+  it("Mahnung nennt die Bestellposition mit Menge und Einzelpreis", async () => {
+    await prisma.order.create({ data: { number: "B-5", orderedAt: new Date("2026-10-01"), contactId, productName: "Kollagen-Pulver 300 g", quantity: 3, unitPrice: 39.9, amount: 119.7, status: "OVERDUE" } });
+    const m = await draftMessage(contactId, "MAHNUNG", "Jonas");
+    expect(m?.body.replace(/\u00a0/g, " ")).toContain("(3 × Kollagen-Pulver 300 g à 39,90 €) über 119,70 €");
+  });
 });

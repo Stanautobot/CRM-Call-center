@@ -145,6 +145,16 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
 - **Kommentar:** Beim Speichern werden Datum, Uhrzeit und Autor gespeichert (`leadCommentAt`, `leadCommentBy`) und unter dem Kommentar angezeigt („✎ 28.11.2026, 14:05 · Anna Becker“); jede Änderung bleibt zusätzlich in der Kundenhistorie.
 - Arbeitsbereich auf max. 1536 px verbreitert, damit die Lead-Tabelle ab 1280 px ohne horizontales Scrollen passt.
 
+## Status „Bestellung“, Menge und Preis in Nachrichten (2026-11-28)
+
+- **Lead-Status `WON` heißt jetzt „Bestellung“** (RU „Заказ“, EN „Order“). Nur die Bezeichnung ist neu — der interne Wert bleibt, daher keine Datenmigration; Anrufergebnis „Erfolg“ setzt weiterhin diesen Status. Er steht in Dropdown, Statusfilter und Statistik **zuletzt** und ist **grün** hervorgehoben; auf der Startseite gibt es eine sechste, grüne Kachel. Die Phase „Gewonnen“ im Vertriebstrichter (Deals) ist davon unabhängig.
+- **Menge** (`Contact.productQty`, 1–10) neben dem Produkt in der Lead-Tabelle; Änderung steht in der Kundenhistorie („1 × X → 3 × X“). Bestellungen und Rechnungen haben jetzt ebenfalls **Menge und Einzelpreis**.
+- **Eine Berechnung für alles** (`src/modules/leads/offer.ts`): Menge × Einzelpreis (brutto) − Rabatt = Gesamt. Genutzt von E-Mail, WhatsApp, SMS, Rechnungsdialog, Rechnung und Rechnungs-E-Mail → überall dieselben Zahlen.
+  - E-Mail/WhatsApp: Block „2 × Produkt à 29,90 € / abzgl. 3 % Rabatt: −1,79 € / Gesamtpreis: 58,01 € (inkl. 7 % USt.)“; SMS: eine Zeile „Ihr Angebot: 2 × Produkt für 58,01 €.“ Ohne gewähltes Produkt entfällt der Block ohne Lücken im Text.
+  - Mahnung nennt die Bestellposition („3 × Kollagen-Pulver 300 g à 39,90 €“).
+  - Rechnung: Dialog mit Menge und Einzelpreis, Betrag wird **auf dem Server** berechnet; Druckansicht mit Spalten Menge, Einzelpreis, Rabatt, Betrag; Rechnungs-E-Mail mit der Position.
+- Ältere Rechnungen/Bestellungen ohne Einzelpreis werden als Einzelposten (Menge 1, Betrag = Gesamt) angezeigt.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

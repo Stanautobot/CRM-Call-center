@@ -46,7 +46,8 @@ test("Rechnung erstellen: Bankdaten, Hinweis auf fehlende Pflichtangaben, Nummer
   await expect(dlg.getByTestId("invoice-problems")).toContainText("IBAN");
   // Grundlage: erste Bestellung → Betrag übernommen
   await dlg.getByLabel("Grundlage").selectOption({ index: 1 });
-  await expect(dlg.getByLabel("Gesamtbetrag (brutto, €)")).not.toHaveValue("");
+  await expect(dlg.getByLabel("Einzelpreis (brutto, €)")).not.toHaveValue("");
+  await expect(dlg.getByTestId("invoice-line")).toContainText("×");
   await dlg.getByRole("button", { name: "Rechnung erstellen" }).click();
   const expected = `${today()}${String(before + 1).padStart(2, "0")}`;
   await expect(dlg.getByTestId("invoice-number")).toHaveText(expected);
@@ -60,7 +61,8 @@ test("Rechnung erstellen: Bankdaten, Hinweis auf fehlende Pflichtangaben, Nummer
   await page.locator(`tr[data-lead="${c.id}"]`).getByRole("button", { name: "Rechnung", exact: true }).click();
   await page.getByTestId("invoice-dialog").getByLabel("Leistung").fill("Beratung vor Ort");
   // Produkt des Leads = Nahrungsergänzungsmittel → 7 % USt.
-  await page.getByTestId("invoice-dialog").getByLabel("Gesamtbetrag (brutto, €)").fill("107,00");
+  await page.getByTestId("invoice-dialog").getByLabel("Menge").fill("1");
+  await page.getByTestId("invoice-dialog").getByLabel("Einzelpreis (brutto, €)").fill("107,00");
   await expect(page.getByTestId("invoice-sums")).toContainText("USt. 7 %");
   await expect(page.getByTestId("invoice-sums")).toContainText("100,00");
   await page.getByTestId("invoice-dialog").getByRole("button", { name: "Rechnung erstellen" }).click();
@@ -80,6 +82,7 @@ test("Druckansicht: Nummer, Beträge, Bankverbindung, Verwendungszweck, Warnhinw
   await expect(page.getByTestId("page-customer-no")).toHaveText(String((await db.contact.findUniqueOrThrow({ where: { id: contactId } })).customerNo));
   await expect(page.getByTestId("invoice-draft-warning")).toBeVisible();
   await expect(doc).toContainText(inv.description);
+  await expect(page.getByTestId("page-qty")).toHaveText(String(inv.quantity));
 });
 
 test("Rechnung per E-Mail: Text mit Bankdaten, Übergabe → bestätigt → Kundenhistorie", async ({ page }) => {
@@ -104,4 +107,35 @@ test("Rechnung per E-Mail: Text mit Bankdaten, Übergabe → bestätigt → Kund
   const rows = page.getByTestId("card-history").locator('tr[data-kind="INVOICE"]');
   await expect(rows.filter({ hasText: number })).toHaveCount(2); // erstellt + versendet
   await expect(rows.filter({ hasText: "manuell versendet" }).first()).toContainText(number);
+});
+
+test("Menge und Produkt im Lead → E-Mail zeigt „2 × Produkt à Preis“ und Gesamtpreis", async ({ page }) => {
+  await login(page, "agent2@demo.local");
+  const lead = await db.contact.findFirstOrThrow({
+    where: { owner: { email: "agent2@demo.local" }, email: { not: null }, consents: { some: { status: "GRANTED" } }, leadStatus: "NEW" },
+  });
+  const p = await db.product.findFirstOrThrow({ where: { sku: "NEM-002" } });
+  await page.goto(`/agent/leads?q=${encodeURIComponent(lead.email!)}`);
+  const row = page.locator(`tr[data-lead="${lead.id}"]`);
+  await row.getByTestId("lead-product").selectOption(p.id);
+  await expect.poll(async () => (await db.contact.findUniqueOrThrow({ where: { id: lead.id } })).productId).toBe(p.id);
+  await row.getByTestId("lead-qty").selectOption("2");
+  await expect.poll(async () => (await db.contact.findUniqueOrThrow({ where: { id: lead.id } })).productQty).toBe(2);
+  await row.getByRole("button", { name: "E-Mail", exact: true }).click();
+  const body = (await page.getByTestId("message-dialog").getByLabel("Nachricht").inputValue()).replace(/\u00a0/g, " ");
+  expect(body).toContain("2 × Omega-3 Fischöl 120 Kapseln à 29,90 €");
+  expect(body).toMatch(/Gesamtpreis: \d+,\d{2} € \(inkl\. 7 % USt\.\)/);
+});
+
+test("Status „Bestellung“ steht zuletzt, ist grün und hat eine eigene Kachel", async ({ page }) => {
+  await login(page, "agent1@demo.local");
+  const options = await page.locator('[data-testid="lead-table"] > tr[data-lead]').first().getByTestId("lead-status").locator("option").allTextContents();
+  expect(options.at(-1)).toBe("Bestellung");
+  expect(options).not.toContain("Gewonnen");
+  const tile = page.getByTestId("lead-buckets").getByRole("link", { name: /Bestellung/ });
+  await expect(tile).toHaveClass(/green/);
+  await page.goto("/agent/leads");
+  const chips = page.getByTestId("status-filter").getByRole("link");
+  await expect(chips.last()).toContainText("Bestellung");
+  await expect(chips.last()).toHaveClass(/green/);
 });

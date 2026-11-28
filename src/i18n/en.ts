@@ -421,7 +421,7 @@ export const en: Dictionary = {
     MEETING_SCHEDULED: "Meeting scheduled",
     OFFER_SENT: "Offer sent",
     EMAIL_SENT: "Email sent",
-    WON: "Won",
+    WON: "Order",
     NOT_INTERESTED: "Not interested",
     WRONG_NUMBER: "Wrong number",
     DO_NOT_CALL: "Do not call",
@@ -457,6 +457,7 @@ export const en: Dictionary = {
     myLeads: "My leads by status",
   },
   lead: {
+    quantity: "Quantity",
     customerNo: "Cust. no.",
     name: "Name",
     product: "Product",
@@ -575,6 +576,7 @@ export const en: Dictionary = {
     hint: "Products can be selected in the lead table. Sync with the website shop follows once its interface is known (field “external ID”).",
   },
   invoice: {
+    quantity: "Qty", unitPrice: "Unit price (gross, €)",
     title: "Create invoice",
     source: "Based on",
     fromProduct: "Lead's product",
@@ -604,6 +606,7 @@ export const en: Dictionary = {
     },
     invalid: "Please enter a service and an amount > 0.",
     page: {
+      unitPrice: "Unit price",
       customerNo: "Customer number",
       invoice: "Invoice",
       date: "Invoice date",
