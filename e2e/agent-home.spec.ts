@@ -177,7 +177,7 @@ test("Mahnung (rot) mit Bestellung; ohne Bestätigung bleibt sie „vorbereitet�
   await btn.click();
   const dlg = page.getByTestId("message-dialog");
   await expect(dlg.getByRole("heading")).toHaveText("Mahnung senden");
-  await expect(dlg.getByLabel("Betreff")).toHaveValue(/Zahlungserinnerung zu Bestellung B-/);
+  await expect(dlg.getByLabel("Betreff")).toHaveValue(/B-\d+/); // Vorlage in der Sprache des Kunden
   await dlg.getByRole("button", { name: "Im E-Mail-Programm öffnen" }).click();
   await dlg.getByRole("button", { name: "Nein" }).click();
   await expect(dlg.getByTestId("message-result")).toContainText("vorbereitet");

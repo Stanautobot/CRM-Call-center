@@ -8,6 +8,7 @@ import { setLeadStatus } from "./status";
 import { setLeadComment, setLeadDiscount, setLeadProduct } from "./fields";
 import { leadDetails } from "./details";
 import { confirmHandoff, draftMessage, prepareHandoff, sendMessage } from "@/modules/messages/service";
+import { createInvoice, invoiceDraft } from "@/modules/invoices/service";
 
 async function me() {
   const s = await auth();
@@ -15,7 +16,7 @@ async function me() {
   return s.user;
 }
 const id = z.string().min(1);
-const kind = z.enum(["EMAIL", "MAHNUNG", "SMS", "WHATSAPP"]);
+const kind = z.enum(["RECHNUNG", "EMAIL", "MAHNUNG", "SMS", "WHATSAPP"]);
 const refresh = () => revalidatePath("/agent", "layout");
 
 export async function setLeadStatusAction(input: { contactId: string; status: LeadStatus; callbackAt?: string | null }) {
@@ -54,9 +55,9 @@ export async function leadDetailsAction(contactId: string) {
   return leadDetails(id.parse(contactId), u.id);
 }
 
-export async function draftMessageAction(contactId: string, k: string, orderId?: string | null) {
+export async function draftMessageAction(contactId: string, k: string, orderId?: string | null, invoiceId?: string | null) {
   const u = await me();
-  return draftMessage(id.parse(contactId), kind.parse(k), u.name ?? "", orderId ?? null);
+  return draftMessage(id.parse(contactId), kind.parse(k), u.name ?? "", orderId ?? null, invoiceId ?? null);
 }
 
 const msg = z.object({
@@ -65,6 +66,7 @@ const msg = z.object({
   subject: z.string().max(300).nullish(),
   body: z.string().max(10000),
   orderId: z.string().nullish(),
+  invoiceId: z.string().nullish(),
   confirmedWithoutConsent: z.boolean().optional(),
 });
 
@@ -85,6 +87,24 @@ export async function prepareHandoffAction(input: z.infer<typeof msg>) {
 export async function confirmHandoffAction(activityId: string) {
   const u = await me();
   const r = await confirmHandoff(u.id, id.parse(activityId));
+  refresh();
+  return r;
+}
+
+export async function invoiceDraftAction(contactId: string, orderId?: string | null) {
+  await me();
+  return invoiceDraft(id.parse(contactId), orderId ?? null);
+}
+
+export async function createInvoiceAction(input: { contactId: string; orderId?: string | null; description: string; gross: number; discountPct?: number | null }) {
+  const u = await me();
+  const r = await createInvoice(u.id, {
+    contactId: id.parse(input.contactId),
+    orderId: input.orderId ?? null,
+    description: z.string().max(300).parse(input.description),
+    gross: z.number().finite().parse(input.gross),
+    discountPct: input.discountPct ?? null,
+  });
   refresh();
   return r;
 }

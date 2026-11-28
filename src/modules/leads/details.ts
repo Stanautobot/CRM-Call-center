@@ -4,7 +4,7 @@ import { audit } from "@/lib/audit";
 export type HistoryItem = {
   id: string;
   at: string;
-  kind: "CALL_IN" | "CALL_OUT" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP" | "STATUS_CHANGE" | "COMMENT" | "PRODUCT_CHANGE" | "DISCOUNT_CHANGE";
+  kind: "CALL_IN" | "CALL_OUT" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP" | "STATUS_CHANGE" | "COMMENT" | "PRODUCT_CHANGE" | "DISCOUNT_CHANGE" | "INVOICE";
   user: string | null;
   text: string | null; // Notiz, Betreff, Kommentar
   data: Record<string, unknown>;

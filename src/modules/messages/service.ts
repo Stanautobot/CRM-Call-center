@@ -10,7 +10,10 @@ import { changeLeadStatusTx } from "@/modules/leads/status";
 
 export type MessageError = "NOT_FOUND" | "NO_TARGET" | "DO_NOT_CALL" | "NO_CONSENT" | "NOT_CONFIGURED" | "SEND_FAILED" | "INVALID";
 
-export const channelOf = (k: MessageKind): MessageChannel => (k === "MAHNUNG" ? "EMAIL" : k);
+export const channelOf = (k: MessageKind): MessageChannel => (k === "MAHNUNG" || k === "RECHNUNG" ? "EMAIL" : k);
+const activityType = (k: MessageKind) => (k === "RECHNUNG" ? ("INVOICE" as const) : k);
+/** Vertragsabwicklung (Rechnung, Mahnung) braucht keine Werbe-Einwilligung. */
+const transactional = (k: MessageKind) => k === "MAHNUNG" || k === "RECHNUNG";
 const EARLY = ["NEW", "IN_PROGRESS", "NO_ANSWER"] as const;
 
 async function loadContact(contactId: string) {
@@ -22,7 +25,7 @@ async function loadContact(contactId: string) {
 type C = NonNullable<Awaited<ReturnType<typeof loadContact>>>;
 
 function targetFor(c: C, kind: MessageKind) {
-  if (kind === "EMAIL" || kind === "MAHNUNG") return c.email ?? null;
+  if (channelOf(kind) === "EMAIL") return c.email ?? null;
   if (kind === "WHATSAPP") return c.whatsapp ?? c.phones[0]?.e164 ?? null;
   return c.phones[0]?.e164 ?? null;
 }
@@ -34,12 +37,12 @@ async function check(c: C, kind: MessageKind, confirmedWithoutConsent?: boolean)
     const nums = [...c.phones.map((p) => p.e164), ...(c.whatsapp ? [c.whatsapp] : [])];
     if (await prisma.doNotCall.count({ where: { e164: { in: nums } } })) return "DO_NOT_CALL";
   }
-  if (kind !== "MAHNUNG" && !marketingCallAllowed(c) && !confirmedWithoutConsent) return "NO_CONSENT";
+  if (!transactional(kind) && !marketingCallAllowed(c) && !confirmedWithoutConsent) return "NO_CONSENT";
   return null;
 }
 
 /** Entwurf für den Dialog: Empfänger, Vorlage in der Sprache des Kunden, ob der Dienst angebunden ist. */
-export async function draftMessage(contactId: string, kind: MessageKind, agentName: string, orderId?: string | null) {
+export async function draftMessage(contactId: string, kind: MessageKind, agentName: string, orderId?: string | null, invoiceId?: string | null) {
   const c = await loadContact(contactId);
   if (!c) return null;
   const order = kind === "MAHNUNG" ? (c.orders.find((o) => o.id === orderId) ?? c.orders.find((o) => o.status === "OVERDUE") ?? c.orders[0]) : null;
@@ -55,6 +58,24 @@ export async function draftMessage(contactId: string, kind: MessageKind, agentNa
     orderDate: order ? date.format(order.orderedAt) : "",
     amount: order ? money.format(Number(order.amount)) : "",
   };
+  if (kind === "RECHNUNG") {
+    const inv = invoiceId ? await prisma.invoice.findFirst({ where: { id: invoiceId, contactId: c.id } }) : null;
+    if (!inv) return null;
+    const seller = inv.seller as { name: string; iban: string; bic: string; bank: string };
+    Object.assign(vars, {
+      invoiceNumber: inv.number,
+      invoiceDate: date.format(inv.issuedAt),
+      description: inv.description,
+      net: money.format(Number(inv.netAmount)),
+      vatRate: String(Number(inv.vatRate)),
+      vat: money.format(Number(inv.vatAmount)),
+      gross: money.format(Number(inv.grossAmount)),
+      company: seller.name,
+      iban: seller.iban,
+      bic: seller.bic,
+      bank: seller.bank ?? "",
+    });
+  }
   const fill = (s?: string) => s?.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
   const provider = getMessaging(channelOf(kind));
   return {
@@ -64,11 +85,21 @@ export async function draftMessage(contactId: string, kind: MessageKind, agentNa
     configured: provider.isConfigured(),
     orders: c.orders.map((o) => ({ id: o.id, number: o.number, status: o.status })),
     orderId: order?.id ?? null,
-    needsConsentConfirm: kind !== "MAHNUNG" && !marketingCallAllowed(c),
+    needsConsentConfirm: !transactional(kind) && !marketingCallAllowed(c),
+    invoiceId: kind === "RECHNUNG" ? (invoiceId ?? null) : null,
   };
 }
 
-type SendInput = { contactId: string; kind: MessageKind; subject?: string | null; body: string; orderId?: string | null; confirmedWithoutConsent?: boolean; now?: Date };
+type SendInput = {
+  contactId: string;
+  kind: MessageKind;
+  subject?: string | null;
+  body: string;
+  orderId?: string | null;
+  invoiceId?: string | null;
+  confirmedWithoutConsent?: boolean;
+  now?: Date;
+};
 
 async function record(
   tx: Prisma.TransactionClient,
@@ -81,16 +112,22 @@ async function record(
 ) {
   const now = input.now ?? new Date();
   const order = input.orderId ? c.orders.find((o) => o.id === input.orderId) : null;
+  const inv = input.invoiceId ? await tx.invoice.findFirst({ where: { id: input.invoiceId, contactId: c.id }, select: { number: true, id: true } }) : null;
   const a = await tx.activity.create({
     data: {
       contactId: c.id,
       userId,
-      type: input.kind,
+      type: activityType(input.kind),
       delivery,
       provider,
       subject: input.subject ?? null,
       body: input.body,
-      data: { to: targetFor(c, input.kind), ...(order ? { orderNumber: order.number } : {}), ...(extra as object) },
+      data: {
+        to: targetFor(c, input.kind),
+        ...(order ? { orderNumber: order.number } : {}),
+        ...(inv ? { invoiceNumber: inv.number, invoiceId: inv.id, action: "sent" } : {}),
+        ...(extra as object),
+      },
       createdAt: now,
     },
   });
@@ -155,7 +192,7 @@ export async function confirmHandoff(userId: string, activityId: string, now: Da
   if (!c) return { ok: false as const, error: "NOT_FOUND" as const };
   await prisma.$transaction(async (tx) => {
     await tx.activity.update({ where: { id: a.id }, data: { delivery: "CONFIRMED_BY_AGENT" } });
-    await afterDelivered(tx, userId, c, a.type as MessageKind, now);
+    await afterDelivered(tx, userId, c, (a.type === "INVOICE" ? "RECHNUNG" : a.type) as MessageKind, now);
   });
   return { ok: true as const };
 }

@@ -28,6 +28,7 @@ const KIND_ICON: Record<HistoryItem["kind"], string> = {
   COMMENT: "✎",
   PRODUCT_CHANGE: "📦",
   DISCOUNT_CHANGE: "％",
+  INVOICE: "🧾",
 };
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
@@ -76,6 +77,15 @@ export function LeadDetailsPanel({ contactId, locale, labels }: { contactId: str
         return `${x.from != null ? `${x.from} %` : "—"} → ${x.to != null ? `${x.to} %` : "—"}`;
       case "COMMENT":
         return h.text ?? "—";
+      case "INVOICE":
+        return [
+          x.invoiceNumber ? `Nr. ${x.invoiceNumber}` : null,
+          x.gross != null ? new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(Number(x.gross)) : null,
+          x.action === "sent" ? "✉" : null,
+          x.delivery ? labels.delivery[x.delivery as keyof typeof labels.delivery] : null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
       default:
         return [h.text, x.orderNumber ? `#${x.orderNumber}` : null, x.delivery ? labels.delivery[x.delivery as keyof typeof labels.delivery] : null]
           .filter(Boolean)

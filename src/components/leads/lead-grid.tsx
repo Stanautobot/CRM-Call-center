@@ -10,7 +10,8 @@ import { CallButton, type CallButtonLabels } from "@/components/calls/call-butto
 import { LeadStatusSelect } from "./lead-status-select";
 import { LeadDetailsPanel, type CardLabels } from "./lead-details-panel";
 import { MessageDialog, type MessageKind } from "./message-dialog";
-import { ChatIcon, MailIcon, SmsIcon } from "./icons";
+import { ChatIcon, InvoiceIcon, MailIcon, SmsIcon } from "./icons";
+import { InvoiceDialog } from "./invoice-dialog";
 import { cn } from "@/lib/cn";
 
 export type LeadRow = {
@@ -40,6 +41,7 @@ export type GridLabels = {
   home: Dictionary["home"];
   leadStatus: Dictionary["leadStatus"];
   dialog: Dictionary["dialog"] & { orderStatus: Dictionary["orderStatus"] };
+  invoice: Dictionary["invoice"];
   call: CallButtonLabels;
   card: CardLabels;
 };
@@ -116,7 +118,8 @@ export function LeadGrid({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<{ contactId: string; kind: MessageKind } | null>(null);
+  const [dialog, setDialog] = useState<{ contactId: string; kind: MessageKind; invoiceId?: string } | null>(null);
+  const [invoiceFor, setInvoiceFor] = useState<string | null>(null);
   const [, start] = useTransition();
   const dt = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" });
   const now = Date.now();
@@ -229,6 +232,9 @@ export function LeadGrid({
                   {showOwner && <td className="px-2 py-2 text-slate-600">{r.owner ?? "—"}</td>}
                   <td className="whitespace-nowrap px-1 py-1" data-noexpand>
                     <span className="inline-flex items-center gap-0.5" data-testid="lead-actions">
+                      <button type="button" className={`${iconBtn} text-indigo-700`} onClick={() => setInvoiceFor(r.id)} title={L.act.RECHNUNG} aria-label={L.act.RECHNUNG}>
+                        <InvoiceIcon />
+                      </button>
                       <button type="button" className={`${iconBtn} text-slate-700`} disabled={!r.hasEmail} onClick={() => setDialog({ contactId: r.id, kind: "EMAIL" })} title={L.act.EMAIL} aria-label={L.act.EMAIL}>
                         <MailIcon />
                       </button>
@@ -263,7 +269,20 @@ export function LeadGrid({
         </table>
         {rows.length === 0 && <p className="p-4 text-sm text-slate-400">{labels.home.empty}</p>}
       </div>
-      {dialog && <MessageDialog contactId={dialog.contactId} kind={dialog.kind} labels={labels.dialog} onClose={() => setDialog(null)} />}
+      {invoiceFor && (
+        <InvoiceDialog
+          contactId={invoiceFor}
+          locale={locale}
+          labels={labels.invoice}
+          onClose={() => setInvoiceFor(null)}
+          onSendEmail={(invoiceId) => {
+            const contactId = invoiceFor;
+            setInvoiceFor(null);
+            setDialog({ contactId, kind: "RECHNUNG", invoiceId });
+          }}
+        />
+      )}
+      {dialog && <MessageDialog contactId={dialog.contactId} kind={dialog.kind} invoiceId={dialog.invoiceId} labels={labels.dialog} onClose={() => setDialog(null)} />}
     </>
   );
 }

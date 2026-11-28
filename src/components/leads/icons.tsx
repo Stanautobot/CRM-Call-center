@@ -24,3 +24,10 @@ export const ChatIcon = () => (
     <path d="M9.5 9.5c.3 1.6 1.5 3.4 3.5 4.5l1.2-1.1 1.8.8-.4 1.6c-3.2.2-6.8-3.3-6.6-6.5l1.6-.4.8 1.8z" />
   </svg>
 );
+export const InvoiceIcon = () => (
+  <svg {...base} aria-hidden="true">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+    <path d="M14 2v6h6" />
+    <path d="M14.5 12.5a2.6 2.6 0 1 0 0 3.6M9 13.6h4M9 15.2h4" />
+  </svg>
+);

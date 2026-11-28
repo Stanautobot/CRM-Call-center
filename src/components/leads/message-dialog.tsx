@@ -7,11 +7,11 @@ import { confirmHandoffAction, draftMessageAction, prepareHandoffAction, sendMes
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 
-export type MessageKind = "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP";
+export type MessageKind = "RECHNUNG" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP";
 type Draft = NonNullable<Awaited<ReturnType<typeof draftMessageAction>>>;
 type Labels = Dictionary["dialog"] & { orderStatus: Dictionary["orderStatus"] };
 
-const CHANNEL_NAME: Record<MessageKind, string> = { EMAIL: "E-Mail", MAHNUNG: "E-Mail", SMS: "SMS", WHATSAPP: "WhatsApp" };
+const CHANNEL_NAME: Record<MessageKind, string> = { RECHNUNG: "E-Mail", EMAIL: "E-Mail", MAHNUNG: "E-Mail", SMS: "SMS", WHATSAPP: "WhatsApp" };
 
 function openLink(href: string) {
   const a = document.createElement("a");
@@ -27,7 +27,19 @@ function openLink(href: string) {
  * Nachricht an einen Lead. Ist ein Versanddienst angebunden → „Senden“.
  * Sonst: ehrlicher Hinweis + Übergabe an das Programm des Agenten; als „gesendet“ gilt es erst nach Bestätigung.
  */
-export function MessageDialog({ contactId, kind, labels, onClose }: { contactId: string; kind: MessageKind; labels: Labels; onClose: () => void }) {
+export function MessageDialog({
+  contactId,
+  kind,
+  invoiceId,
+  labels,
+  onClose,
+}: {
+  contactId: string;
+  kind: MessageKind;
+  invoiceId?: string | null;
+  labels: Labels;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [subject, setSubject] = useState("");
@@ -40,7 +52,7 @@ export function MessageDialog({ contactId, kind, labels, onClose }: { contactId:
 
   function load(order?: string | null) {
     start(async () => {
-      const d = await draftMessageAction(contactId, kind, order);
+      const d = await draftMessageAction(contactId, kind, order, invoiceId ?? null);
       if (!d) return setResult({ ok: false, text: labels.errors.NOT_FOUND });
       setDraft(d);
       setSubject(d.subject ?? "");
@@ -58,7 +70,8 @@ export function MessageDialog({ contactId, kind, labels, onClose }: { contactId:
   }, [onClose]);
 
   const err = (e: string, detail?: string) => (labels.errors[e as keyof typeof labels.errors] ?? e).replace("{detail}", detail ?? "");
-  const input = () => ({ contactId, kind, subject: kind === "EMAIL" || kind === "MAHNUNG" ? subject : null, body, orderId, confirmedWithoutConsent: consent });
+  const hasSubject = kind === "EMAIL" || kind === "MAHNUNG" || kind === "RECHNUNG";
+  const input = () => ({ contactId, kind, subject: hasSubject ? subject : null, body, orderId, invoiceId: invoiceId ?? null, confirmedWithoutConsent: consent });
 
   function send() {
     start(async () => {
@@ -86,7 +99,6 @@ export function MessageDialog({ contactId, kind, labels, onClose }: { contactId:
     });
   }
 
-  const hasSubject = kind === "EMAIL" || kind === "MAHNUNG";
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={labels.title[kind]} className="mt-10 w-full max-w-xl rounded-lg bg-white p-5 shadow-xl" data-testid="message-dialog">

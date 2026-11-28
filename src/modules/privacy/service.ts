@@ -20,6 +20,7 @@ export async function exportContact(contactId: string, userId: string) {
       owner: { select: { name: true } },
       product: { select: { name: true } },
       orders: { orderBy: { orderedAt: "asc" } },
+      invoices: { orderBy: { issuedAt: "asc" } },
       activities: { orderBy: { createdAt: "asc" }, include: { user: { select: { name: true } } } },
     },
   });
@@ -72,6 +73,7 @@ export async function exportContact(contactId: string, userId: string) {
     deals: c.deals.map((d) => ({ title: d.title, stage: d.stage, amount: d.amount?.toString() ?? null })),
     campaigns: c.campaignEntries.map((e) => ({ campaign: e.campaign.name, status: e.status, attempts: e.attempts })),
     orders: c.orders.map((o) => ({ number: o.number, date: o.orderedAt, product: o.productName, amount: o.amount.toString(), discountPct: o.discountPct, status: o.status, payment: o.paymentMethod })),
+    invoices: c.invoices.map((i) => ({ number: i.number, date: i.issuedAt, description: i.description, gross: i.grossAmount.toString(), net: i.netAmount.toString(), vat: i.vatAmount.toString() })),
     history: c.activities.map((a) => ({ at: a.createdAt, type: a.type, by: a.user?.name ?? null, delivery: a.delivery, subject: a.subject, text: a.body, data: a.data })),
   };
 }
@@ -80,6 +82,8 @@ export async function exportContact(contactId: string, userId: string) {
  * Löschung (Art. 17 DSGVO). Kontakt, Nummern, Einwilligungen, Kundenhistorie (Nachrichten, Kommentare), Aufgaben, Deals
  * und Kampagneneinträge werden gelöscht; Anrufe und Tickets bleiben anonymisiert für die Statistik erhalten.
  * Bestellungen bleiben ohne Personenbezug erhalten (handels-/steuerrechtliche Aufbewahrungspflicht, contactId → null).
+ * Rechnungen bleiben unverändert inkl. Empfänger (gesetzliche Aufbewahrungspflicht 10 Jahre, Art. 17 Abs. 3 lit. b DSGVO),
+ * werden aber vom gelöschten Kontakt getrennt.
  * keepDoNotCall: Nummern bleiben auf der Sperrliste, damit der Mensch nicht erneut angerufen wird (Art. 17 Abs. 3).
  */
 export async function eraseContact(contactId: string, userId: string | null, opts: { keepDoNotCall: boolean } = { keepDoNotCall: true }) {
@@ -103,6 +107,7 @@ export async function eraseContact(contactId: string, userId: string | null, opt
     await tx.campaignEntry.deleteMany({ where: { contactId } });
     await tx.activity.deleteMany({ where: { contactId } });
     await tx.order.updateMany({ where: { contactId }, data: { contactId: null } });
+    await tx.invoice.updateMany({ where: { contactId }, data: { contactId: null } });
     if (!opts.keepDoNotCall) await tx.doNotCall.deleteMany({ where: { e164: { in: numbers } } });
     await tx.contact.delete({ where: { id: contactId } }); // Phones + Consents per Cascade
     if (c.companyId && (await tx.contact.count({ where: { companyId: c.companyId } })) === 0) {

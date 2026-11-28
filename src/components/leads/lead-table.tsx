@@ -147,6 +147,7 @@ export async function LeadTable({
           home: t.home,
           leadStatus: t.leadStatus,
           dialog: { ...t.dialog, orderStatus: t.orderStatus },
+          invoice: t.invoice,
           call: callButtonLabels(t),
           card: { card: t.card, historyKind: t.historyKind, delivery: t.delivery, orderStatus: t.orderStatus, payment: t.payment, leadStatus: t.leadStatus, disposition: t.disposition },
         }}

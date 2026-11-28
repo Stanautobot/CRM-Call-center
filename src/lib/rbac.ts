@@ -9,6 +9,7 @@ const RULES: { prefix: string; roles: Role[] }[] = [
   { prefix: "/dialer", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/deals", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/account", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
+  { prefix: "/invoices", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/agent", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/contacts", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/calls", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },

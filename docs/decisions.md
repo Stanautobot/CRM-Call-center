@@ -124,6 +124,18 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
 - **Tabelle:** 50 je Seite, Gesamtzahl, Suche nach Name/Telefon/E-Mail, Filter Produkt/Rabatt (inkl. „ohne“), Sortierung nach Name, Produkt, Rabatt, Status, letzter Aktion — alles über URL-Parameter (Zurück-Knopf und Links funktionieren).
 - **DSGVO:** Auskunft enthält Adresse, Produkt, Rabatt, Kommentar, Bestellungen, Kundenhistorie. Löschung entfernt die Kundenhistorie; **Bestellungen bleiben ohne Personenbezug** (Aufbewahrungspflichten HGB/AO) — juristisch bestätigen lassen.
 
+## Rechnungen (2026-11-28)
+
+- **Symbol „Rechnung“** steht in der Lead-Tabelle vor E-Mail. Ablauf: Grundlage wählen (Bestellung oder Produkt des Leads; Rabatt des Leads wird abgezogen) → Leistung/Betrag prüfen → „Rechnung erstellen“ → Nummer → Drucken/PDF und/oder per E-Mail senden.
+- **Rechnungsnummer** = TTMMJJJJ (Kalendertag Europe/Berlin) + laufende Nummer des Tages, mind. zweistellig: `2711202601`, `2711202602` …; ab der 100. Rechnung am Tag dreistellig. Vergabe atomar in der Datenbank (`InvoiceCounter`, gleiche Transaktion wie die Rechnung) → keine Doppelungen, keine Lücken durch Fehler.
+- **Unveränderlich:** Empfänger, Beträge und Firmen-/Bankdaten werden als Momentaufnahme gespeichert. Korrekturen später über Storno-/Gutschrift (noch nicht umgesetzt).
+- **Beträge:** eingegebener Betrag ist brutto; Netto/USt. werden daraus berechnet (USt.-Satz `INVOICE_VAT_RATE`, Standard 19 %).
+- **Firmen- und Bankdaten** aus Umgebungsvariablen (`INVOICE_*`, siehe `.env.example`). Voreingestellt sind die Vorgabewerte „Autobot Unternehemen“, IBAN `123456789123456`, SWIFT `XXXBSCD233` — **das sind Platzhalter**: Die IBAN hat keine gültige Prüfziffer (deutsche IBAN: 22 Zeichen, beginnt mit DE), der BIC hat 10 statt 8/11 Zeichen; der Firmenname enthält evtl. einen Tippfehler („Unternehmen“).
+- **Pflichtangaben § 14 UStG:** Anschrift, Steuernummer oder USt-IdNr., gültige IBAN/BIC werden geprüft. Fehlt etwas, warnen Dialog und Druckansicht deutlich („Pflichtangaben fehlen“). Erstellen bleibt möglich (z. B. zum Testen), Versand sollte erst nach Ergänzung erfolgen. Kleinunternehmer (§ 19 UStG) o. Ä. sind noch nicht abgebildet.
+- **Versand** über dieselbe Nachrichten-Schnittstelle wie E-Mail/Mahnung: per SMTP, falls konfiguriert, sonst Übergabe an das E-Mail-Programm mit Bestätigung durch den Agenten. Rechnungs-E-Mail enthält Beträge, Bankverbindung und Verwendungszweck = Rechnungsnummer. **PDF-Anhang** ist noch nicht umgesetzt (Druckansicht → „Als PDF speichern“).
+- **Kundenhistorie:** „Rechnung erstellt“ und „Rechnung versendet“ (mit Zustellstatus) mit Bearbeiter.
+- **DSGVO:** Auskunft enthält Rechnungen. Bei Löschung bleibt die Rechnung samt Empfänger erhalten (Aufbewahrungspflicht 10 Jahre, Art. 17 Abs. 3 lit. b DSGVO), wird aber vom gelöschten Kontakt getrennt.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.
