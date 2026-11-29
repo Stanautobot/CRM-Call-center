@@ -48,7 +48,7 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
           </Link>
         ))}
       </nav>
-      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent/leads" params={sp} />
+      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent/leads" params={sp} canConfirmPayment={user.role === "ADMIN"} />
     </AppShell>
   );
 }

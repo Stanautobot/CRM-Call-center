@@ -43,7 +43,10 @@ export async function LeadTable({
   base,
   params,
   fixedStatus,
+  canConfirmPayment,
 }: {
+  /** nur Administrator: Zahlungseingang direkt in der Lead-Tabelle bestätigen */
+  canConfirmPayment?: boolean;
   t: Dictionary;
   locale: string;
   data: Data;
@@ -72,6 +75,7 @@ export async function LeadTable({
       productId: c.productId,
       productQty: c.productQty,
       offerCount: c._count.offerItems,
+      openInvoices: c.invoices.map((i) => ({ id: i.id, number: i.number, gross: Number(i.grossAmount) })),
       discountPct: c.discountPct,
       comment: c.leadComment,
       commentAt: c.leadCommentAt?.toISOString() ?? null,
@@ -142,6 +146,7 @@ export async function LeadTable({
       </form>
 
       <LeadGrid
+        canConfirmPayment={!!canConfirmPayment}
         rows={rows}
         products={products.map((p) => ({ id: p.id, name: p.name, price: p.price ? Number(p.price) : null, vatRate: Number(p.vatRate) }))}
         headers={headers}
@@ -154,7 +159,8 @@ export async function LeadTable({
           dialog: { ...t.dialog, orderStatus: t.orderStatus },
           invoice: t.invoice,
           call: callButtonLabels(t),
-          card: { card: t.card, historyKind: t.historyKind, delivery: t.delivery, orderStatus: t.orderStatus, payment: t.payment, leadStatus: t.leadStatus, disposition: t.disposition },
+          payment: t.payments,
+          card: { payments: t.payments, card: t.card, historyKind: t.historyKind, delivery: t.delivery, orderStatus: t.orderStatus, payment: t.payment, leadStatus: t.leadStatus, disposition: t.disposition },
         }}
       />
 

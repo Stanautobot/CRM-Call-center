@@ -66,27 +66,3 @@ export async function confirmPayment(adminId: string, invoiceId: string, now: Da
   await audit({ userId: adminId, action: "payment_confirmed", entityType: "Invoice", entityId: inv.id, meta: { number: inv.number, gross: Number(inv.grossAmount) } });
   return { ok: true, orderId };
 }
-
-export type InvoiceFilter = "open" | "paid" | "all";
-
-/** Rechnungsliste für den Administrator (Zahlungseingang). */
-export async function listInvoices(filter: InvoiceFilter, q?: string) {
-  const term = q?.trim();
-  return prisma.invoice.findMany({
-    where: {
-      ...(filter === "open" ? { paidAt: null } : filter === "paid" ? { paidAt: { not: null } } : {}),
-      ...(term
-        ? {
-            OR: [
-              { number: { contains: term } },
-              { contact: { OR: [{ lastName: { contains: term, mode: "insensitive" } }, { firstName: { contains: term, mode: "insensitive" } }, { email: { contains: term, mode: "insensitive" } }] } },
-              ...(/^#?\d{5}$/.test(term) ? [{ contact: { customerNo: Number(term.replace("#", "")) } }] : []),
-            ],
-          }
-        : {}),
-    },
-    orderBy: [{ paidAt: { sort: "desc", nulls: "first" } }, { issuedAt: "desc" }],
-    take: 200,
-    include: { contact: { select: { id: true, customerNo: true, firstName: true, lastName: true, leadStatus: true } }, user: { select: { name: true } }, paidBy: { select: { name: true } } },
-  });
-}

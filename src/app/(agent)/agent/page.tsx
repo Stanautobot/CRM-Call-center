@@ -58,7 +58,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
       <h2 className="mb-2 text-lg font-semibold" data-testid="lead-table-title">
         {t.leadStatus[status]} ({data.total})
       </h2>
-      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent" params={sp} fixedStatus={status} />
+      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent" params={sp} canConfirmPayment={user.role === "ADMIN"} fixedStatus={status} />
     </AppShell>
   );
 }

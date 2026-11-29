@@ -6,8 +6,10 @@ import type { LeadDetails, HistoryItem } from "@/modules/leads/details";
 import { leadDetailsAction } from "@/modules/leads/status-actions";
 import { formatPhone } from "@/lib/phone";
 import { OfferBuilder, type OfferProduct } from "./offer-builder";
+import { ConfirmPaymentButton } from "./confirm-payment-button";
 
 export type CardLabels = {
+  payments: Dictionary["payments"];
   card: Dictionary["card"];
   historyKind: Dictionary["historyKind"];
   delivery: Dictionary["delivery"];
@@ -49,7 +51,9 @@ export function LeadDetailsPanel({
   onSendEmail,
   onInvoice,
   canEmail,
+  canConfirmPayment,
 }: {
+  canConfirmPayment?: boolean;
   contactId: string;
   locale: string;
   labels: CardLabels;
@@ -59,13 +63,14 @@ export function LeadDetailsPanel({
   canEmail?: boolean;
 }) {
   const [d, setD] = useState<LeadDetails | null | undefined>(undefined);
+  const [version, setVersion] = useState(0); // nach Zahlungsbestätigung neu laden
   useEffect(() => {
     let alive = true;
     leadDetailsAction(contactId).then((x) => alive && setD(x));
     return () => {
       alive = false;
     };
-  }, [contactId]);
+  }, [contactId, version]);
 
   const L = labels.card;
   const dt = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" });
@@ -136,6 +141,30 @@ export function LeadDetailsPanel({
         </section>
         <section className="rounded-md border border-slate-200 bg-white p-3">
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">C · {L.orders}</h3>
+          {d.openInvoices.length > 0 && (
+            <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2" data-testid="card-open-invoices">
+              <p className="mb-1 text-xs font-semibold text-amber-900">🧾 {labels.payments.openInvoices}</p>
+              <ul className="space-y-1">
+                {d.openInvoices.map((i) => (
+                  <li key={i.id} className="flex flex-wrap items-center justify-between gap-2" data-invoice={i.number}>
+                    <span>
+                      <span className="font-mono">{i.number}</span> · {day.format(new Date(i.issuedAt))} · <strong className="tabular-nums">{eur.format(i.gross)}</strong>
+                    </span>
+                    {canConfirmPayment ? (
+                      <ConfirmPaymentButton
+                        invoiceId={i.id}
+                        question={labels.payments.question.replace("{number}", i.number).replace("{amount}", eur.format(i.gross))}
+                        labels={labels.payments}
+                        onDone={() => setVersion((v) => v + 1)}
+                      />
+                    ) : (
+                      <span className="text-xs text-amber-800">{labels.payments.open}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {d.orders.length === 0 ? (
             <p className="text-slate-400">{L.noOrders}</p>
           ) : (

@@ -200,7 +200,7 @@ test("Kundenkarte: links A–C, rechts Angebot — Produkt wählen, „+“, Men
   await expect(page.locator(`tr[data-lead="${lead.id}"]`).getByTestId("offer-more")).toHaveCount(0);
 });
 
-test("Verkaufszyklus: Angebot per E-Mail → „Angebot gesendet“ → Rechnung gesendet → Admin bestätigt Zahlung → „Bestellung“", async ({ browser }) => {
+test("Verkaufszyklus in Leads: Angebot per E-Mail → „Angebot gesendet“ → Rechnung gesendet → Admin bestätigt Zahlung in der Lead-Zeile → „Bestellung“", async ({ browser }) => {
   const lead = await db.contact.findFirstOrThrow({
     where: { owner: { email: "agent4@demo.local" }, offerItems: { some: {} }, email: { not: null }, leadStatus: { in: ["NEW", "NO_ANSWER", "INTERESTED", "CALLBACK"] }, consents: { some: { status: "GRANTED" } } },
   });
@@ -233,22 +233,34 @@ test("Verkaufszyklus: Angebot per E-Mail → „Angebot gesendet“ → Rechnung
   await agent.goto("/agent?status=INVOICE_SENT");
   await expect(agent.locator(`tr[data-lead="${lead.id}"]`)).toBeVisible();
 
-  // 3) Agent darf keine Zahlung bestätigen
-  await agent.goto("/admin/invoices");
-  await expect(agent.getByTestId("payments-table")).toHaveCount(0);
+  // 3) Operator sieht die offene Rechnung in der Karte, kann aber keine Zahlung bestätigen
+  await expect(agent.getByTestId("confirm-payment")).toHaveCount(0);
+  await agent.goto(`/agent/leads?q=${lead.customerNo}`);
+  await expect(row.getByTestId("confirm-payment")).toHaveCount(0);
+  await row.getByTestId("lead-name").click();
+  await expect(agent.getByTestId("card-open-invoices")).toContainText(number);
+  await expect(agent.getByTestId("card-open-invoices").getByTestId("confirm-payment")).toHaveCount(0);
 
-  // 4) Admin: Zahlungseingang → bestätigen
+  // 4) Administrator: Leads → „Rechnung gesendet“ → „Zahlung bestätigen“ in der Zeile
   const admin = await browser.newPage();
   await login(admin, "admin@demo.local");
   await admin.goto("/admin");
-  await admin.getByTestId("admin-payments-link").click();
-  const invRow = admin.locator(`tr[data-invoice="${number}"]`);
-  await expect(invRow).toHaveAttribute("data-paid", "0");
-  admin.once("dialog", (d) => d.accept());
-  await invRow.getByTestId("confirm-payment").click();
-  await expect(invRow).toHaveCount(0); // verschwindet aus „Offen“
-  await admin.getByTestId("pay-filter-paid").click();
-  await expect(admin.locator(`tr[data-invoice="${number}"]`).getByTestId("paid-info")).toContainText("Admin");
+  await expect(admin.getByTestId("admin-payments-link")).toHaveCount(0); // keine separate Seite mehr
+  await admin.goto("/agent/leads");
+  await admin.locator('[data-status-filter="INVOICE_SENT"]').click();
+  const adminRow = admin.locator(`tr[data-lead="${lead.id}"]`);
+  await expect(adminRow).toBeVisible();
+  admin.once("dialog", (d) => {
+    expect(d.message()).toContain(number);
+    void d.accept();
+  });
+  await adminRow.getByTestId("confirm-payment").click();
+  await expect(adminRow).toHaveCount(0); // verlässt den Filter „Rechnung gesendet“
+  await admin.goto(`/agent/leads?q=${lead.customerNo}`);
+  await expect(adminRow.getByTestId("lead-status")).toHaveValue("WON");
+  await expect(adminRow.getByTestId("confirm-payment")).toHaveCount(0);
+  const paid = await db.invoice.findUniqueOrThrow({ where: { number }, include: { paidBy: true } });
+  expect(paid.paidBy?.email).toBe("admin@demo.local");
 
   // 5) Lead ist „Bestellung“, Bestellung in der Historie, „Zahlung eingegangen“
   await agent.goto(`/agent/leads?q=${lead.customerNo}`);

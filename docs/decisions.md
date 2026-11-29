@@ -198,13 +198,18 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - **„Rechnung gesendet“** (neu, INVOICE_SENT) **ersetzt „In Bearbeitung“** (IN_PROGRESS entfernt). Automatisch nach tatsächlichem Versand der Rechnungs-E-Mail. Auch manuell wählbar (z. B. Rechnung per Post). Eigene Kachel auf der Startseite.
   Bestehende „In Bearbeitung“-Leads wurden zu „Interessiert“ (es war keine Rechnung verschickt); Leads mit bereits versendeter Rechnung zu „Rechnung gesendet“. Alte Verlaufseinträge zeigen weiterhin „In Bearbeitung“.
 - Kein Zurückstufen: Ist ein Lead „Rechnung gesendet“, „Bestellung“, „Nicht anrufen“, „Kein Interesse“ oder „Falsche Nummer“, ändert eine spätere E-Mail den Status nicht. Eine bereits bezahlte Rechnung setzt nicht mehr auf „Rechnung gesendet“.
-- **Zahlungseingang** (Verwaltung → 💶 Zahlungseingang, nur Administrator — Seite und Server-Action prüfen die Rolle): Liste offener Rechnungen (Filter offen/bezahlt/alle, Suche nach Nr., Name, E-Mail, Kundennr.), Summe offen. „Zahlung bestätigen“ (mit Rückfrage) →
+- **Zahlungseingang — im Bereich „Leads“** (nur Administrator; Komponente und Server-Action prüfen die Rolle): In der Lead-Zeile erscheint unter dem Status „💶 Zahlung bestätigen“, sobald eine unbezahlte Rechnung existiert (mehrere → Hinweis, Bestätigung in der Kundenkarte). In der Kundenkarte, Abschnitt C, stehen „Offene Rechnungen“ — Operatoren sehen sie nur, der Administrator bestätigt dort. Bequem über den Status-Filter „Rechnung gesendet“. Nach der Bestätigung (mit Rückfrage):
   1. Rechnung bezahlt (Zeitpunkt + wer bestätigt hat),
   2. Bestellung in der Bestellhistorie: neue Bestellung `B-<Rechnungsnr.>`, Status „bezahlt“ — oder, wenn die Rechnung zu einer vorhandenen Bestellung gehört, diese auf „bezahlt“,
   3. Kundenhistorie „💶 Zahlung eingegangen“,
   4. Lead → **„Bestellung“** (Statuswechsel mit Vermerk „payment“). Damit ist der Zyklus abgeschlossen.
+  Die zunächst gebaute Seite „Verwaltung → Zahlungseingang“ wurde entfernt (Vorgabe: neue Funktionen nur in „Leads“, siehe `CLAUDE.md`).
   Doppelte/gleichzeitige Bestätigung ist ausgeschlossen (bedingtes Update). Teilzahlungen, Rücknahme einer Bestätigung und Storno gibt es noch nicht.
 - Das Angebot in der Kundenkarte bleibt nach der Bestellung stehen (kann für eine Folgebestellung wiederverwendet oder mit „×“ geleert werden).
+
+## Neue Funktionen nur im Bereich „Leads“ (2026-11-29)
+
+- Vorgabe des Auftraggebers: Änderungen nur noch im Operator-Bereich „Leads“ (Startseite, Reiter Leads, Kundenkarte, Dialoge). Kontakte, Kampagnen-Modus, Kampagnen, Trichter, Tickets, Dashboard und Verwaltung sind alte Architektur — werden später entfernt oder angepasst und nicht mehr erweitert. Details in `CLAUDE.md`.
 
 ## Testzugang (offen)
 

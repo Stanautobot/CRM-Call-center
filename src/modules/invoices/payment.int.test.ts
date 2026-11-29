@@ -8,7 +8,9 @@ import { draftMessage, sendMessage } from "@/modules/messages/service";
 import { addOfferItem } from "@/modules/leads/offer-items";
 import { setLeadStatus } from "@/modules/leads/status";
 import { createInvoice } from "./service";
-import { confirmPayment, listInvoices } from "./payment";
+import { confirmPayment } from "./payment";
+import { leadDetails } from "@/modules/leads/details";
+import { listLeads } from "@/modules/leads/status";
 
 describe("Verkaufszyklus: Angebot gesendet → Rechnung gesendet → Zahlung bestätigt → Bestellung (DB)", () => {
   let agentId: string;
@@ -43,7 +45,9 @@ describe("Verkaufszyklus: Angebot gesendet → Rechnung gesendet → Zahlung bes
     expect(await status()).toBe("OFFER_SENT"); // erst der Versand zählt
     await send("RECHNUNG", inv.id);
     expect(await status()).toBe("INVOICE_SENT");
-    expect((await listInvoices("open")).map((i) => i.number)).toEqual([inv.number]);
+    // Lead-Tabelle und Kundenkarte zeigen die offene Rechnung (dort bestätigt der Administrator)
+    expect((await listLeads({}, {})).rows[0].invoices.map((i) => i.number)).toEqual([inv.number]);
+    expect((await leadDetails(contactId, adminId))?.openInvoices.map((i) => i.number)).toEqual([inv.number]);
 
     const now = new Date("2026-12-02T09:00:00Z");
     expect(await confirmPayment(adminId, inv.id, now)).toMatchObject({ ok: true });
@@ -56,8 +60,8 @@ describe("Verkaufszyklus: Angebot gesendet → Rechnung gesendet → Zahlung bes
     expect(pay).toMatchObject({ userId: adminId, data: { invoiceNumber: inv.number, gross: 59.8, orderNumber: `B-${inv.number}` } });
     const change = await prisma.activity.findFirstOrThrow({ where: { contactId, type: "STATUS_CHANGE" }, orderBy: { createdAt: "desc" } });
     expect(change.data).toEqual({ from: "INVOICE_SENT", to: "WON", via: "payment" });
-    expect(await listInvoices("open")).toHaveLength(0);
-    expect((await listInvoices("paid", "Müller")).map((i) => i.number)).toEqual([inv.number]);
+    expect((await listLeads({}, {})).rows[0].invoices).toHaveLength(0);
+    expect((await leadDetails(contactId, adminId))?.openInvoices).toHaveLength(0);
 
     // doppelt bestätigen → abgelehnt, keine zweite Bestellung
     expect(await confirmPayment(adminId, inv.id)).toEqual({ ok: false, error: "ALREADY_PAID" });

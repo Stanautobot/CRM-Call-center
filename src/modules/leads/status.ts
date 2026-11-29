@@ -214,6 +214,7 @@ export async function listLeads(scope: LeadScope, filter: LeadFilter) {
         owner: { select: { name: true } },
         leadCommentBy: { select: { name: true } },
         _count: { select: { offerItems: true } },
+        invoices: { where: { paidAt: null }, orderBy: { issuedAt: "desc" }, select: { id: true, number: true, grossAmount: true } },
         // nächster offener Rückruf (Anzeige „wann zurückrufen“)
         tasks: { where: { status: "OPEN", type: "CALLBACK" }, orderBy: { dueAt: "asc" }, take: 1, select: { dueAt: true } },
       },

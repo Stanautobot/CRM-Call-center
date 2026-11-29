@@ -13,6 +13,7 @@ import type { OfferProduct } from "./offer-builder";
 import { MessageDialog, type MessageKind } from "./message-dialog";
 import { ChatIcon, InvoiceIcon, MailIcon, SmsIcon } from "./icons";
 import { InvoiceDialog } from "./invoice-dialog";
+import { ConfirmPaymentButton } from "./confirm-payment-button";
 import { cn } from "@/lib/cn";
 
 export type LeadRow = {
@@ -28,6 +29,8 @@ export type LeadRow = {
   productQty: number;
   /** Positionen im Angebot (Kundenkarte); Tabelle zeigt Position 1 und „+N“ */
   offerCount: number;
+  /** unbezahlte Rechnungen (neueste zuerst) — Administrator bestätigt hier den Zahlungseingang */
+  openInvoices: { id: string; number: string; gross: number }[];
   discountPct: number | null;
   comment: string | null;
   commentAt: string | null;
@@ -51,6 +54,7 @@ export type GridLabels = {
   invoice: Dictionary["invoice"];
   call: CallButtonLabels;
   card: CardLabels;
+  payment: Dictionary["payments"];
 };
 
 const INTERACTIVE = "button, select, input, textarea, a, label, [data-noexpand]";
@@ -132,7 +136,9 @@ export function LeadGrid({
   showOwner,
   locale,
   labels,
+  canConfirmPayment,
 }: {
+  canConfirmPayment: boolean;
   rows: LeadRow[];
   products: OfferProduct[];
   headers: SortHeader[];
@@ -146,6 +152,7 @@ export function LeadGrid({
   const [invoiceFor, setInvoiceFor] = useState<string | null>(null);
   const [, start] = useTransition();
   const dt = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" });
+  const eur = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
   const now = Date.now();
   const L = labels.lead;
   const cols = 8 + (showOwner ? 1 : 0);
@@ -283,6 +290,19 @@ export function LeadGrid({
                         ⏰ {dt.format(new Date(r.callbackDue))}
                       </span>
                     )}
+                    {canConfirmPayment &&
+                      r.openInvoices.length > 0 &&
+                      (r.openInvoices.length === 1 ? (
+                        <ConfirmPaymentButton
+                          invoiceId={r.openInvoices[0].id}
+                          question={labels.payment.question.replace("{number}", r.openInvoices[0].number).replace("{amount}", eur.format(r.openInvoices[0].gross))}
+                          labels={labels.payment}
+                        />
+                      ) : (
+                        <button type="button" onClick={() => setOpen(r.id)} className="mt-1 block text-xs font-medium text-green-700 underline" data-testid="open-invoices">
+                          💶 {labels.payment.several.replace("{n}", String(r.openInvoices.length))}
+                        </button>
+                      ))}
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-slate-600" data-testid="last-action">
                     {r.lastActionAt ? dt.format(new Date(r.lastActionAt)) : "—"}
@@ -320,6 +340,7 @@ export function LeadGrid({
                         canEmail={r.hasEmail}
                         onSendEmail={() => setDialog({ contactId: r.id, kind: "EMAIL" })}
                         onInvoice={() => setInvoiceFor(r.id)}
+                        canConfirmPayment={canConfirmPayment}
                       />
                       <p className="bg-slate-50 px-4 pb-3 text-right text-xs">
                         <Link href={`/contacts/${r.id}`} className="underline">
