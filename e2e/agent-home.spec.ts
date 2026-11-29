@@ -152,7 +152,8 @@ test("Bestellhistorie mit Betrag, Rabatt, Status, Zahlungsart", async ({ page })
 test("E-Mail geht direkt aus dem CRM: „Senden“ → im Postfach angekommen, Status „E-Mail gesendet“; kein E-Mail-Programm", async ({ page }) => {
   await login(page, "agent2@demo.local");
   const id = await agentId("agent2@demo.local");
-  const lead = await db.contact.findFirstOrThrow({ where: { ownerId: id, leadStatus: "NEW", email: { not: null }, consents: { some: { status: "GRANTED" } } } });
+  // ohne Angebot → „E-Mail gesendet“ (mit Angebot → „Angebot gesendet“, siehe invoices.spec)
+  const lead = await db.contact.findFirstOrThrow({ where: { ownerId: id, leadStatus: "NEW", email: { not: null }, offerItems: { none: {} }, consents: { some: { status: "GRANTED" } } } });
   const before = await bucket(page, "EMAIL_SENT");
   await row(page, lead.id).getByRole("button", { name: "E-Mail", exact: true }).click();
   const dlg = page.getByTestId("message-dialog");

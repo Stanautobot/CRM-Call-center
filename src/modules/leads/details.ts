@@ -5,7 +5,7 @@ import { offerSummary } from "./offer-items";
 export type HistoryItem = {
   id: string;
   at: string;
-  kind: "CALL_STARTED" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP" | "STATUS_CHANGE" | "COMMENT" | "PRODUCT_CHANGE" | "DISCOUNT_CHANGE" | "INVOICE";
+  kind: "CALL_STARTED" | "PAYMENT" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP" | "STATUS_CHANGE" | "COMMENT" | "PRODUCT_CHANGE" | "DISCOUNT_CHANGE" | "INVOICE";
   user: string | null;
   text: string | null; // Notiz, Betreff, Kommentar
   data: Record<string, unknown>;

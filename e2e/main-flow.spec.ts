@@ -39,8 +39,8 @@ test("Hauptszenario: unbekannter Anrufer → Kontakt → Ticket → Status → B
   await expect(agent.getByTestId("ticket-title")).toContainText("Hauptszenario");
 
   await agent.goto(contactUrl);
-  await agent.getByTestId("lead-status").selectOption("IN_PROGRESS");
-  await expect(agent.getByTestId("lead-status")).toHaveValue("IN_PROGRESS");
+  await agent.getByTestId("lead-status").selectOption("INTERESTED");
+  await expect(agent.getByTestId("lead-status")).toHaveValue("INTERESTED");
 
   await sup.goto("/supervisor?period=today");
   await expect(sup.getByTestId("tk-open")).toHaveText(String(openBefore + 1));

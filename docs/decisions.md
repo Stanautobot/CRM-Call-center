@@ -192,6 +192,20 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - E2E-Tests senden echt per SMTP an ein lokales Test-Postfach (`e2e/smtp-sink.ts`), nichts verlässt die Maschine.
 - Offen: eigenes Postfach je Operator (Zugangsdaten, Anbieter) — siehe Rückfragen.
 
+## Verkaufszyklus: Angebot gesendet → Rechnung gesendet → Zahlung bestätigt → Bestellung (2026-11-29)
+
+- **„Angebot gesendet“** (OFFER_SENT, gab es schon): wird automatisch gesetzt, sobald eine E-Mail an einen Lead mit Angebot (Positionen in der Kundenkarte) tatsächlich versendet ist. E-Mail ohne Angebot → wie bisher „E-Mail gesendet“.
+- **„Rechnung gesendet“** (neu, INVOICE_SENT) **ersetzt „In Bearbeitung“** (IN_PROGRESS entfernt). Automatisch nach tatsächlichem Versand der Rechnungs-E-Mail. Auch manuell wählbar (z. B. Rechnung per Post). Eigene Kachel auf der Startseite.
+  Bestehende „In Bearbeitung“-Leads wurden zu „Interessiert“ (es war keine Rechnung verschickt); Leads mit bereits versendeter Rechnung zu „Rechnung gesendet“. Alte Verlaufseinträge zeigen weiterhin „In Bearbeitung“.
+- Kein Zurückstufen: Ist ein Lead „Rechnung gesendet“, „Bestellung“, „Nicht anrufen“, „Kein Interesse“ oder „Falsche Nummer“, ändert eine spätere E-Mail den Status nicht. Eine bereits bezahlte Rechnung setzt nicht mehr auf „Rechnung gesendet“.
+- **Zahlungseingang** (Verwaltung → 💶 Zahlungseingang, nur Administrator — Seite und Server-Action prüfen die Rolle): Liste offener Rechnungen (Filter offen/bezahlt/alle, Suche nach Nr., Name, E-Mail, Kundennr.), Summe offen. „Zahlung bestätigen“ (mit Rückfrage) →
+  1. Rechnung bezahlt (Zeitpunkt + wer bestätigt hat),
+  2. Bestellung in der Bestellhistorie: neue Bestellung `B-<Rechnungsnr.>`, Status „bezahlt“ — oder, wenn die Rechnung zu einer vorhandenen Bestellung gehört, diese auf „bezahlt“,
+  3. Kundenhistorie „💶 Zahlung eingegangen“,
+  4. Lead → **„Bestellung“** (Statuswechsel mit Vermerk „payment“). Damit ist der Zyklus abgeschlossen.
+  Doppelte/gleichzeitige Bestätigung ist ausgeschlossen (bedingtes Update). Teilzahlungen, Rücknahme einer Bestätigung und Storno gibt es noch nicht.
+- Das Angebot in der Kundenkarte bleibt nach der Bestellung stehen (kann für eine Folgebestellung wiederverwendet oder mit „×“ geleert werden).
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

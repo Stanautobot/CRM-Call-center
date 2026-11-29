@@ -6,17 +6,17 @@ import { audit } from "@/lib/audit";
 type Tx = Prisma.TransactionClient;
 
 /** Startseite: Kacheln (Reihenfolge wie im Entwurf), „Bestellung“ (WON) zuletzt und grün. */
-export const LEAD_BUCKETS: LeadStatus[] = ["NEW", "NO_ANSWER", "CALLBACK", "OFFER_SENT", "EMAIL_SENT", "WON"];
+export const LEAD_BUCKETS: LeadStatus[] = ["NEW", "NO_ANSWER", "CALLBACK", "OFFER_SENT", "EMAIL_SENT", "INVOICE_SENT", "WON"];
 
 /** Auswahl im Dropdown (manuell setzbar). NEW ist nur Ausgangszustand. */
 export const MANUAL_STATUSES: LeadStatus[] = [
-  "IN_PROGRESS",
   "NO_ANSWER",
   "CALLBACK",
   "INTERESTED",
   "MEETING_SCHEDULED",
   "OFFER_SENT",
   "EMAIL_SENT",
+  "INVOICE_SENT", // ersetzt „In Bearbeitung“; automatisch nach Versand der Rechnung
   "NOT_INTERESTED",
   "WRONG_NUMBER",
   "DO_NOT_CALL",
@@ -43,8 +43,6 @@ export function leadStatusForDisposition(d: Disposition): LeadStatus | null {
       return "DO_NOT_CALL";
     case "SUCCESS":
       return "WON";
-    case "CONNECTED":
-      return "IN_PROGRESS";
     default:
       return null; // RESOLVED, ESCALATED: Support, kein Vertriebsstatus
   }
@@ -82,7 +80,7 @@ export async function changeLeadStatusTx(
   c: { id: string; leadStatus: LeadStatus },
   to: LeadStatus,
   now: Date,
-  via: "manual" | "call" | "email",
+  via: "manual" | "call" | "email" | "payment",
 ) {
   await tx.contact.update({ where: { id: c.id }, data: { leadStatus: to, leadStatusAt: now, lastActionAt: now } });
   // Rückruf-Erinnerung ist erledigt, sobald der Lead einen anderen Status bekommt

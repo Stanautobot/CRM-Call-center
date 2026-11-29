@@ -199,3 +199,63 @@ test("Kundenkarte: links A–C, rechts Angebot — Produkt wählen, „+“, Men
   await expect(page.getByTestId("offer-total")).toHaveText(fmt(r2(pa * 2)));
   await expect(page.locator(`tr[data-lead="${lead.id}"]`).getByTestId("offer-more")).toHaveCount(0);
 });
+
+test("Verkaufszyklus: Angebot per E-Mail → „Angebot gesendet“ → Rechnung gesendet → Admin bestätigt Zahlung → „Bestellung“", async ({ browser }) => {
+  const lead = await db.contact.findFirstOrThrow({
+    where: { owner: { email: "agent4@demo.local" }, offerItems: { some: {} }, email: { not: null }, leadStatus: { in: ["NEW", "NO_ANSWER", "INTERESTED", "CALLBACK"] }, consents: { some: { status: "GRANTED" } } },
+  });
+  const agent = await browser.newPage();
+  await login(agent, "agent4@demo.local");
+  await agent.goto(`/agent/leads?q=${lead.customerNo}`);
+  const row = agent.locator(`tr[data-lead="${lead.id}"]`);
+
+  // 1) Angebot per E-Mail aus der Karte → „Angebot gesendet“
+  await row.getByTestId("lead-name").click();
+  await agent.getByTestId("offer-email").click();
+  let msg = agent.getByTestId("message-dialog");
+  await msg.getByTestId("message-send").click();
+  await expect(msg.getByTestId("message-result")).toContainText(/Versendet|Sent|Отправлено/i);
+  await msg.getByRole("button", { name: /Schließen/ }).first().click();
+  await expect(row.getByTestId("lead-status")).toHaveValue("OFFER_SENT");
+
+  // 2) Rechnung erstellen → sofort senden → „Rechnung gesendet“ (statt „In Bearbeitung“)
+  await row.getByRole("button", { name: "Rechnung", exact: true }).click();
+  await agent.getByTestId("invoice-dialog").getByRole("button", { name: "Rechnung erstellen" }).click();
+  msg = agent.getByTestId("message-dialog");
+  const number = (await msg.getByLabel("Betreff").inputValue()).split(" ").pop()!;
+  await msg.getByTestId("message-send").click();
+  await expect(msg.getByTestId("message-result")).toBeVisible();
+  await msg.getByRole("button", { name: /Schließen/ }).first().click();
+  await expect(row.getByTestId("lead-status")).toHaveValue("INVOICE_SENT");
+  const options = await row.getByTestId("lead-status").locator("option").allTextContents();
+  expect(options).toContain("Rechnung gesendet");
+  expect(options).not.toContain("In Bearbeitung");
+  await agent.goto("/agent?status=INVOICE_SENT");
+  await expect(agent.locator(`tr[data-lead="${lead.id}"]`)).toBeVisible();
+
+  // 3) Agent darf keine Zahlung bestätigen
+  await agent.goto("/admin/invoices");
+  await expect(agent.getByTestId("payments-table")).toHaveCount(0);
+
+  // 4) Admin: Zahlungseingang → bestätigen
+  const admin = await browser.newPage();
+  await login(admin, "admin@demo.local");
+  await admin.goto("/admin");
+  await admin.getByTestId("admin-payments-link").click();
+  const invRow = admin.locator(`tr[data-invoice="${number}"]`);
+  await expect(invRow).toHaveAttribute("data-paid", "0");
+  admin.once("dialog", (d) => d.accept());
+  await invRow.getByTestId("confirm-payment").click();
+  await expect(invRow).toHaveCount(0); // verschwindet aus „Offen“
+  await admin.getByTestId("pay-filter-paid").click();
+  await expect(admin.locator(`tr[data-invoice="${number}"]`).getByTestId("paid-info")).toContainText("Admin");
+
+  // 5) Lead ist „Bestellung“, Bestellung in der Historie, „Zahlung eingegangen“
+  await agent.goto(`/agent/leads?q=${lead.customerNo}`);
+  await expect(row.getByTestId("lead-status")).toHaveValue("WON");
+  await row.getByTestId("lead-name").click();
+  await expect(agent.getByTestId("card-orders")).toContainText(`B-${number}`);
+  await expect(agent.getByTestId("card-history").locator('tr[data-kind="PAYMENT"]').first()).toContainText(number);
+  await admin.close();
+  await agent.close();
+});

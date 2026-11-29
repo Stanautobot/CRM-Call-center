@@ -60,13 +60,13 @@ enum ContactSource {
 /// automatisch gesetzt und kann vom Agenten manuell geändert werden (Verlauf im Audit-Log).
 enum LeadStatus {
   NEW
-  IN_PROGRESS
   NO_ANSWER
   CALLBACK
   INTERESTED
   MEETING_SCHEDULED
   OFFER_SENT
   EMAIL_SENT
+  INVOICE_SENT // „Rechnung gesendet“ — ersetzt „In Bearbeitung“; nach bestätigter Zahlung → WON
   WON
   NOT_INTERESTED
   WRONG_NUMBER
@@ -103,6 +103,7 @@ enum ActivityType {
   PRODUCT_CHANGE
   DISCOUNT_CHANGE
   INVOICE // Rechnung erstellt / versendet
+  PAYMENT // Zahlungseingang zu einer Rechnung vom Administrator bestätigt
   CALL_STARTED // Agent hat „Anrufen“ geklickt → Zoiper (das Gespräch selbst erfasst das CRM nicht)
 }
 
@@ -244,6 +245,7 @@ model User {
   leadComments    Contact[]        @relation("LeadCommentBy")
   activities      Activity[]
   invoices        Invoice[]
+  paymentsConfirmed Invoice[]   @relation("InvoicePaidBy")
 }
 
 /// Verlauf der Agentenstatus — Grundlage für Produktivzeit, Anrufe/Stunde und Nachbearbeitungszeit.
@@ -648,6 +650,9 @@ model Invoice {
   order       Order?   @relation(fields: [orderId], references: [id])
   userId      String?
   user        User?    @relation(fields: [userId], references: [id])
+  paidAt      DateTime? // Zahlung eingegangen (vom Administrator bestätigt)
+  paidById    String?
+  paidBy      User?    @relation("InvoicePaidBy", fields: [paidById], references: [id])
   description String // Leistung
   quantity    Int      @default(1)
   unitPrice   Decimal? @db.Decimal(12, 2) // Einzelpreis brutto vor Rabatt

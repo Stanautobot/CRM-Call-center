@@ -7,13 +7,13 @@ import { setLeadStatusAction } from "@/modules/leads/status-actions";
 import { cn } from "@/lib/cn";
 
 const MANUAL: LeadStatus[] = [
-  "IN_PROGRESS",
   "NO_ANSWER",
   "CALLBACK",
   "INTERESTED",
   "MEETING_SCHEDULED",
   "OFFER_SENT",
   "EMAIL_SENT",
+  "INVOICE_SENT",
   "NOT_INTERESTED",
   "WRONG_NUMBER",
   "DO_NOT_CALL",
@@ -22,7 +22,8 @@ const MANUAL: LeadStatus[] = [
 
 const tone: Partial<Record<LeadStatus, string>> = {
   NEW: "text-sky-800",
-  IN_PROGRESS: "text-green-700",
+  OFFER_SENT: "text-sky-800",
+  INVOICE_SENT: "text-indigo-700 font-medium",
   INTERESTED: "text-green-700",
   MEETING_SCHEDULED: "text-green-700",
   WON: "border-green-500 bg-green-50 text-green-800 font-semibold",
@@ -86,7 +87,6 @@ export function LeadStatusSelect({
         )}
         {list.map((s) => (
           <option key={s} value={s} className={s === "WON" ? "bg-green-50 font-semibold text-green-800" : undefined}>
-            {s === "IN_PROGRESS" ? "★ " : ""}
             {labels.names[s]}
           </option>
         ))}

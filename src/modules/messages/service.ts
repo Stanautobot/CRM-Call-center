@@ -17,7 +17,9 @@ export const channelOf = (k: MessageKind): MessageChannel => (k === "MAHNUNG" ||
 const activityType = (k: MessageKind) => (k === "RECHNUNG" ? ("INVOICE" as const) : k);
 /** Vertragsabwicklung (Rechnung, Mahnung) braucht keine Werbe-Einwilligung. */
 const transactional = (k: MessageKind) => k === "MAHNUNG" || k === "RECHNUNG";
-const EARLY = ["NEW", "IN_PROGRESS", "NO_ANSWER"] as const;
+const EARLY = ["NEW", "NO_ANSWER", "CALLBACK", "INTERESTED", "MEETING_SCHEDULED"] as const;
+/** Status, aus denen eine E-Mail/Rechnung den Lead nicht zurückstuft. */
+const KEEP_ON_EMAIL = ["INVOICE_SENT", "WON", "DO_NOT_CALL", "NOT_INTERESTED", "WRONG_NUMBER"] as const;
 
 async function loadContact(contactId: string) {
   return prisma.contact.findFirst({
@@ -177,11 +179,22 @@ async function record(
   return a;
 }
 
-/** Nach tatsächlichem Versand (Dienst oder vom Agenten bestätigt): E-Mail an frühen Lead → „E-Mail gesendet“. */
-async function afterDelivered(tx: Prisma.TransactionClient, userId: string, c: C, kind: MessageKind, now: Date) {
+/**
+ * Nach tatsächlichem Versand (Dienst oder vom Agenten bestätigt) — Verkaufszyklus:
+ * E-Mail mit Angebot → „Angebot gesendet“; E-Mail ohne Angebot an frühen Lead → „E-Mail gesendet“;
+ * Rechnung → „Rechnung gesendet“ (bis die Zahlung bestätigt ist → „Bestellung“).
+ */
+async function afterDelivered(tx: Prisma.TransactionClient, userId: string, c: C, kind: MessageKind, now: Date, invoiceId?: string | null) {
   await tx.contact.update({ where: { id: c.id }, data: { lastContactAt: now, lastActionAt: now } });
-  if (kind === "EMAIL" && (EARLY as readonly string[]).includes(c.leadStatus)) {
-    await changeLeadStatusTx(tx, userId, c, "EMAIL_SENT", now, "email");
+  const keep = (KEEP_ON_EMAIL as readonly string[]).includes(c.leadStatus);
+  if (kind === "EMAIL" && !keep) {
+    const hasOffer = (await tx.offerItem.count({ where: { contactId: c.id } })) > 0;
+    if (hasOffer) await changeLeadStatusTx(tx, userId, c, "OFFER_SENT", now, "email");
+    else if ((EARLY as readonly string[]).includes(c.leadStatus)) await changeLeadStatusTx(tx, userId, c, "EMAIL_SENT", now, "email");
+  }
+  if (kind === "RECHNUNG" && c.leadStatus !== "WON" && c.leadStatus !== "DO_NOT_CALL") {
+    const inv = invoiceId ? await tx.invoice.findUnique({ where: { id: invoiceId }, select: { paidAt: true } }) : null;
+    if (!inv?.paidAt) await changeLeadStatusTx(tx, userId, c, "INVOICE_SENT", now, "email");
   }
 }
 
@@ -198,7 +211,7 @@ export async function sendMessage(userId: string, input: SendInput): Promise<{ o
   const now = input.now ?? new Date();
   const a = await prisma.$transaction(async (tx) => {
     const act = await record(tx, userId, c, { ...input, now }, res.ok ? "SENT" : "FAILED", provider.id, res.ok ? { externalId: res.externalId ?? null } : { error: res.error });
-    if (res.ok) await afterDelivered(tx, userId, c, input.kind, now);
+    if (res.ok) await afterDelivered(tx, userId, c, input.kind, now, input.invoiceId);
     return act;
   });
   await audit({ userId, action: `message_${input.kind.toLowerCase()}`, entityType: "Contact", entityId: c.id, meta: { delivery: res.ok ? "SENT" : "FAILED" } });
@@ -234,7 +247,7 @@ export async function confirmHandoff(userId: string, activityId: string, now: Da
   if (!c) return { ok: false as const, error: "NOT_FOUND" as const };
   await prisma.$transaction(async (tx) => {
     await tx.activity.update({ where: { id: a.id }, data: { delivery: "CONFIRMED_BY_AGENT" } });
-    await afterDelivered(tx, userId, c, (a.type === "INVOICE" ? "RECHNUNG" : a.type) as MessageKind, now);
+    await afterDelivered(tx, userId, c, (a.type === "INVOICE" ? "RECHNUNG" : a.type) as MessageKind, now, (a.data as { invoiceId?: string } | null)?.invoiceId);
   });
   return { ok: true as const };
 }

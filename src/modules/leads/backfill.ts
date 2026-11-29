@@ -16,7 +16,7 @@ UPDATE "Contact" c SET "leadStatus" = CASE lc.disposition
     WHEN 'WRONG_NUMBER' THEN 'WRONG_NUMBER'::"LeadStatus"
     WHEN 'DO_NOT_CALL' THEN 'DO_NOT_CALL'::"LeadStatus"
     WHEN 'SUCCESS' THEN 'WON'::"LeadStatus"
-    ELSE 'IN_PROGRESS'::"LeadStatus" END,
+    ELSE 'INTERESTED'::"LeadStatus" END,
   "leadStatusAt" = lc."startedAt"
 FROM (SELECT DISTINCT ON ("contactId") "contactId", disposition, "startedAt" FROM "Call"
       WHERE "contactId" IS NOT NULL AND disposition IS NOT NULL ORDER BY "contactId", "startedAt" DESC) lc

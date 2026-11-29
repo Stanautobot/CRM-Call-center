@@ -19,6 +19,7 @@ export type CardLabels = {
 
 const KIND_ICON: Record<HistoryItem["kind"], string> = {
   CALL_STARTED: "📞",
+  PAYMENT: "💶",
   EMAIL: "✉",
   MAHNUNG: "✉",
   SMS: "💬",
@@ -89,6 +90,10 @@ export function LeadDetailsPanel({
         return `${x.from != null ? `${x.from} %` : "—"} → ${x.to != null ? `${x.to} %` : "—"}`;
       case "COMMENT":
         return h.text ?? "—";
+      case "PAYMENT":
+        return [x.invoiceNumber ? `Nr. ${x.invoiceNumber}` : null, x.gross != null ? eur.format(Number(x.gross)) : null, x.orderNumber ? `→ ${x.orderNumber}` : null]
+          .filter(Boolean)
+          .join(" · ");
       case "INVOICE":
         return [
           x.invoiceNumber ? `Nr. ${x.invoiceNumber}` : null,
@@ -196,7 +201,7 @@ export function LeadDetailsPanel({
                 {d.history.map((h) => (
                   <tr key={h.id} data-kind={h.kind}>
                     <td className="whitespace-nowrap py-1 pr-3 text-slate-600">{dt.format(new Date(h.at))}</td>
-                    <td className={`whitespace-nowrap pr-3 ${h.kind === "MAHNUNG" ? "text-red-700" : ""}`}>
+                    <td className={`whitespace-nowrap pr-3 ${h.kind === "MAHNUNG" ? "text-red-700" : h.kind === "PAYMENT" ? "font-medium text-green-700" : ""}`}>
                       <span aria-hidden="true" className={h.kind === "MAHNUNG" ? "text-red-600" : ""}>
                         {KIND_ICON[h.kind]}{" "}
                       </span>
