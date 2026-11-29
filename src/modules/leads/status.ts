@@ -6,21 +6,22 @@ import { audit } from "@/lib/audit";
 type Tx = Prisma.TransactionClient;
 
 /** Startseite: Kacheln (Reihenfolge wie im Entwurf), „Bestellung“ (WON) zuletzt und grün. */
-export const LEAD_BUCKETS: LeadStatus[] = ["NEW", "NO_ANSWER", "CALLBACK", "OFFER_SENT", "EMAIL_SENT", "INVOICE_SENT", "WON"];
+export const LEAD_BUCKETS: LeadStatus[] = ["NEW", "NO_ANSWER", "CALLBACK", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"];
 
 /** Auswahl im Dropdown (manuell setzbar). NEW ist nur Ausgangszustand. */
 export const MANUAL_STATUSES: LeadStatus[] = [
+  // Reihenfolge = Ablauf: Ergebnisse des Anrufs (auch negative), dann Verkaufszyklus bis „Bestellung“ (zuletzt)
   "NO_ANSWER",
   "CALLBACK",
-  "INTERESTED",
-  "MEETING_SCHEDULED",
-  "OFFER_SENT",
-  "EMAIL_SENT",
-  "INVOICE_SENT", // ersetzt „In Bearbeitung“; automatisch nach Versand der Rechnung
   "NOT_INTERESTED",
   "WRONG_NUMBER",
   "DO_NOT_CALL",
-  "WON", // „Bestellung“ — bewusst zuletzt
+  "INTERESTED",
+  "MEETING_SCHEDULED",
+  "EMAIL_SENT",
+  "OFFER_SENT",
+  "INVOICE_SENT",
+  "WON", // „Bestellung“ — Abschluss, bewusst zuletzt
 ];
 
 /** Anzeige-Reihenfolge aller Status (Filter, Statistik): „Bestellung“ zuletzt. */

@@ -9,14 +9,14 @@ import { cn } from "@/lib/cn";
 const MANUAL: LeadStatus[] = [
   "NO_ANSWER",
   "CALLBACK",
-  "INTERESTED",
-  "MEETING_SCHEDULED",
-  "OFFER_SENT",
-  "EMAIL_SENT",
-  "INVOICE_SENT",
   "NOT_INTERESTED",
   "WRONG_NUMBER",
   "DO_NOT_CALL",
+  "INTERESTED",
+  "MEETING_SCHEDULED",
+  "EMAIL_SENT",
+  "OFFER_SENT",
+  "INVOICE_SENT",
   "WON", // „Bestellung“ zuletzt
 ];
 

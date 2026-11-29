@@ -135,6 +135,14 @@ test("Status „Bestellung“ steht zuletzt, ist grün und hat eine eigene Kache
   const chips = page.getByTestId("status-filter").getByRole("link");
   await expect(chips.last()).toContainText("Bestellung");
   await expect(chips.last()).toHaveClass(/green/);
+  // Reihenfolge = Ablauf: … → Angebot → Rechnung → Bestellung; alle Status in einer Zeile (1280 px)
+  const order = await page.getByTestId("status-filter").locator("[data-status-filter]").evaluateAll((els) => els.map((e) => e.getAttribute("data-status-filter")));
+  expect(order.slice(-4)).toEqual(["EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"]);
+  expect(order).toHaveLength(12);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const fit = await page.getByTestId("status-filter").evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, h: el.clientHeight }));
+  expect(fit.sw).toBeLessThanOrEqual(fit.cw);
+  expect(fit.h).toBeLessThan(40);
 });
 
 test("Kundenkarte: links A–C, rechts Angebot — Produkt wählen, „+“, Menge/Rabatt, Gesamtsumme; Tabelle zeigt +1; Rechnung mit allen Positionen", async ({ page }) => {

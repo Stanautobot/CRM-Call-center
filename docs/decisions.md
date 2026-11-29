@@ -218,6 +218,12 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Ist SMTP eingerichtet, wird immer echt gesendet; `MAIL_DEMO=0` schaltet den Testmodus ab (für Produktion in `.env.production.example`).
 - Reiter „Leads“: die Status des Verkaufszyklus (Neue Leads, Nicht erreicht, Rückruf, Angebot gesendet, E-Mail gesendet, Rechnung gesendet, Bestellung) stehen immer in der Filterleiste, auch mit 0; übrige Status nur, wenn es Leads darin gibt.
 
+## Status-Reihenfolge und Filterleiste in Leads (2026-11-29)
+
+- Einheitliche Reihenfolge nach Ablauf (Filterleiste, Status-Dropdown, Statistik): Neu → Nicht erreicht → Rückruf → Kein Interesse → Falsche Nummer → Nicht anrufen → Interessiert → Termin → E-Mail gesendet → Angebot gesendet → Rechnung gesendet → **Bestellung (zuletzt)**. Erst die Ergebnisse des Anrufs (auch negative), dann der Verkaufszyklus bis zum Abschluss.
+- Filterleiste im Reiter „Leads“: alle 12 Status immer sichtbar, in **einer Zeile** (geprüft bei 1280 px in DE/RU/EN). Dafür Kurzbezeichnungen (`leadStatusShort`, z. B. „Falsche Nr.“, „Termin“), voller Name als Tooltip; Anzahl als kleine Zahl, leere Status grau. Bei sehr schmalen Fenstern scrollt nur die Leiste waagerecht.
+- Kacheln der Startseite in derselben Reihenfolge (… E-Mail gesendet → Angebot gesendet → Rechnung gesendet → Bestellung).
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

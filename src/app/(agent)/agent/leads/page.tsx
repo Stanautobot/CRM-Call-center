@@ -4,7 +4,7 @@ import { getDictionary } from "@/i18n";
 import { AppShell } from "@/components/app-shell";
 import { AgentHeader } from "@/components/leads/agent-header";
 import { LeadTable, filterFromParams, isLeadStatus, type LeadParams } from "@/components/leads/lead-table";
-import { LEAD_BUCKETS, STATUS_ORDER, leadCounts, listLeads } from "@/modules/leads/status";
+import { STATUS_ORDER, leadCounts, listLeads } from "@/modules/leads/status";
 import { agentContext } from "@/modules/leads/agent-context";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
@@ -24,28 +24,33 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
   return (
     <AppShell user={user}>
       <AgentHeader t={t} name={ctx.me.name} status={ctx.me.status} active="leads" openTickets={ctx.openTickets} />
-      <nav className="mb-4 flex flex-wrap gap-1.5 text-sm" aria-label={t.home.status} data-testid="status-filter">
-        <Link href="/agent/leads" className={cn("rounded-full border px-3 py-1", !status ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50")}>
-          {t.home.allStatuses} ({total})
+      {/* alle Status in einer Zeile, Reihenfolge = Ablauf; „Bestellung“ zuletzt */}
+      <nav className="mb-4 flex flex-nowrap gap-[3px] overflow-x-auto pb-1 text-xs" aria-label={t.home.status} data-testid="status-filter">
+        <Link
+          href="/agent/leads"
+          className={cn("shrink-0 whitespace-nowrap rounded-full border px-[7px] py-1", !status ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50")}
+        >
+          {t.home.allShort} <span className="tabular-nums opacity-70">{total}</span>
         </Link>
-        {/* Verkaufszyklus immer sichtbar (auch mit 0), übrige Status nur wenn vorhanden */}
-        {STATUS_ORDER.filter((s) => LEAD_BUCKETS.includes(s) || counts[s]).map((s) => (
+        {STATUS_ORDER.map((s) => (
           <Link
             key={s}
             href={`/agent/leads?status=${s}`}
             data-status-filter={s}
+            title={t.leadStatus[s]}
+            aria-current={status === s ? "page" : undefined}
             className={cn(
-              "rounded-full border px-3 py-1",
+              "shrink-0 whitespace-nowrap rounded-full border px-[7px] py-1",
               s === "WON"
                 ? status === s
                   ? "border-green-700 bg-green-600 font-semibold text-white"
                   : "border-green-500 bg-green-50 font-semibold text-green-800 hover:bg-green-100"
                 : status === s
                   ? "border-slate-900 bg-slate-900 text-white"
-                  : "border-slate-300 bg-white hover:bg-slate-50",
+                  : cn("border-slate-300 bg-white hover:bg-slate-50", !counts[s] && "text-slate-400"),
             )}
           >
-            {t.leadStatus[s]} ({counts[s] ?? 0})
+            {t.leadStatusShort[s]} <span className="tabular-nums opacity-70">{counts[s] ?? 0}</span>
           </Link>
         ))}
       </nav>
