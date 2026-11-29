@@ -28,7 +28,7 @@ export const ru: Dictionary = {
     accept: "Открыть карточку",
     acceptUnknown: "Принять звонок (неизвестный)",
     noMatch: "Контакт с таким номером не найден.",
-    createContact: "Создать контакт",
+    createContact: "Создать лид",
   },
   call: {
     more: "Заметка / время перезвона", tableHint: "… или просто выберите статус в таблице лидов.",
@@ -416,6 +416,19 @@ export const ru: Dictionary = {
     system: "Система",
     count: "Записей: {count} (макс. 500)",
   },
+  newLead: {
+    button: "Новый лид",
+    title: "Новый лид",
+    firstName: "Имя",
+    lastName: "Фамилия",
+    phone: "Телефон",
+    email: "E-mail",
+    language: "Язык",
+    save: "Создать лид",
+    cancel: "Отмена",
+    openExisting: "Открыть лид",
+    errors: { REQUIRED: "Укажите имя или фамилию.", INVALID_NUMBER: "Неверный номер телефона.", INVALID_EMAIL: "Неверный e-mail.", PHONE_EXISTS: "Этот номер уже есть у лида #{no}." },
+  },
   leadStatusShort: {
     NEW: "Новые",
     NO_ANSWER: "Не дозвон.",
@@ -506,6 +519,8 @@ export const ru: Dictionary = {
     act: { RECHNUNG: "Rechnung (счёт)", EMAIL: "E-mail", MAHNUNG: "Mahnung (напоминание об оплате)", CALL: "Позвонить", WHATSAPP: "WhatsApp", SMS: "SMS" },
   },
   card: {
+    consent: "Согласие",
+    noConsent: "нет согласия (реклама запрещена)",
     offer: {
       title: "Предложение клиенту",
       choose: "Выберите продукт …",

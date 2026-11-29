@@ -12,5 +12,5 @@ export function leadStatusLabels(t: Dictionary) {
 }
 
 export function inboundLabels(t: Dictionary): InboundLabels {
-  return { ...t.inbound, dnc: t.contacts.dnc, errors: t.errors };
+  return { ...t.inbound, dnc: t.contacts.dnc, errors: t.errors, newLead: t.newLead };
 }

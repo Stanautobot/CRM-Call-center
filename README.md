@@ -2,7 +2,8 @@
 
 CRM für ein gemischtes Call-Center (Inbound-Support + Outbound-Vertrieb) mit Telefonie über **Fonial** und Softphone **Zoiper**. Oberfläche: Deutsch / Русский / English.
 
-Status: **Phase 5** — Kontakte und Anrufe (Click-to-Call über Zoiper), Tickets mit SLA und Eskalation, Wissensdatenbank, Outbound-Kampagnen mit Warteschlange und Skript, Lead-Import (Excel/CSV), Vertriebstrichter, Supervisor-Dashboard mit Live-Status, Kennzahlen und CSV-Export.
+Status: Der gesamte Arbeitsablauf des Operators läuft im **Arbeitsplatz → Leads**: Lead-Tabelle mit Status, Produkt, Rabatt, Kommentar und Aktionen (Rechnung, E-Mail, Mahnung, Anrufen über Zoiper, WhatsApp, SMS), Kundenkarte (A Persönliche Daten, B Kontaktdaten mit Einwilligung, C Bestellhistorie mit offenen Rechnungen, D Kundenhistorie, rechts das Angebot), neuer Lead, eingehende Anrufe, Verkaufszyklus Angebot gesendet → Rechnung gesendet → Zahlung bestätigt (Administrator) → Bestellung, DSGVO-Auskunft/Löschung. Dazu Lead-Import (Excel/CSV) und Kampagnen für Supervisor, Supervisor-Dashboard, Verwaltung.
+Entfernt (2026-11-29): Kontakte, Kampagnen-Modus, Tickets, Wissen, Trichter, Anrufjournal — siehe `docs/decisions.md`.
 
 ## Voraussetzungen
 
@@ -37,7 +38,7 @@ docker compose exec db psql -U crm -c "CREATE DATABASE crm_test;" -c "CREATE DAT
 
 ## Telefonie Stufe 0: Zoiper als Standard-App für `tel:`-Links
 
-Klick auf „Anrufen“ im CRM übergibt **nur** die Nummer an Zoiper (`tel:+49…`-Link; Sperrliste und im Kampagnen-Modus die Einwilligung werden vorher auf dem Server geprüft) und vermerkt „Anruf gestartet · Datum · Operator“ im Kundenverlauf. Das Gespräch selbst erfasst das CRM nicht: kein Anruf-Datensatz, kein Timer, kein automatischer Status. Nach dem Gespräch wählt der Agent den Lead-Status (Lead-Tabelle, Kontaktseite oder Kampagnen-Modus). Ein Anrufjournal mit Dauer und Kennzahlen kommt später aus dem Fonial-Journal (Phase 6).
+Klick auf „Anrufen“ im CRM übergibt **nur** die Nummer an Zoiper (`tel:+49…`-Link; Sperrliste und bei Kampagnenanrufen die Einwilligung werden vorher auf dem Server geprüft) und vermerkt „Anruf gestartet · Datum · Operator“ im Kundenverlauf. Das Gespräch selbst erfasst das CRM nicht: kein Anruf-Datensatz, kein Timer, kein automatischer Status. Nach dem Gespräch wählt der Agent den Lead-Status in der Lead-Tabelle. Ein Anrufjournal mit Dauer und Kennzahlen kommt später aus dem Fonial-Journal (Phase 6).
 Das Betriebssystem gibt diesen Link an die Standard-App für Telefonie weiter — das muss **Zoiper** sein (mit dem Fonial-SIP-Konto eingerichtet).
 
 **Windows 10/11**

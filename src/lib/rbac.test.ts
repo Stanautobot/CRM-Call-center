@@ -12,12 +12,10 @@ describe("canAccess", () => {
     expect(canAccess("SUPERVISOR", "/supervisor")).toBe(true);
     expect(canAccess("SUPERVISOR", "/admin")).toBe(false);
   });
-  it("Kampagnen und Import nur Supervisor/Admin, Kampagnen-Modus und Trichter für alle", () => {
+  it("Kampagnen und Import nur Supervisor/Admin", () => {
     expect(canAccess("AGENT", "/campaigns")).toBe(false);
     expect(canAccess("AGENT", "/import")).toBe(false);
     expect(canAccess("SUPERVISOR", "/campaigns/abc")).toBe(true);
-    expect(canAccess("AGENT", "/dialer")).toBe(true);
-    expect(canAccess("AGENT", "/deals")).toBe(true);
   });
   it("Admin: alles", () => {
     for (const p of ["/agent", "/supervisor", "/admin"]) expect(canAccess("ADMIN", p)).toBe(true);

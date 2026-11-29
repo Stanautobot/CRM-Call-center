@@ -8,6 +8,7 @@ import { STATUS_ORDER, leadCounts, listLeads } from "@/modules/leads/status";
 import { agentContext } from "@/modules/leads/agent-context";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { NewLeadButton } from "@/components/leads/new-lead-dialog";
 
 const ALL = Object.values(LeadStatus);
 
@@ -23,7 +24,15 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
 
   return (
     <AppShell user={user}>
-      <AgentHeader t={t} name={ctx.me.name} status={ctx.me.status} active="leads" openTickets={ctx.openTickets} />
+      <AgentHeader t={t} name={ctx.me.name} status={ctx.me.status} active="leads" />
+      <div className="mb-2 flex items-center justify-end gap-3">
+        {sp.erased === "1" && (
+          <p role="status" className="mr-auto rounded-md bg-green-50 px-3 py-1.5 text-sm text-green-800" data-testid="erased">
+            {t.privacy.done}
+          </p>
+        )}
+        <NewLeadButton labels={t.newLead} />
+      </div>
       {/* alle Status in einer Zeile, Reihenfolge = Ablauf; „Bestellung“ zuletzt */}
       <nav className="mb-4 flex flex-nowrap gap-[3px] overflow-x-auto pb-1 text-xs" aria-label={t.home.status} data-testid="status-filter">
         <Link
@@ -54,7 +63,7 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
           </Link>
         ))}
       </nav>
-      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent/leads" params={sp} canConfirmPayment={user.role === "ADMIN"} />
+      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent/leads" params={sp} viewerRole={user.role} />
     </AppShell>
   );
 }

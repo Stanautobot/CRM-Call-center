@@ -119,9 +119,9 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">{t.tickets.title}</h2>
         <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi id="tk-open" label={r.open} value={num(tk.open, 0)} sub={`${num(tk.created, 0)} ${r.created} · ${num(tk.resolved, 0)} ${r.resolved}`} />
-          <Link href="/tickets?overdue=1" className="block">
+          <div>
             <Kpi id="kpi-overdue-tickets" label={r.overdue} value={num(tk.overdue, 0)} alert={tk.overdue > 0} />
-          </Link>
+          </div>
           <Kpi id="tk-sla" label={r.slaMet} value={pct(tk.slaMetRate)} help={r.help.slaMet} />
           <Kpi id="tk-resolution" label={r.avgResolution} value={tk.avgResolutionSec === null ? r.noData : hours(tk.avgResolutionSec)} />
         </div>

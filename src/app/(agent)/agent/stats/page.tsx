@@ -26,7 +26,7 @@ export default async function AgentStats({ searchParams }: { searchParams: Promi
 
   return (
     <AppShell user={user}>
-      <AgentHeader t={t} name={ctx.me.name} status={ctx.me.status} active="stats" openTickets={ctx.openTickets} />
+      <AgentHeader t={t} name={ctx.me.name} status={ctx.me.status} active="stats" />
       <div className="mb-4 flex items-center gap-3">
         <h2 className="mr-auto text-lg font-semibold">{t.home.myStats}</h2>
         <nav className="flex rounded-md border border-slate-300 bg-white text-sm">

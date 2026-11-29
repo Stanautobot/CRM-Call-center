@@ -12,5 +12,5 @@ export async function eraseContactAction(_prev: EraseState, fd: FormData): Promi
   if (String(fd.get("confirm") ?? "").trim().normalize("NFC").toUpperCase() !== "LÖSCHEN") return { error: "CONFIRM" };
   const r = await eraseContact(String(fd.get("contactId")), session.user.id, { keepDoNotCall: fd.get("keepDnc") === "on" });
   if (!r.ok) return { error: "NOT_FOUND" };
-  redirect("/contacts?erased=1");
+  redirect("/agent/leads?erased=1");
 }

@@ -5,9 +5,10 @@
 - **Neue Funktionen und Änderungen am Arbeitsablauf nur im Bereich „Leads“** des Operator-Arbeitsplatzes:
   `src/app/(agent)/agent/**` (Startseite mit Kacheln, Reiter „Leads“, Statistik) und die dazugehörigen Komponenten
   `src/components/leads/**` (Lead-Tabelle, Kundenkarte, Angebot, Dialoge) sowie die Fachlogik in `src/modules/**`.
-- **Nicht erweitern** (alte Architektur, wird später entfernt oder angepasst): Kontakte (`/contacts`), Kampagnen-Modus (`/dialer`),
-  Kampagnen, Trichter (`/deals`), Tickets/Wissen, Supervisor-Dashboard und Verwaltung (`/admin`) — dort nur das Nötigste,
-  damit nichts kaputtgeht (z. B. Typ- oder Statusanpassungen). Keine neuen Seiten oder Menüpunkte dort.
+- **Entfernt** (2026-11-29, alles läuft in „Leads“): Kontakte, Kampagnen-Modus, Tickets, Wissen, Trichter, Anrufjournal.
+  Nicht wieder einführen; was davon gebraucht wird (neuer Lead, Kundenkarte, DSGVO), gehört in „Leads“.
+- **Nicht erweitern** (alte Architektur, wird später entfernt oder angepasst): Kampagnen, Lead-Import, Supervisor-Dashboard und
+  Verwaltung (`/admin`) — dort nur das Nötigste, damit nichts kaputtgeht. Keine neuen Seiten oder Menüpunkte dort.
 - Rollenabhängige Funktionen (z. B. Zahlung bestätigen = nur Administrator) ebenfalls in „Leads“ einblenden, nicht als eigene Admin-Seite.
 
 ## Sonstiges

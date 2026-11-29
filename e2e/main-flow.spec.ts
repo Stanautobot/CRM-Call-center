@@ -7,56 +7,41 @@ const db = new PrismaClient({ datasources: { db: { url: E2E_DB } } });
 test.afterAll(() => db.$disconnect());
 
 /**
- * Hauptszenario (Abnahme): Login → eingehender Anruf im Zoiper → Nummer eintippen → Kontakt anlegen
- * → Ticket → Status → erscheint im Bericht. Das CRM legt dabei keinen Anruf an.
+ * Hauptszenario (Abnahme): unbekannter Anrufer → „Neuer Lead“ → Status → erscheint im Dashboard (Live-Status).
  */
-test("Hauptszenario: unbekannter Anrufer → Kontakt → Ticket → Status → Bericht", async ({ browser }) => {
+test("Hauptszenario: unbekannter Anrufer → Neuer Lead → Status „Interessiert“; Live-Status im Dashboard", async ({ browser }) => {
   const sup = await browser.newPage();
   await login(sup, "supervisor@demo.local");
   await sup.goto("/supervisor?period=today");
-  const openBefore = Number(await sup.getByTestId("tk-open").textContent());
   await expect(sup.getByTestId("calls-source-note")).toContainText("Fonial");
 
   const agent = await browser.newPage();
   await login(agent, "agent4@demo.local");
   await agent.getByRole("button", { name: "Verfügbar" }).click();
-  await agent.getByLabel("Nummer des Anrufers").fill("0160 5554433");
-  await expect(agent.getByText("Kein Kontakt mit dieser Nummer.")).toBeVisible();
-  await agent.getByRole("link", { name: "Neuen Kontakt anlegen" }).click();
-  await agent.getByLabel("Nachname").fill("Hauptszenario");
-  await agent.getByRole("button", { name: "Speichern" }).click();
-  await expect(agent.getByTestId("contact-name")).toHaveText("Hauptszenario");
-  const contactUrl = agent.url();
-
-  // Live-Dashboard zeigt den selbst gewählten Status (kein automatisches „Im Gespräch“)
   const card = sup.getByTestId("live-agents").getByRole("listitem").filter({ hasText: "Mehmet Yilmaz" });
   await expect(card).toHaveAttribute("data-status", "AVAILABLE", { timeout: 10_000 });
 
-  await agent.getByRole("link", { name: /Neues Ticket/ }).click();
-  await agent.getByLabel("Betreff").fill("Hauptszenario: Lieferung fehlt");
-  await agent.getByLabel(/^P2/).check();
-  await agent.getByRole("button", { name: "Ticket anlegen" }).click();
-  await expect(agent.getByTestId("ticket-title")).toContainText("Hauptszenario");
-
-  await agent.goto(contactUrl);
-  await agent.getByTestId("lead-status").selectOption("INTERESTED");
-  await expect(agent.getByTestId("lead-status")).toHaveValue("INTERESTED");
-
-  await sup.goto("/supervisor?period=today");
-  await expect(sup.getByTestId("tk-open")).toHaveText(String(openBefore + 1));
+  await agent.getByLabel("Nummer des Anrufers").fill("0160 5554433");
+  await expect(agent.getByText("Kein Kontakt mit dieser Nummer.")).toBeVisible();
+  await agent.getByTestId("inbound-new-lead").click();
+  await agent.getByTestId("new-lead-dialog").getByLabel("Nachname").fill("Hauptszenario");
+  await agent.getByTestId("new-lead-save").click();
+  await expect(agent.getByTestId("lead-card")).toContainText("Hauptszenario");
+  const c = await db.contact.findFirstOrThrow({ where: { lastName: "Hauptszenario" } });
+  const row = agent.locator(`tr[data-lead="${c.id}"]`);
+  await row.getByTestId("lead-status").selectOption("INTERESTED");
+  await expect(row.getByTestId("lead-status")).toHaveValue("INTERESTED");
   expect(await db.call.count({ where: { e164: "+491605554433" } })).toBe(0);
-  const ticket = await db.ticket.findFirstOrThrow({ where: { subject: "Hauptszenario: Lieferung fehlt" }, include: { contact: true } });
-  expect(ticket.contact?.lastName).toBe("Hauptszenario");
   await agent.close();
   await sup.close();
 });
 
-test("DSGVO: Admin exportiert und löscht Kontakt; Audit-Log zeigt beides", async ({ page }) => {
+test("DSGVO in der Kundenkarte: Admin exportiert und löscht; Audit-Log zeigt beides", async ({ page }) => {
   const c = await db.contact.create({
     data: { firstName: "Dora", lastName: "Datenschutz", phones: { create: [{ e164: "+491709990001", isPrimary: true }] } },
   });
   await login(page, "admin@demo.local");
-  await page.goto(`/contacts/${c.id}`);
+  await page.goto(`/agent/leads?q=${c.customerNo}&open=${c.id}`);
   const dl = page.waitForEvent("download");
   await page.getByTestId("privacy-export").click();
   const json = JSON.parse((await (await (await dl).createReadStream()).toArray()).join(""));
@@ -78,15 +63,16 @@ test("DSGVO: Admin exportiert und löscht Kontakt; Audit-Log zeigt beides", asyn
 });
 
 test("Supervisor sieht Export, aber keine Löschung; Agent sieht keinen Datenschutzbereich", async ({ page }) => {
-  const c = await db.contact.findFirstOrThrow({ where: { deletedAt: null } });
+  const c = await db.contact.findFirstOrThrow({ where: { deletedAt: null, owner: { email: "agent1@demo.local" } } });
   await login(page, "supervisor@demo.local");
-  await page.goto(`/contacts/${c.id}`);
+  await page.goto(`/agent/leads?q=${c.customerNo}&open=${c.id}`);
   await expect(page.getByTestId("privacy-export")).toBeVisible();
   await expect(page.getByText("Daten löschen (Art. 17)")).toHaveCount(0);
   await page.getByRole("button", { name: "Abmelden" }).click();
   await page.waitForURL(/\/login/);
   await login(page, "agent1@demo.local");
-  await page.goto(`/contacts/${c.id}`);
+  await page.goto(`/agent/leads?q=${c.customerNo}&open=${c.id}`);
+  await expect(page.getByTestId("lead-card")).toBeVisible();
   await expect(page.getByTestId("privacy")).toHaveCount(0);
   expect((await page.request.get(`/api/contacts/${c.id}/export`)).status()).toBe(403);
 });

@@ -23,7 +23,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
 
   return (
     <AppShell user={user} forbidden={sp.forbidden === "1"}>
-      <AgentHeader t={t} name={ctx.me.name} status={ctx.me.status} active="home" openTickets={ctx.openTickets} />
+      <AgentHeader t={t} name={ctx.me.name} status={ctx.me.status} active="home" />
 
       <details className="mb-5 rounded-lg border border-slate-200 bg-white p-3" open>
         <summary className="cursor-pointer text-sm font-medium text-slate-700">📞 {t.home.inbound}</summary>
@@ -58,7 +58,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
       <h2 className="mb-2 text-lg font-semibold" data-testid="lead-table-title">
         {t.leadStatus[status]} ({data.total})
       </h2>
-      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent" params={sp} canConfirmPayment={user.role === "ADMIN"} fixedStatus={status} />
+      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent" params={sp} viewerRole={user.role} fixedStatus={status} />
     </AppShell>
   );
 }

@@ -18,6 +18,7 @@ export async function leadDetails(contactId: string, viewerId: string) {
     include: {
       phones: { orderBy: { isPrimary: "desc" } },
       orders: { orderBy: { orderedAt: "desc" } },
+      consents: { orderBy: { grantedAt: "desc" } },
       invoices: { where: { paidAt: null }, orderBy: { issuedAt: "desc" }, select: { id: true, number: true, issuedAt: true, grossAmount: true } },
       activities: { orderBy: { createdAt: "desc" }, take: 200, include: { user: { select: { name: true } } } },
     },
@@ -39,6 +40,7 @@ export async function leadDetails(contactId: string, viewerId: string) {
   return {
     id: c.id,
     offer: await offerSummary(c.id),
+    consents: c.consents.map((x) => ({ type: x.type, status: x.status, source: x.source, at: (x.grantedAt ?? x.createdAt).toISOString() })),
     openInvoices: c.invoices.map((i) => ({ id: i.id, number: i.number, issuedAt: i.issuedAt.toISOString(), gross: Number(i.grossAmount) })),
     personal: { customerNo: c.customerNo, firstName: c.firstName, lastName: c.lastName, street: c.street, zip: c.zip, city: c.city, country: c.country },
     contact: {

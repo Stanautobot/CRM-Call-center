@@ -254,12 +254,27 @@ test("Admin pflegt Produktkatalog → Produkt erscheint in der Lead-Tabelle", as
   await agent.close();
 });
 
-test("Reiter Statistik und Supervisor-Spalte Betreuer", async ({ page }) => {
+test("Reiter Statistik; Agent sieht keine Betreuer-Angabe", async ({ page }) => {
   await login(page, "agent1@demo.local");
   await page.getByRole("link", { name: "Statistik", exact: true }).click();
   await expect(page.getByTestId("my-lead-bars")).toBeVisible();
   await page.getByRole("link", { name: "Leads", exact: true }).click();
-  await expect(page.getByRole("columnheader", { name: "Betreuer" })).toHaveCount(0);
+  await expect(page.getByTestId("lead-owner")).toHaveCount(0);
+});
+
+test("Admin/Supervisor: Betreuer unter dem Namen, Tabelle und Karte passen auf 1280 px", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page, "admin@demo.local");
+  await page.goto("/agent/leads");
+  await expect(rows(page).first().getByTestId("lead-owner")).toBeVisible();
+  await rows(page).first().getByTestId("lead-name").click();
+  await expect(page.getByTestId("privacy")).toBeVisible();
+  const box = await page.getByTestId("lead-table").evaluate((el) => {
+    const wrap = el.closest("div")!;
+    return { sw: wrap.scrollWidth, cw: wrap.clientWidth, doc: document.documentElement.scrollWidth - innerWidth };
+  });
+  expect(box.sw).toBeLessThanOrEqual(box.cw);
+  expect(box.doc).toBe(0);
 });
 
 test("Fünfstellige Kundennummer: in Tabelle, Karte und Suche", async ({ page }) => {

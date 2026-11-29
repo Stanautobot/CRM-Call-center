@@ -28,7 +28,7 @@ export const en: Dictionary = {
     accept: "Open customer card",
     acceptUnknown: "Accept call (unknown)",
     noMatch: "No contact with this number.",
-    createContact: "Create contact",
+    createContact: "Create new lead",
   },
   call: {
     more: "Note / callback time", tableHint: "… or simply pick the status in the lead table.",
@@ -416,6 +416,19 @@ export const en: Dictionary = {
     system: "System",
     count: "{count} entries (max. 500)",
   },
+  newLead: {
+    button: "New lead",
+    title: "New lead",
+    firstName: "First name",
+    lastName: "Last name",
+    phone: "Phone",
+    email: "E-mail",
+    language: "Language",
+    save: "Create lead",
+    cancel: "Cancel",
+    openExisting: "Open lead",
+    errors: { REQUIRED: "Please enter a first or last name.", INVALID_NUMBER: "Invalid phone number.", INVALID_EMAIL: "Invalid e-mail address.", PHONE_EXISTS: "This number already belongs to lead #{no}." },
+  },
   leadStatusShort: {
     NEW: "New",
     NO_ANSWER: "No answer",
@@ -506,6 +519,8 @@ export const en: Dictionary = {
     act: { RECHNUNG: "Invoice", EMAIL: "Email", MAHNUNG: "Payment reminder (Mahnung)", CALL: "Call", WHATSAPP: "WhatsApp", SMS: "SMS" },
   },
   card: {
+    consent: "Consent",
+    noConsent: "no consent (no marketing)",
     offer: {
       title: "Offer for the customer",
       choose: "Choose product …",

@@ -15,6 +15,7 @@ export async function GET(req: Request) {
   return NextResponse.json(
     contacts.map((c) => ({
       id: c.id,
+      customerNo: c.customerNo,
       name: contactName(c),
       company: c.company?.name ?? null,
       phones: c.phones.map((p) => ({ e164: p.e164, dnc: dnc.has(p.e164) })),

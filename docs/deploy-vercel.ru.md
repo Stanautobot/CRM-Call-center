@@ -52,8 +52,9 @@
 | Админ | `admin@demo.local` |
 
 Что попробовать:
-- **Оператор:** «Kontakte» → найти `0351/4001055` → «Anrufen» → результат; «Kampagnen-Modus» → «Nächster Kontakt»; входящий звонок на «Arbeitsplatz».
-- **Супервайзер:** «Dashboard» (во второй вкладке войдите оператором и нажмите «Pause» — статус обновится сам), «Kampagnen» → «Leads importieren» (любой Excel с колонками «Name» и «Telefon»), «Tickets».
+- **Оператор:** «Arbeitsplatz» → вкладка «Leads»: открыть карточку клиента (нажать на имя), собрать предложение справа («+»), «✉ Angebot per E-Mail» → статус «Angebot gesendet»; «Rechnung» → «Rechnung erstellen» → «Senden» → «Rechnung gesendet»; «+ Neuer Lead»; входящий звонок — поле «Nummer des Anrufers» на «Startseite».
+- **Администратор:** «Leads» → фильтр «Rechnung gesendet» → «💶 Zahlung bestätigen» → клиент в «Bestellung»; в карточке — DSGVO-выгрузка и удаление.
+- **Супервайзер:** «Dashboard» (во второй вкладке войдите оператором и нажмите «Pause» — статус обновится сам), «Kampagnen» → «Leads importieren» (любой Excel с колонками «Name» и «Telefon»).
 - Язык интерфейса: DE / RU / EN вверху справа.
 
 ## Особенности тестового стенда

@@ -26,7 +26,7 @@ export const de = {
     accept: "Kundenkarte öffnen",
     acceptUnknown: "Anruf annehmen (unbekannt)",
     noMatch: "Kein Kontakt mit dieser Nummer.",
-    createContact: "Neuen Kontakt anlegen",
+    createContact: "Neuen Lead anlegen",
   },
   call: {
     more: "Notiz / Rückruftermin", tableHint: "… oder einfach den Status in der Lead-Tabelle wählen.",
@@ -414,6 +414,19 @@ export const de = {
     system: "System",
     count: "{count} Einträge (max. 500)",
   },
+  newLead: {
+    button: "Neuer Lead",
+    title: "Neuer Lead",
+    firstName: "Vorname",
+    lastName: "Nachname",
+    phone: "Telefon",
+    email: "E-Mail",
+    language: "Sprache",
+    save: "Lead anlegen",
+    cancel: "Abbrechen",
+    openExisting: "Lead öffnen",
+    errors: { REQUIRED: "Bitte Vor- oder Nachnamen angeben.", INVALID_NUMBER: "Telefonnummer ungültig.", INVALID_EMAIL: "E-Mail-Adresse ungültig.", PHONE_EXISTS: "Diese Nummer gehört bereits zu Lead #{no}." },
+  },
   leadStatusShort: {
     NEW: "Neu",
     NO_ANSWER: "Nicht erreicht",
@@ -504,6 +517,8 @@ export const de = {
     act: { RECHNUNG: "Rechnung", EMAIL: "E-Mail", MAHNUNG: "Mahnung", CALL: "Anrufen", WHATSAPP: "WhatsApp", SMS: "SMS" },
   },
   card: {
+    consent: "Einwilligung",
+    noConsent: "keine Einwilligung (Werbung nicht erlaubt)",
     offer: {
       title: "Angebot für den Kunden",
       choose: "Produkt wählen …",

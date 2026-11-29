@@ -1,3 +1,4 @@
+import type { Role } from "@prisma/client";
 import Link from "next/link";
 import type { LeadStatus } from "@prisma/client";
 import type { Dictionary } from "@/i18n/de";
@@ -15,7 +16,7 @@ import { LeadGrid, type LeadRow, type SortHeader } from "./lead-grid";
 type Data = Awaited<ReturnType<typeof listLeads>>;
 
 /** URL-Parameter der Lead-Tabelle ↔ Filter (Kontext bleibt beim Blättern, Sortieren, Aufklappen erhalten). */
-export type LeadParams = { status?: string; q?: string; product?: string; discount?: string; sort?: string; dir?: string; page?: string };
+export type LeadParams = { status?: string; q?: string; product?: string; discount?: string; sort?: string; dir?: string; page?: string; open?: string; erased?: string };
 
 export function filterFromParams(sp: LeadParams): Omit<LeadFilter, "status"> {
   const discount = sp.discount === "none" ? 0 : sp.discount && /^[1-5]$/.test(sp.discount) ? Number(sp.discount) : null;
@@ -43,10 +44,10 @@ export async function LeadTable({
   base,
   params,
   fixedStatus,
-  canConfirmPayment,
+  viewerRole,
 }: {
-  /** nur Administrator: Zahlungseingang direkt in der Lead-Tabelle bestätigen */
-  canConfirmPayment?: boolean;
+  /** Rolle des Betrachters: Administrator bestätigt Zahlungen und löscht (DSGVO), Supervisor/Admin exportieren */
+  viewerRole: Role;
   t: Dictionary;
   locale: string;
   data: Data;
@@ -103,7 +104,6 @@ export async function LeadTable({
     { key: "comment", label: L.comment },
     sortable("status", L.status),
     sortable("lastAction", L.lastAction),
-    ...(showOwner ? [{ key: "owner", label: t.home.owner }] : []),
     { key: "actions", label: L.actions },
   ];
 
@@ -146,7 +146,9 @@ export async function LeadTable({
       </form>
 
       <LeadGrid
-        canConfirmPayment={!!canConfirmPayment}
+        canConfirmPayment={viewerRole === "ADMIN"}
+        privacy={{ canExport: viewerRole !== "AGENT", canErase: viewerRole === "ADMIN" }}
+        initialOpen={params.open && data.rows.some((r) => r.id === params.open) ? params.open : null}
         rows={rows}
         products={products.map((p) => ({ id: p.id, name: p.name, price: p.price ? Number(p.price) : null, vatRate: Number(p.vatRate) }))}
         headers={headers}
@@ -160,7 +162,7 @@ export async function LeadTable({
           invoice: t.invoice,
           call: callButtonLabels(t),
           payment: t.payments,
-          card: { payments: t.payments, card: t.card, historyKind: t.historyKind, delivery: t.delivery, orderStatus: t.orderStatus, payment: t.payment, leadStatus: t.leadStatus, disposition: t.disposition },
+          card: { payments: t.payments, privacy: t.privacy, card: t.card, historyKind: t.historyKind, delivery: t.delivery, orderStatus: t.orderStatus, payment: t.payment, leadStatus: t.leadStatus, disposition: t.disposition },
         }}
       />
 

@@ -1,18 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { login, recordLinks } from "./helpers";
+import { login } from "./helpers";
 import { E2E_DB } from "../playwright.config";
 
 test.describe.configure({ mode: "serial" });
 const db = new PrismaClient({ datasources: { db: { url: E2E_DB } } });
 test.afterAll(() => db.$disconnect());
-
-async function isCallable(contactId: string) {
-  const c = await db.contact.findUniqueOrThrow({ where: { id: contactId }, include: { consents: true, phones: true } });
-  const dnc = await db.doNotCall.count({ where: { e164: { in: c.phones.map((p) => p.e164) } } });
-  const latest = c.consents.filter((x) => x.type === "CALLS").sort((a, b) => +b.grantedAt - +a.grantedAt)[0];
-  return dnc === 0 && (!c.isB2C || latest?.status === "GRANTED");
-}
 
 test("Agent kann Kampagnen und Import nicht öffnen", async ({ page }) => {
   await login(page, "agent2@demo.local");
@@ -22,59 +15,15 @@ test("Agent kann Kampagnen und Import nicht öffnen", async ({ page }) => {
   await expect(page).toHaveURL(/forbidden=1/);
 });
 
-test("Kampagnen-Modus: nur erlaubte Kontakte, Skript mit Namen, Ergebnis → nächster Kontakt", async ({ page }) => {
-  await recordLinks(page);
-  await login(page, "agent2@demo.local");
-  await page.goto("/dialer");
-  const seen = new Set<string>();
-  for (let i = 0; i < 6; i++) {
-    await page.getByTestId("next-contact").click();
-    const card = page.getByTestId("dialer-contact");
-    await expect(card).toBeVisible();
-    const href = await page.getByTestId("dialer-contact-name").getAttribute("href");
-    const contactId = href!.split("/").pop()!;
-    expect(seen.has(contactId)).toBe(false);
-    seen.add(contactId);
-    expect(await isCallable(contactId)).toBe(true); // Sperrliste/Einwilligung serverseitig gefiltert
-
-    const name = (await page.getByTestId("dialer-contact-name").textContent())!.trim();
-    await expect(page.getByTestId("script")).toContainText(`Spreche ich mit ${name}?`);
-    await expect(page.getByTestId("script")).toContainText("Jonas Wagner");
-
-    await card.getByRole("button", { name: /Anrufen/ }).first().click();
-    // Gespräch im Zoiper; danach Ergebnis = Lead-Status in der Kontaktkarte
-    const result = page.getByTestId("dialer-result").getByTestId("lead-status");
-    await expect(result).toHaveValue("");
-    await result.selectOption(i === 0 ? "WON" : "NO_ANSWER");
-    await expect(page.getByTestId("next-contact")).toBeVisible();
-  }
-  // gesperrte / nicht eingewilligte Einträge wurden mit Grund ausgeschlossen
-  const excluded = await db.campaignEntry.findMany({ where: { status: "EXCLUDED" } });
-  expect(excluded.map((e) => e.excludedReason)).toEqual(expect.arrayContaining(["DO_NOT_CALL", "NO_CONSENT"]));
-});
-
-test("Supervisor sieht Fortschritt und Ausschlussgründe; Erfolg erscheint im Trichter", async ({ page }) => {
+test("Supervisor sieht Kampagne mit Fortschritt; Kontakt öffnet die Karte in „Leads“", async ({ page }) => {
   await login(page, "supervisor@demo.local");
   await page.goto("/campaigns");
   await page.getByTestId("campaigns-table").getByRole("link").first().click();
-  expect(Number(await page.getByTestId("stat-DONE").textContent())).toBeGreaterThanOrEqual(1);
-  expect(Number(await page.getByTestId("stat-EXCLUDED").textContent())).toBeGreaterThanOrEqual(2);
-  await page.getByTestId("campaign-stats").getByRole("link", { name: /Ausgeschlossen/ }).click();
-  await expect(page.getByTestId("entries-table")).toContainText("Sperrliste");
-  await expect(page.getByTestId("entries-table")).toContainText("Keine Einwilligung");
-
-  await page.goto("/deals");
-  await expect(page.locator('[data-stage="WON"]')).toContainText("Winterpaket Vitamine 2026 –");
-});
-
-test("Trichter: Deal verschieben", async ({ page }) => {
-  await login(page, "agent1@demo.local");
-  await page.goto("/deals");
-  const card = page.locator('[data-stage="NEW"] [data-testid="deal-card"]').first();
-  const title = (await card.locator("p").first().textContent())!;
-  await card.getByRole("combobox").selectOption("OFFER");
-  await card.getByRole("button").click();
-  await expect(page.locator('[data-stage="OFFER"]')).toContainText(title);
+  await expect(page.getByTestId("campaign-stats")).toBeVisible();
+  const first = page.getByTestId("entries-table").getByRole("link").first();
+  await expect(first).toHaveAttribute("href", /\/agent\/leads\?q=\d{5}&open=/);
+  await first.click();
+  await expect(page.getByTestId("lead-card")).toBeVisible();
 });
 
 test("Lead-Import CSV: Vorschau mit automatischer Zuordnung → Bericht mit Fehlern → Kampagne", async ({ page }) => {

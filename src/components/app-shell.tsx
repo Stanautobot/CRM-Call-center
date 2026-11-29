@@ -18,11 +18,6 @@ export async function AppShell({
   const { locale, t } = await getDictionary();
   const links = [
     { href: "/agent", label: t.nav.workspace },
-    { href: "/dialer", label: t.nav.dialer },
-    { href: "/contacts", label: t.nav.contacts },
-    { href: "/tickets", label: t.nav.tickets },
-    { href: "/kb", label: t.nav.kb },
-    { href: "/deals", label: t.nav.deals },
     { href: "/campaigns", label: t.nav.campaigns },
     { href: "/supervisor", label: t.nav.supervisor },
     { href: "/admin", label: t.nav.admin },

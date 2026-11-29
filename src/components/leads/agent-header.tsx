@@ -11,13 +11,11 @@ export function AgentHeader({
   name,
   status,
   active,
-  openTickets,
 }: {
   t: Dictionary;
   name: string;
   status: AgentStatus;
   active: "home" | "leads" | "stats";
-  openTickets: number;
 }) {
   const tabs = [
     { key: "home", href: "/agent", label: t.home.tabs.home },
@@ -46,11 +44,6 @@ export function AgentHeader({
             {tab.label}
           </Link>
         ))}
-        {openTickets > 0 && (
-          <Link href="/tickets?mine=1" className="mb-2 ml-auto text-xs text-slate-500 hover:underline">
-            {t.agent.myTickets}: <strong>{openTickets}</strong> →
-          </Link>
-        )}
       </nav>
     </div>
   );

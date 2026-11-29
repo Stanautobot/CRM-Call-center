@@ -224,6 +224,17 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Filterleiste im Reiter „Leads“: alle 12 Status immer sichtbar, in **einer Zeile** (geprüft bei 1280 px in DE/RU/EN). Dafür Kurzbezeichnungen (`leadStatusShort`, z. B. „Falsche Nr.“, „Termin“), voller Name als Tooltip; Anzahl als kleine Zahl, leere Status grau. Bei sehr schmalen Fenstern scrollt nur die Leiste waagerecht.
 - Kacheln der Startseite in derselben Reihenfolge (… E-Mail gesendet → Angebot gesendet → Rechnung gesendet → Bestellung).
 
+## Alte Bereiche entfernt: Kontakte, Kampagnen-Modus, Tickets, Wissen, Trichter (2026-11-29)
+
+- Vorgabe: Der Operator arbeitet nur noch im Arbeitsplatz → Leads. Seiten und Menüpunkte `/contacts`, `/dialer`, `/tickets`, `/kb`, `/deals` sind entfernt (404), ebenso deren nur dort genutzte Komponenten/Actions. Datenbanktabellen (Tickets, Wissensartikel, Deals, Kampagnen-Einträge) bleiben unverändert — keine Daten gelöscht.
+- In „Leads“ übernommen, was gebraucht wird:
+  - **„+ Neuer Lead“** (Reiter Leads) — Vor-/Nachname, Telefon, E-Mail, Sprache; Betreuer = anlegender Agent; doppelte Nummer → Hinweis mit Link zum vorhandenen Lead. Danach öffnet sich die Karte des neuen Leads.
+  - **Eingehender Anruf** (Startseite, „Nummer des Anrufers“): Treffer → „Kundenkarte öffnen“ = Reiter Leads mit aufgeklappter Karte (`/agent/leads?q=<Kundennr.>&open=<id>`); unbekannt → „Neuen Lead anlegen“ mit vorausgefüllter Nummer (Quelle „Eingehender Anruf“).
+  - **Kundenkarte:** Einwilligung (Werbung) in B · Kontaktdaten; **Datenschutz (DSGVO)** — Auskunft/Export für Supervisor und Administrator, Löschen nur Administrator (wie bisher auf der Kontaktseite).
+  - Admin/Supervisor: Betreuer steht unter dem Namen statt in einer eigenen Spalte — Tabelle und Karte passen auf 1280 px.
+- Supervisor-Bereiche (Kampagnen, Import) verlinken Kontakte jetzt auf die Karte in „Leads“. Der Link „Meine offenen Tickets“ im Kopf entfällt.
+- Kampagnen-Zuordnung: Ohne Kampagnen-Modus reserviert niemand mehr Einträge; Kampagnen dienen vorerst nur Import/Übersicht.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

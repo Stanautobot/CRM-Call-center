@@ -3,11 +3,10 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { CampaignStatus, DealStage } from "@prisma/client";
+import { CampaignStatus } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { nextEntry, skipEntry, logQueue } from "./queue";
 
 async function session(roles?: string[]) {
   const s = await auth();
@@ -42,31 +41,4 @@ export async function saveCampaignAction(fd: FormData) {
   await audit({ userId: user.id, action: id ? "update" : "create", entityType: "Campaign", entityId: c.id });
   revalidatePath("/campaigns");
   redirect(`/campaigns/${c.id}`);
-}
-
-export async function nextContactAction(fd: FormData) {
-  const user = await session();
-  const campaignId = String(fd.get("campaignId"));
-  const r = await nextEntry(campaignId, user.id);
-  if (r.ok) await logQueue(user.id, campaignId, "queue_next", r.data.entryId);
-  redirect(`/dialer?campaign=${campaignId}${r.ok ? "" : `&error=${r.error}`}`);
-}
-
-export async function skipContactAction(fd: FormData) {
-  const user = await session();
-  const campaignId = String(fd.get("campaignId"));
-  const entryId = String(fd.get("entryId"));
-  await skipEntry(entryId, user.id);
-  await logQueue(user.id, campaignId, "queue_skip", entryId);
-  redirect(`/dialer?campaign=${campaignId}`);
-}
-
-export async function moveDealAction(fd: FormData) {
-  const user = await session();
-  const id = String(fd.get("dealId"));
-  const stage = z.nativeEnum(DealStage).parse(fd.get("stage"));
-  const probability = { NEW: 10, CONTACTED: 25, QUALIFIED: 50, OFFER: 75, WON: 100, LOST: 0 }[stage];
-  await prisma.deal.update({ where: { id }, data: { stage, probability } });
-  await audit({ userId: user.id, action: "update", entityType: "Deal", entityId: id, meta: { stage } });
-  revalidatePath("/deals");
 }

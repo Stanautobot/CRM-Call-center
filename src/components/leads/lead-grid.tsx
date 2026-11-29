@@ -137,8 +137,13 @@ export function LeadGrid({
   locale,
   labels,
   canConfirmPayment,
+  initialOpen,
+  privacy,
 }: {
+  privacy: { canExport: boolean; canErase: boolean };
   canConfirmPayment: boolean;
+  /** Karte dieses Leads beim Laden aufklappen (z. B. nach „Kundenkarte öffnen“ / „Neuer Lead“) */
+  initialOpen?: string | null;
   rows: LeadRow[];
   products: OfferProduct[];
   headers: SortHeader[];
@@ -147,7 +152,7 @@ export function LeadGrid({
   labels: GridLabels;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(initialOpen ?? null);
   const [dialog, setDialog] = useState<{ contactId: string; kind: MessageKind; invoiceId?: string } | null>(null);
   const [invoiceFor, setInvoiceFor] = useState<string | null>(null);
   const [, start] = useTransition();
@@ -155,7 +160,7 @@ export function LeadGrid({
   const eur = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
   const now = Date.now();
   const L = labels.lead;
-  const cols = 8 + (showOwner ? 1 : 0);
+  const cols = 8;
 
   const toggle = (id: string) => setOpen((o) => (o === id ? null : id));
   const onRowClick = (e: MouseEvent, id: string) => {
@@ -215,6 +220,12 @@ export function LeadGrid({
                       · {r.company && <>{r.company} · </>}
                       <span className={cn("whitespace-nowrap font-mono", r.blocked && "line-through")}>{r.phoneDisplay}</span>
                     </span>
+                    {/* Supervisor/Admin: Betreuer unter dem Namen statt eigener Spalte (Tabelle passt auf 1280 px) */}
+                    {showOwner && (
+                      <span className="block pl-4 text-xs text-slate-500" title={labels.home.owner} data-testid="lead-owner">
+                        👤 {r.owner ?? "—"}
+                      </span>
+                    )}
                   </td>
                   <td className="whitespace-nowrap px-2 py-2">
                     <select
@@ -307,7 +318,6 @@ export function LeadGrid({
                   <td className="whitespace-nowrap px-2 py-2 text-slate-600" data-testid="last-action">
                     {r.lastActionAt ? dt.format(new Date(r.lastActionAt)) : "—"}
                   </td>
-                  {showOwner && <td className="px-2 py-2 text-slate-600">{r.owner ?? "—"}</td>}
                   <td className="whitespace-nowrap px-1 py-1" data-noexpand>
                     <span className="inline-flex items-center gap-0.5" data-testid="lead-actions">
                       <button type="button" className={`${iconBtn} text-indigo-700`} onClick={() => setInvoiceFor(r.id)} title={L.act.RECHNUNG} aria-label={L.act.RECHNUNG}>
@@ -341,12 +351,8 @@ export function LeadGrid({
                         onSendEmail={() => setDialog({ contactId: r.id, kind: "EMAIL" })}
                         onInvoice={() => setInvoiceFor(r.id)}
                         canConfirmPayment={canConfirmPayment}
+                        privacy={privacy}
                       />
-                      <p className="bg-slate-50 px-4 pb-3 text-right text-xs">
-                        <Link href={`/contacts/${r.id}`} className="underline">
-                          {L.fullCard} →
-                        </Link>
-                      </p>
                     </td>
                   </tr>
                 )}

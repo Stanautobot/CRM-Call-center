@@ -6,14 +6,9 @@ const RULES: { prefix: string; roles: Role[] }[] = [
   { prefix: "/supervisor", roles: ["SUPERVISOR", "ADMIN"] },
   { prefix: "/campaigns", roles: ["SUPERVISOR", "ADMIN"] },
   { prefix: "/import", roles: ["SUPERVISOR", "ADMIN"] },
-  { prefix: "/dialer", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
-  { prefix: "/deals", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/account", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/invoices", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/agent", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
-  { prefix: "/contacts", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
-  { prefix: "/tickets", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
-  { prefix: "/kb", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
 ];
 
 // /api/internal/* prüft selbst ein Secret (Cron), daher ohne Login erreichbar

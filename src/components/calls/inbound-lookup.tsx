@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { NewLeadDialog, type NewLeadLabels } from "@/components/leads/new-lead-dialog";
 import { Input, Label } from "@/components/ui/input";
 
-type Hit = { id: string; name: string; company: string | null; phones: { e164: string; dnc: boolean }[] };
+type Hit = { id: string; customerNo: number; name: string; company: string | null; phones: { e164: string; dnc: boolean }[] };
 export type InboundLabels = {
   title: string;
   numberLabel: string;
@@ -15,12 +16,15 @@ export type InboundLabels = {
   createContact: string;
   dnc: string;
   errors: Record<string, string>;
+  newLead: NewLeadLabels;
 };
 
-/** Eingehender Anruf (im Zoiper): Agent tippt die angezeigte Nummer ein → Kontaktsuche → Kundenkarte öffnen. Kein Anruf-Datensatz. */
+/** Eingehender Anruf (im Zoiper): Nummer eintippen → Lead suchen → Karte in „Leads“ öffnen; unbekannt → „Neuer Lead“ mit vorausgefüllter Nummer. */
 export function InboundLookup({ labels }: { labels: InboundLabels }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
+  const [creating, setCreating] = useState(false);
+  const leadHref = (h: Hit) => `/agent/leads?q=${h.customerNo}&open=${h.id}`;
 
   useEffect(() => {
     if (q.trim().length < 3) {
@@ -59,7 +63,7 @@ export function InboundLookup({ labels }: { labels: InboundLabels }) {
           {hits.map((h) => (
             <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>
-                <Link href={`/contacts/${h.id}`} className="font-medium hover:underline">
+                <Link href={leadHref(h)} className="font-medium hover:underline">
                   {h.name}
                 </Link>
                 {h.company && <span className="text-slate-500"> · {h.company}</span>}
@@ -67,7 +71,7 @@ export function InboundLookup({ labels }: { labels: InboundLabels }) {
                   {h.phones.map((p) => p.e164 + (p.dnc ? ` (${labels.dnc})` : "")).join(", ")}
                 </span>
               </span>
-              <Link href={`/contacts/${h.id}`} className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white hover:bg-slate-700" data-testid="inbound-open">
+              <Link href={leadHref(h)} className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white hover:bg-slate-700" data-testid="inbound-open">
                 {labels.accept}
               </Link>
             </li>
@@ -75,13 +79,14 @@ export function InboundLookup({ labels }: { labels: InboundLabels }) {
           {hits.length === 0 && (
             <li className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className="text-slate-500">{labels.noMatch}</span>
-              <Link href={`/contacts/new?phone=${encodeURIComponent(q)}&source=INBOUND_CALL`} className="text-sm underline">
-                {labels.createContact}
-              </Link>
+              <button type="button" onClick={() => setCreating(true)} className="text-sm font-medium underline" data-testid="inbound-new-lead">
+                + {labels.createContact}
+              </button>
             </li>
           )}
         </ul>
       )}
+      {creating && <NewLeadDialog labels={labels.newLead} phone={q} source="INBOUND_CALL" onClose={() => setCreating(false)} />}
     </div>
   );
 }

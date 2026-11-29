@@ -215,7 +215,7 @@ export function ImportWizard({
             </>
           )}
           <p>
-            <Link href="/contacts" className="text-sm underline">
+            <Link href="/agent/leads" className="text-sm underline">
               → Kontakte
             </Link>
           </p>

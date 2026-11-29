@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import { setLeadStatus } from "./status";
 import { setLeadComment, setLeadDiscount, setLeadProduct, setLeadQuantity } from "./fields";
 import { leadDetails } from "./details";
+import { createLead } from "./create";
 import { addOfferItem, offerSummary, removeOfferItem, updateOfferItem } from "./offer-items";
 import { confirmHandoff, draftMessage, prepareHandoff, sendMessage } from "@/modules/messages/service";
 import { createInvoice, invoiceDraft } from "@/modules/invoices/service";
@@ -152,4 +153,21 @@ export async function removeOfferItemAction(contactId: string, itemId: string) {
   const r = await removeOfferItem(u.id, id.parse(itemId));
   refresh();
   return { ...r, offer: await offerSummary(id.parse(contactId)) };
+}
+
+// ── Neuer Lead (Reiter „Leads“, auch für unbekannte Anrufer) ──
+const newLead = z.object({
+  firstName: z.string().max(100).optional(),
+  lastName: z.string().max(100).optional(),
+  phone: z.string().max(40).optional(),
+  email: z.string().max(200).optional(),
+  locale: z.enum(["de", "ru", "en"]).optional(),
+  source: z.enum(["MANUAL", "INBOUND_CALL"]).optional(),
+});
+
+export async function createLeadAction(input: z.infer<typeof newLead>) {
+  const u = await me();
+  const r = await createLead(u.id, newLead.parse(input));
+  refresh();
+  return r;
 }

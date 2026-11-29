@@ -78,7 +78,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
               {entries.map((e) => (
                 <tr key={e.id}>
                   <td className="px-3 py-2">
-                    <Link href={`/contacts/${e.contactId}`} className="hover:underline">
+                    <Link href={`/agent/leads?q=${e.contact.customerNo}&open=${e.contactId}`} className="hover:underline">
                       {contactName(e.contact)}
                     </Link>
                     <span className="block font-mono text-xs text-slate-500">{e.contact.phones[0] ? formatPhone(e.contact.phones[0].e164) : "—"}</span>

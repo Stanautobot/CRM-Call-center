@@ -7,9 +7,11 @@ import { leadDetailsAction } from "@/modules/leads/status-actions";
 import { formatPhone } from "@/lib/phone";
 import { OfferBuilder, type OfferProduct } from "./offer-builder";
 import { ConfirmPaymentButton } from "./confirm-payment-button";
+import { EraseForm } from "@/components/privacy/erase-form";
 
 export type CardLabels = {
   payments: Dictionary["payments"];
+  privacy: Dictionary["privacy"];
   card: Dictionary["card"];
   historyKind: Dictionary["historyKind"];
   delivery: Dictionary["delivery"];
@@ -52,8 +54,10 @@ export function LeadDetailsPanel({
   onInvoice,
   canEmail,
   canConfirmPayment,
+  privacy,
 }: {
   canConfirmPayment?: boolean;
+  privacy?: { canExport: boolean; canErase: boolean };
   contactId: string;
   locale: string;
   labels: CardLabels;
@@ -137,6 +141,14 @@ export function LeadDetailsPanel({
             <Field label={L.phone2} value={ph(d.contact.phone2)} />
             <Field label={L.email} value={d.contact.email} />
             <Field label={L.whatsapp} value={ph(d.contact.whatsapp ?? d.contact.phone)} />
+            <Field
+              label={L.consent}
+              value={
+                d.consents.length
+                  ? d.consents.map((c) => `${c.type} ${c.status === "GRANTED" ? "✓" : "✗"} (${c.source ?? "—"}, ${day.format(new Date(c.at))})`).join(" · ")
+                  : L.noConsent
+              }
+            />
           </dl>
         </section>
         <section className="rounded-md border border-slate-200 bg-white p-3">
@@ -198,6 +210,15 @@ export function LeadDetailsPanel({
             </div>
           )}
         </section>
+        {privacy?.canExport && (
+          <section className="rounded-md border border-slate-200 bg-white p-3" data-testid="privacy">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{labels.privacy.title}</h3>
+            <a href={`/api/contacts/${contactId}/export`} className="mb-2 block underline" data-testid="privacy-export">
+              ⬇ {labels.privacy.export}
+            </a>
+            {privacy.canErase && <EraseForm contactId={contactId} labels={labels.privacy} />}
+          </section>
+        )}
       </div>
       <div data-testid="card-right">
         <OfferBuilder
