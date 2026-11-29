@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { login } from "./helpers";
+import { receivedMails } from "./smtp-sink";
 import { E2E_DB } from "../playwright.config";
 
 test.describe.configure({ mode: "serial" });
@@ -148,31 +149,25 @@ test("Bestellhistorie mit Betrag, Rabatt, Status, Zahlungsart", async ({ page })
   await expect(orders).toContainText("€");
 });
 
-test("E-Mail ohne angebundenen Dienst: ehrlicher Hinweis → E-Mail-Programm → erst nach Bestätigung „gesendet“", async ({ page }) => {
-  await recordLinks(page);
+test("E-Mail geht direkt aus dem CRM: „Senden“ → im Postfach angekommen, Status „E-Mail gesendet“; kein E-Mail-Programm", async ({ page }) => {
   await login(page, "agent2@demo.local");
   const id = await agentId("agent2@demo.local");
   const lead = await db.contact.findFirstOrThrow({ where: { ownerId: id, leadStatus: "NEW", email: { not: null }, consents: { some: { status: "GRANTED" } } } });
   const before = await bucket(page, "EMAIL_SENT");
   await row(page, lead.id).getByRole("button", { name: "E-Mail", exact: true }).click();
   const dlg = page.getByTestId("message-dialog");
-  await expect(dlg.getByTestId("not-configured")).toContainText("NICHT automatisch versendet");
   await expect(dlg.getByLabel("Nachricht")).toHaveValue(/Guten Tag/);
-  await dlg.getByRole("button", { name: "Im E-Mail-Programm öffnen" }).click();
-  await expect(dlg.getByTestId("confirm-sent")).toBeVisible();
-  expect((await opened(page)).some((l) => l.startsWith(`mailto:${encodeURIComponent(lead.email!)}`))).toBe(true);
-  // noch NICHT als gesendet gezählt
-  expect(await bucket(page, "EMAIL_SENT")).toBe(before);
-  expect((await db.activity.findFirstOrThrow({ where: { contactId: lead.id, type: "EMAIL" } })).delivery).toBe("PREPARED");
-  await dlg.getByRole("button", { name: "Ja, gesendet" }).click();
-  await expect(dlg.getByTestId("message-result")).toContainText("manuell versendet");
+  await expect(dlg.getByRole("button", { name: /E-Mail-Programm/ })).toHaveCount(0);
+  await expect(dlg.getByTestId("not-configured")).toHaveCount(0);
+  await dlg.getByTestId("message-send").click();
+  await expect(dlg.getByTestId("message-result")).toContainText("Versendet");
+  expect(receivedMails().some((m) => m.to.some((t) => t.includes(lead.email!)))).toBe(true);
   await dlg.getByRole("button", { name: "Schließen" }).first().click();
   await expect(page.getByTestId("bucket-EMAIL_SENT")).toHaveText(String(before + 1));
-  expect((await db.activity.findFirstOrThrow({ where: { contactId: lead.id, type: "EMAIL" } })).delivery).toBe("CONFIRMED_BY_AGENT");
+  expect((await db.activity.findFirstOrThrow({ where: { contactId: lead.id, type: "EMAIL" } })).delivery).toBe("SENT");
 });
 
-test("Mahnung (rot) mit Bestellung; ohne Bestätigung bleibt sie „vorbereitet“", async ({ page }) => {
-  await recordLinks(page);
+test("Mahnung (rot) mit Bestellung wird direkt gesendet und steht in der Historie", async ({ page }) => {
   const c = await db.contact.findFirstOrThrow({ where: { orders: { some: {} }, email: { not: null }, owner: { email: "agent3@demo.local" } } });
   await login(page, "agent3@demo.local");
   await page.goto(`/agent/leads?q=${encodeURIComponent(c.email!)}`);
@@ -182,13 +177,12 @@ test("Mahnung (rot) mit Bestellung; ohne Bestätigung bleibt sie „vorbereitet�
   const dlg = page.getByTestId("message-dialog");
   await expect(dlg.getByRole("heading")).toHaveText("Mahnung senden");
   await expect(dlg.getByLabel("Betreff")).toHaveValue(/B-\d+/); // Vorlage in der Sprache des Kunden
-  await dlg.getByRole("button", { name: "Im E-Mail-Programm öffnen" }).click();
-  await dlg.getByRole("button", { name: "Nein" }).click();
-  await expect(dlg.getByTestId("message-result")).toContainText("vorbereitet");
+  await dlg.getByTestId("message-send").click();
+  await expect(dlg.getByTestId("message-result")).toContainText("Versendet");
   await dlg.getByRole("button", { name: "Schließen" }).first().click();
   await row(page, c.id).getByTestId("lead-name").click();
   const mahnung = page.getByTestId("card-history").locator('tr[data-kind="MAHNUNG"]').first();
-  await expect(mahnung).toContainText("vorbereitet (Versand nicht bestätigt)");
+  await expect(mahnung).toContainText("versendet");
 });
 
 test("WhatsApp/SMS: Hinweis „nicht angebunden“; gesperrte Nummer → Knöpfe deaktiviert", async ({ page }) => {

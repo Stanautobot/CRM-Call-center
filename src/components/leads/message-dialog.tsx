@@ -71,6 +71,8 @@ export function MessageDialog({
 
   const err = (e: string, detail?: string) => (labels.errors[e as keyof typeof labels.errors] ?? e).replace("{detail}", detail ?? "");
   const hasSubject = kind === "EMAIL" || kind === "MAHNUNG" || kind === "RECHNUNG";
+  // E-Mail geht nur direkt aus dem CRM (Postfach des Operators) — keine Übergabe an ein E-Mail-Programm
+  const isEmail = hasSubject;
   const input = () => ({ contactId, kind, subject: hasSubject ? subject : null, body, orderId, invoiceId: invoiceId ?? null, confirmedWithoutConsent: consent });
 
   function send() {
@@ -113,8 +115,13 @@ export function MessageDialog({
           <div className="space-y-3 text-sm">
             {!draft.configured && (
               <p role="note" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900" data-testid="not-configured">
-                ⚠ {labels.notConfigured.replace("{channel}", CHANNEL_NAME[kind])}
+                ⚠ {isEmail ? labels.emailNotConfigured : labels.notConfigured.replace("{channel}", CHANNEL_NAME[kind])}
               </p>
+            )}
+            {kind === "RECHNUNG" && invoiceId && (
+              <a href={`/invoices/${invoiceId}`} target="_blank" rel="noopener" className="inline-block text-xs underline" data-testid="invoice-view">
+                🖨 {labels.viewInvoice}
+              </a>
             )}
             <p>
               <span className="text-slate-500">{labels.to}: </span>
@@ -155,8 +162,14 @@ export function MessageDialog({
             )}
             {!handoffId && !result?.ok && (
               <div className="flex flex-wrap gap-2">
-                {draft.configured ? (
-                  <Button type="button" onClick={send} disabled={pending || !draft.to} variant={kind === "MAHNUNG" ? "destructive" : "default"}>
+                {draft.configured || isEmail ? (
+                  <Button
+                    type="button"
+                    onClick={send}
+                    disabled={pending || !draft.to || !draft.configured}
+                    variant={kind === "MAHNUNG" ? "destructive" : "default"}
+                    data-testid="message-send"
+                  >
                     {labels.send}
                   </Button>
                 ) : (

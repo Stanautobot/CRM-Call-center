@@ -1,6 +1,7 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { login } from "./helpers";
+import { receivedMails } from "./smtp-sink";
 import { E2E_DB } from "../playwright.config";
 
 test.describe.configure({ mode: "serial" });
@@ -12,15 +13,6 @@ const today = () => {
   const g = (t: string) => p.find((x) => x.type === t)!.value;
   return `${g("day")}${g("month")}${g("year")}`;
 };
-function recordLinks(page: Page) {
-  return page.addInitScript(() => {
-    const w = window as unknown as { __opened: string[] };
-    w.__opened = [];
-    HTMLAnchorElement.prototype.click = function () {
-      w.__opened.push(this.href);
-    };
-  });
-}
 let invoiceId = "";
 let contactId = "";
 
@@ -49,13 +41,16 @@ test("Rechnung erstellen: Bankdaten, Hinweis auf fehlende Pflichtangaben, Nummer
   await expect(dlg.getByLabel("Einzelpreis (brutto, €)")).not.toHaveValue("");
   await expect(dlg.getByTestId("invoice-line")).toContainText("×");
   await dlg.getByRole("button", { name: "Rechnung erstellen" }).click();
+  // ohne Zwischenkarte direkt zur E-Mail mit der Rechnung
   const expected = `${today()}${String(before + 1).padStart(2, "0")}`;
-  await expect(dlg.getByTestId("invoice-number")).toHaveText(expected);
+  const msg = page.getByTestId("message-dialog");
+  await expect(msg.getByLabel("Betreff")).toHaveValue(`Rechnung ${expected}`);
+  await expect(dlg).toHaveCount(0);
   const inv = await db.invoice.findUniqueOrThrow({ where: { number: expected } });
   invoiceId = inv.id;
   expect(inv.contactId).toBe(c.id);
   expect(Number(inv.netAmount) + Number(inv.vatAmount)).toBeCloseTo(Number(inv.grossAmount), 2);
-  await dlg.getByRole("button", { name: "Schließen" }).last().click();
+  await msg.getByRole("button", { name: "Schließen" }).last().click();
 
   // zweite Rechnung desselben Tages
   await page.locator(`tr[data-lead="${c.id}"]`).getByRole("button", { name: "Rechnung", exact: true }).click();
@@ -67,7 +62,7 @@ test("Rechnung erstellen: Bankdaten, Hinweis auf fehlende Pflichtangaben, Nummer
   await expect(page.getByTestId("invoice-sums")).toContainText("USt. 7 %");
   await expect(page.getByTestId("invoice-sums")).toContainText("100,00");
   await page.getByTestId("invoice-dialog").getByRole("button", { name: "Rechnung erstellen" }).click();
-  await expect(page.getByTestId("invoice-number")).toHaveText(`${today()}${String(before + 2).padStart(2, "0")}`);
+  await expect(page.getByTestId("message-dialog").getByLabel("Betreff")).toHaveValue(`Rechnung ${today()}${String(before + 2).padStart(2, "0")}`);
 });
 
 test("Druckansicht: Nummer, Beträge, Bankverbindung, Verwendungszweck, Warnhinweis", async ({ page }) => {
@@ -86,28 +81,29 @@ test("Druckansicht: Nummer, Beträge, Bankverbindung, Verwendungszweck, Warnhinw
   await expect(page.getByTestId("page-qty")).toHaveText(String(inv.quantity));
 });
 
-test("Rechnung per E-Mail: Text mit Bankdaten, Übergabe → bestätigt → Kundenhistorie", async ({ page }) => {
-  await recordLinks(page);
+test("Rechnung erstellen → sofort E-Mail mit Bankdaten → „Senden“ geht direkt raus → Kundenhistorie", async ({ page }) => {
   await login(page, "agent1@demo.local");
   const c = await db.contact.findUniqueOrThrow({ where: { id: contactId } });
   await page.goto(`/agent/leads?q=${encodeURIComponent(c.email!)}`);
   await page.locator(`tr[data-lead="${c.id}"]`).getByRole("button", { name: "Rechnung", exact: true }).click();
   await page.getByTestId("invoice-dialog").getByRole("button", { name: "Rechnung erstellen" }).click();
-  const number = (await page.getByTestId("invoice-number").textContent())!;
-  await page.getByTestId("invoice-dialog").getByRole("button", { name: /Per E-Mail senden/ }).click();
   const msg = page.getByTestId("message-dialog");
-  await expect(msg.getByLabel("Betreff")).toHaveValue(`Rechnung ${number}`);
+  await expect(msg.getByLabel("Betreff")).toHaveValue(/^Rechnung \d{10}$/);
+  const number = (await msg.getByLabel("Betreff").inputValue()).replace("Rechnung ", "");
   const body = await msg.getByLabel("Nachricht").inputValue();
   for (const s of ["IBAN: 123456789123456", "BIC/SWIFT: XXXBSCD233", "Autobot Unternehemen", `Verwendungszweck: ${number}`]) expect(body).toContain(s);
-  await msg.getByRole("button", { name: "Im E-Mail-Programm öffnen" }).click();
-  await msg.getByRole("button", { name: "Ja, gesendet" }).click();
-  await expect(msg.getByTestId("message-result")).toContainText("manuell versendet");
+  await expect(msg.getByTestId("invoice-view")).toHaveAttribute("href", /\/invoices\//);
+  await expect(msg.getByRole("button", { name: /E-Mail-Programm/ })).toHaveCount(0);
+  await msg.getByTestId("message-send").click();
+  await expect(msg.getByTestId("message-result")).toContainText("Versendet");
+  const mail = receivedMails().find((m) => m.data.includes(`Rechnung ${number}`));
+  expect(mail?.to.join()).toContain(c.email!);
   await msg.getByRole("button", { name: "Schließen" }).first().click();
 
   await page.locator(`tr[data-lead="${c.id}"]`).getByTestId("lead-name").click();
   const rows = page.getByTestId("card-history").locator('tr[data-kind="INVOICE"]');
   await expect(rows.filter({ hasText: number })).toHaveCount(2); // erstellt + versendet
-  await expect(rows.filter({ hasText: "manuell versendet" }).first()).toContainText(number);
+  await expect(rows.filter({ hasText: "versendet" }).first()).toContainText(number);
 });
 
 test("Menge und Produkt im Lead → E-Mail zeigt „2 × Produkt à Preis“ und Gesamtpreis", async ({ page }) => {
@@ -187,7 +183,9 @@ test("Kundenkarte: links A–C, rechts Angebot — Produkt wählen, „+“, Men
   await expect(dlg.getByTestId("invoice-lines").locator("tbody tr")).toHaveCount(2);
   await expect(dlg.getByTestId("invoice-total")).toHaveText(fmt(total));
   await dlg.getByRole("button", { name: "Rechnung erstellen" }).click();
-  const number = (await dlg.getByTestId("invoice-number").textContent())!;
+  const subj = page.getByTestId("message-dialog").getByLabel("Betreff");
+  await expect(subj).toHaveValue(/^(Rechnung|Invoice|Счёт) \d{10}$/); // Vorlage in der Sprache des Kunden
+  const number = (await subj.inputValue()).split(" ").pop()!;
   const inv = await db.invoice.findUniqueOrThrow({ where: { number } });
   expect(Number(inv.grossAmount)).toBe(total);
   expect((inv.lines as unknown[]).length).toBe(2);

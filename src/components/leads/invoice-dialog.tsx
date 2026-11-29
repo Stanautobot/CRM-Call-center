@@ -31,7 +31,6 @@ export function InvoiceDialog({
   const [description, setDescription] = useState("");
   const [qty, setQty] = useState("1");
   const [unit, setUnit] = useState("");
-  const [created, setCreated] = useState<{ id: string; number: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const eur = useMemo(() => new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }), [locale]);
@@ -77,8 +76,9 @@ export function InvoiceDialog({
         ? await createInvoiceAction({ contactId, fromOffer: true })
         : await createInvoiceAction({ contactId, orderId: orderId || null, description, quantity, unitPrice, discountPct: freeLine ? null : (draft?.discountPct ?? null) });
       if (!r.ok) return setError(labels.invalid);
-      setCreated({ id: r.id, number: r.number });
       router.refresh();
+      // ohne Zwischenschritt direkt zur E-Mail mit der Rechnung
+      onSendEmail(r.id);
     });
   }
 
@@ -123,158 +123,135 @@ export function InvoiceDialog({
                 {draft.seller.bank && <p>{draft.seller.bank}</p>}
               </div>
             </div>
-            {!created && (
-              <>
-                <div className="space-y-1">
-                  <Label htmlFor="inv-source">{labels.source}</Label>
-                  <select id="inv-source" value={freeLine ? FREE : orderId} onChange={(e) => load(e.target.value)} className="h-9 w-full rounded-md border border-slate-300 bg-white px-2">
-                    <option value="">{labels.fromProduct}</option>
-                    <option value={FREE}>{labels.freeLine}</option>
-                    {draft.orders.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.number} · {o.product} · {eur.format(o.amount)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {offer ? (
-                  <>
-                    {offer.items.length === 0 && (
-                      <p className="rounded-md bg-amber-50 p-2 text-amber-900" data-testid="invoice-no-offer">
-                        {labels.noOffer}
-                      </p>
-                    )}
-                    {offer.items.length > 0 && (
-                      <>
-                        <table className="w-full text-left tabular-nums" data-testid="invoice-lines">
-                          <thead className="text-xs text-slate-500">
-                            <tr>
-                              <th className="py-1 pr-2">{labels.description}</th>
-                              <th className="pr-2 text-right">{labels.quantity}</th>
-                              <th className="pr-2 text-right">{labels.unitPrice}</th>
-                              <th className="pr-2 text-right">{labels.discount}</th>
-                              <th className="text-right">{labels.total}</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y">
-                            {offer.items.map((it) => (
-                              <tr key={it.id}>
-                                <td className="py-1 pr-2">{it.productName}</td>
-                                <td className="pr-2 text-right">{it.quantity}</td>
-                                <td className="pr-2 text-right">{eur.format(it.unitPrice)}</td>
-                                <td className="pr-2 text-right">{it.discountPct ? `${it.discountPct} %` : "—"}</td>
-                                <td className="text-right">{eur.format(it.total)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                        <dl className="grid grid-cols-3 gap-2 rounded-md bg-slate-50 p-2 tabular-nums" data-testid="invoice-sums">
-                          <div>
-                            <dt className="text-xs text-slate-500">{labels.net}</dt>
-                            <dd>{eur.format(offer.vat.reduce((s, v) => s + v.net, 0))}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-slate-500">{labels.vat}</dt>
-                            <dd>
-                              {offer.vat.map((v) => (
-                                <span key={v.rate} className="block">
-                                  {v.rate} %: {eur.format(v.vat)}
-                                </span>
-                              ))}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-slate-500">{labels.total}</dt>
-                            <dd className="font-semibold" data-testid="invoice-total">
-                              {eur.format(offer.total)}
-                            </dd>
-                          </div>
-                        </dl>
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <div className="grid gap-3 sm:grid-cols-[1fr_6rem_9rem]">
-                      <div className="space-y-1">
-                        <Label htmlFor="inv-desc">{labels.description}</Label>
-                        <Input id="inv-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="inv-qty">{labels.quantity}</Label>
-                        <Input id="inv-qty" type="number" min={1} max={999} value={qty} onChange={(e) => setQty(e.target.value)} />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="inv-unit">{labels.unitPrice}</Label>
-                        <Input id="inv-unit" value={unit} onChange={(e) => setUnit(e.target.value)} inputMode="decimal" />
-                      </div>
-                    </div>
-                    <p className="text-xs text-slate-600" data-testid="invoice-line">
-                      {quantity} × {description || "—"} · {eur.format(unitPrice)} = {eur.format(subtotal)}
-                      {discount ? ` − ${discount} % (${eur.format(discountAmount)})` : ""} = <strong>{eur.format(amount)}</strong>
-                    </p>
-                    <dl className="grid grid-cols-3 gap-2 rounded-md bg-slate-50 p-2 tabular-nums" data-testid="invoice-sums">
-                      <div>
-                        <dt className="text-xs text-slate-500">{labels.net}</dt>
-                        <dd>{eur.format(net)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-slate-500">
-                          {labels.vat} {rate} %
-                        </dt>
-                        <dd>{eur.format(Math.round((amount - net) * 100) / 100)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-slate-500">{labels.total}</dt>
-                        <dd className="font-semibold">{eur.format(amount)}</dd>
-                      </div>
-                    </dl>
-                    {!freeLine && draft.discountPct ? (
-                      <p className="text-xs text-slate-500">
-                        {labels.discount}: {draft.discountPct} %
-                      </p>
-                    ) : null}
-                  </>
-                )}
-                <p className="text-xs text-slate-500">
-                  {labels.number}: {labels.numberAuto}
-                </p>
-                {error && (
-                  <p role="alert" className="text-red-600">
-                    {error}
-                  </p>
-                )}
-                <div className="flex gap-2">
-                  <Button type="button" onClick={create} disabled={pending || (fromOffer && !offer?.items.length)}>
-                    {labels.create}
-                  </Button>
-                  <Button type="button" variant="ghost" onClick={onClose}>
-                    {labels.close}
-                  </Button>
-                </div>
-              </>
-            )}
-            {created && (
-              <div className="space-y-3 rounded-md border border-green-300 bg-green-50 p-3" data-testid="invoice-created">
-                <p role="status" className="font-medium text-green-800">
-                  {labels.created.replace("{number}", created.number)}
-                </p>
-                <p className="font-mono text-2xl" data-testid="invoice-number">
-                  {created.number}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <a href={`/invoices/${created.id}`} target="_blank" rel="noopener" className="inline-flex h-9 items-center rounded-md border border-slate-300 bg-white px-4 font-medium hover:bg-slate-50" data-testid="invoice-print">
-                    🖨 {labels.print}
-                  </a>
-                  <Button type="button" onClick={() => onSendEmail(created.id)}>
-                    ✉ {labels.sendEmail}
-                  </Button>
-                  <Button type="button" variant="ghost" onClick={onClose}>
-                    {labels.close}
-                  </Button>
-                </div>
+            <>
+              <div className="space-y-1">
+                <Label htmlFor="inv-source">{labels.source}</Label>
+                <select id="inv-source" value={freeLine ? FREE : orderId} onChange={(e) => load(e.target.value)} className="h-9 w-full rounded-md border border-slate-300 bg-white px-2">
+                  <option value="">{labels.fromProduct}</option>
+                  <option value={FREE}>{labels.freeLine}</option>
+                  {draft.orders.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.number} · {o.product} · {eur.format(o.amount)}
+                    </option>
+                  ))}
+                </select>
               </div>
-            )}
+              {offer ? (
+                <>
+                  {offer.items.length === 0 && (
+                    <p className="rounded-md bg-amber-50 p-2 text-amber-900" data-testid="invoice-no-offer">
+                      {labels.noOffer}
+                    </p>
+                  )}
+                  {offer.items.length > 0 && (
+                    <>
+                      <table className="w-full text-left tabular-nums" data-testid="invoice-lines">
+                        <thead className="text-xs text-slate-500">
+                          <tr>
+                            <th className="py-1 pr-2">{labels.description}</th>
+                            <th className="pr-2 text-right">{labels.quantity}</th>
+                            <th className="pr-2 text-right">{labels.unitPrice}</th>
+                            <th className="pr-2 text-right">{labels.discount}</th>
+                            <th className="text-right">{labels.total}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {offer.items.map((it) => (
+                            <tr key={it.id}>
+                              <td className="py-1 pr-2">{it.productName}</td>
+                              <td className="pr-2 text-right">{it.quantity}</td>
+                              <td className="pr-2 text-right">{eur.format(it.unitPrice)}</td>
+                              <td className="pr-2 text-right">{it.discountPct ? `${it.discountPct} %` : "—"}</td>
+                              <td className="text-right">{eur.format(it.total)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <dl className="grid grid-cols-3 gap-2 rounded-md bg-slate-50 p-2 tabular-nums" data-testid="invoice-sums">
+                        <div>
+                          <dt className="text-xs text-slate-500">{labels.net}</dt>
+                          <dd>{eur.format(offer.vat.reduce((s, v) => s + v.net, 0))}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-slate-500">{labels.vat}</dt>
+                          <dd>
+                            {offer.vat.map((v) => (
+                              <span key={v.rate} className="block">
+                                {v.rate} %: {eur.format(v.vat)}
+                              </span>
+                            ))}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-slate-500">{labels.total}</dt>
+                          <dd className="font-semibold" data-testid="invoice-total">
+                            {eur.format(offer.total)}
+                          </dd>
+                        </div>
+                      </dl>
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-[1fr_6rem_9rem]">
+                    <div className="space-y-1">
+                      <Label htmlFor="inv-desc">{labels.description}</Label>
+                      <Input id="inv-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="inv-qty">{labels.quantity}</Label>
+                      <Input id="inv-qty" type="number" min={1} max={999} value={qty} onChange={(e) => setQty(e.target.value)} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="inv-unit">{labels.unitPrice}</Label>
+                      <Input id="inv-unit" value={unit} onChange={(e) => setUnit(e.target.value)} inputMode="decimal" />
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-600" data-testid="invoice-line">
+                    {quantity} × {description || "—"} · {eur.format(unitPrice)} = {eur.format(subtotal)}
+                    {discount ? ` − ${discount} % (${eur.format(discountAmount)})` : ""} = <strong>{eur.format(amount)}</strong>
+                  </p>
+                  <dl className="grid grid-cols-3 gap-2 rounded-md bg-slate-50 p-2 tabular-nums" data-testid="invoice-sums">
+                    <div>
+                      <dt className="text-xs text-slate-500">{labels.net}</dt>
+                      <dd>{eur.format(net)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-slate-500">
+                        {labels.vat} {rate} %
+                      </dt>
+                      <dd>{eur.format(Math.round((amount - net) * 100) / 100)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-slate-500">{labels.total}</dt>
+                      <dd className="font-semibold">{eur.format(amount)}</dd>
+                    </div>
+                  </dl>
+                  {!freeLine && draft.discountPct ? (
+                    <p className="text-xs text-slate-500">
+                      {labels.discount}: {draft.discountPct} %
+                    </p>
+                  ) : null}
+                </>
+              )}
+              <p className="text-xs text-slate-500">
+                {labels.number}: {labels.numberAuto}
+              </p>
+              {error && (
+                <p role="alert" className="text-red-600">
+                  {error}
+                </p>
+              )}
+              <div className="flex gap-2">
+                <Button type="button" onClick={create} disabled={pending || (fromOffer && !offer?.items.length)}>
+                  {labels.create}
+                </Button>
+                <Button type="button" variant="ghost" onClick={onClose}>
+                  {labels.close}
+                </Button>
+              </div>
+            </>
           </div>
         )}
       </div>

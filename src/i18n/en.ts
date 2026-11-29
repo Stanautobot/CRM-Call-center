@@ -568,6 +568,8 @@ export const en: Dictionary = {
     send: "Send",
     close: "Close",
     notConfigured: "No sending service is connected for {channel} yet. The message will NOT be sent automatically.",
+    emailNotConfigured: "E-mail sending is not set up for your account yet (operator mailbox missing). The e-mail can be sent once it is set up.",
+    viewInvoice: "View / print invoice",
     openIn: { RECHNUNG: "Open in email app", EMAIL: "Open in email app", MAHNUNG: "Open in email app", SMS: "Open in SMS app", WHATSAPP: "Open in WhatsApp" },
     sentQuestion: "Did you actually send the message there?",
     yesSent: "Yes, sent",
