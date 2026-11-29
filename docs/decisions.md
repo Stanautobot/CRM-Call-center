@@ -235,6 +235,16 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Supervisor-Bereiche (Kampagnen, Import) verlinken Kontakte jetzt auf die Karte in „Leads“. Der Link „Meine offenen Tickets“ im Kopf entfällt.
 - Kampagnen-Zuordnung: Ohne Kampagnen-Modus reserviert niemand mehr Einträge; Kampagnen dienen vorerst nur Import/Übersicht.
 
+## Startseite = Dashboard des Operators, Reiter „Statistik“ entfernt (2026-11-29)
+
+- Arbeitsplatz hat zwei Reiter: **Startseite** (Dashboard) und **Leads** (gesamte Arbeit). `/agent/stats` entfernt.
+- Startseite: „Eingehender Anruf“ (Nummer → Karte in Leads / neuer Lead), Zeitraum Heute / 7 Tage / 30 Tage, Kennzahlen des angemeldeten Benutzers:
+  Anrufe gestartet (Klicks auf „Anrufen“ — Gespräch läuft im Zoiper), E-Mails gesendet, Angebote gesendet, Rechnungen gesendet (+ erstellt), Bestellungen (bezahlt), Umsatz (bezahlt), neue Leads, Statusänderungen, Kommentare, Mahnungen, SMS/WhatsApp, offene Rechnungen (Summe/Anzahl, unabhängig vom Zeitraum);
+  Kacheln „Meine Leads“ je Status (Klick → Leads gefiltert); fällige Rückrufe (bis morgen, Überfällige rot); letzte 10 Aktionen (Klick → Karte in Leads).
+- Quelle ist die Kundenhistorie (Activity), Rechnungen und Audit-Log — keine eigene Zählung. Als „gesendet“ zählen echter Versand, Testversand (Testmodus) und vom Agenten bestätigter Versand. „Bestellungen/Umsatz“ = vom Administrator bestätigte Zahlungen für Rechnungen dieses Operators.
+- Die Lead-Tabelle steht nur noch im Reiter „Leads“ (keine doppelte Tabelle auf der Startseite).
+- Gesprächsdauer/AHT gibt es ohne Fonial-Journal nicht und werden deshalb nicht angezeigt.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

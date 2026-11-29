@@ -9,7 +9,11 @@ const db = new PrismaClient({ datasources: { db: { url: E2E_DB } } });
 test.afterAll(() => db.$disconnect());
 
 const agentId = async (email: string) => (await db.user.findUniqueOrThrow({ where: { email } })).id;
-const bucket = async (page: Page, s: string) => Number(await page.getByTestId(`bucket-${s}`).textContent());
+/** Kacheln „Meine Leads“ auf der Startseite (Dashboard) */
+const bucket = async (page: Page, s: string) => {
+  if (new URL(page.url()).pathname !== "/agent") await page.goto("/agent");
+  return Number(await page.getByTestId(`bucket-${s}`).textContent());
+};
 const rows = (page: Page) => page.locator('[data-testid="lead-table"] > tr[data-lead]');
 const row = (page: Page, id: string) => page.locator(`tr[data-lead="${id}"]`);
 function recordLinks(page: Page) {
@@ -23,7 +27,7 @@ function recordLinks(page: Page) {
 }
 const opened = (page: Page) => page.evaluate(() => (window as unknown as { __opened: string[] }).__opened);
 
-test("Status-Menü mit Anzahl aus der DB, Tabelle mit allen Spalten", async ({ page }) => {
+test("Startseite: Kacheln „Meine Leads“ mit Anzahl aus der DB → Klick öffnet Leads gefiltert; Tabelle mit allen Spalten", async ({ page }) => {
   await login(page, "agent1@demo.local");
   await expect(page.getByTestId("operator-name")).toHaveText("Operator Anna");
   const id = await agentId("agent1@demo.local");
@@ -31,7 +35,7 @@ test("Status-Menü mit Anzahl aus der DB, Tabelle mit allen Spalten", async ({ p
     expect(await bucket(page, s)).toBe(await db.contact.count({ where: { ownerId: id, leadStatus: s, deletedAt: null } }));
   }
   await page.getByTestId("lead-buckets").getByRole("link", { name: /Nicht erreicht/ }).click();
-  await expect(page.getByTestId("lead-table-title")).toContainText("Nicht erreicht");
+  await expect(page).toHaveURL(/\/agent\/leads\?status=NO_ANSWER/);
   for (const s of await rows(page).evaluateAll((r) => r.map((x) => x.getAttribute("data-status")))) expect(s).toBe("NO_ANSWER");
   for (const h of ["Name", "Produkt", "Rabatt", "Kommentar", "Status", "Letzte Aktion", "Aktionen"]) {
     await expect(page.getByRole("columnheader", { name: new RegExp(`^${h}`) })).toBeVisible();
@@ -83,6 +87,7 @@ test("50 je Seite, Blättern, Gesamtzahl; Suche nach E-Mail und Telefon; Filter;
 
 test("Produkt, Rabatt, Kommentar in der Zeile: gespeichert, „letzte Aktion“ aktualisiert, Historie", async ({ page }) => {
   await login(page, "agent1@demo.local");
+  await page.goto("/agent/leads");
   const r = rows(page).first();
   const id = (await r.getAttribute("data-lead"))!;
   const product = await db.product.findFirstOrThrow({ where: { name: "Kollagen-Pulver 300 g" } });
@@ -118,7 +123,7 @@ test("Produkt, Rabatt, Kommentar in der Zeile: gespeichert, „letzte Aktion“ 
 
 test("Kundenkarte klappt unter der Zeile auf, nur eine offen, zweiter Klick schließt, Seite bleibt", async ({ page }) => {
   await login(page, "agent1@demo.local");
-  await page.goto("/agent?status=NO_ANSWER");
+  await page.goto("/agent/leads?status=NO_ANSWER");
   const url = page.url();
   const [a, b] = await rows(page).evaluateAll((r) => r.slice(0, 2).map((x) => x.getAttribute("data-lead")!));
   await row(page, a).locator("td").nth(6).click(); // Klick auf die Zeile (Spalte „Letzte Aktion“)
@@ -155,6 +160,7 @@ test("E-Mail geht direkt aus dem CRM: „Senden“ → im Postfach angekommen, S
   // ohne Angebot → „E-Mail gesendet“ (mit Angebot → „Angebot gesendet“, siehe invoices.spec)
   const lead = await db.contact.findFirstOrThrow({ where: { ownerId: id, leadStatus: "NEW", email: { not: null }, offerItems: { none: {} }, consents: { some: { status: "GRANTED" } } } });
   const before = await bucket(page, "EMAIL_SENT");
+  await page.goto(`/agent/leads?q=${lead.customerNo}`);
   await row(page, lead.id).getByRole("button", { name: "E-Mail", exact: true }).click();
   const dlg = page.getByTestId("message-dialog");
   await expect(dlg.getByLabel("Nachricht")).toHaveValue(/Guten Tag/);
@@ -164,7 +170,8 @@ test("E-Mail geht direkt aus dem CRM: „Senden“ → im Postfach angekommen, S
   await expect(dlg.getByTestId("message-result")).toContainText("Versendet");
   expect(receivedMails().some((m) => m.to.some((t) => t.includes(lead.email!)))).toBe(true);
   await dlg.getByRole("button", { name: "Schließen" }).first().click();
-  await expect(page.getByTestId("bucket-EMAIL_SENT")).toHaveText(String(before + 1));
+  await expect(row(page, lead.id).getByTestId("lead-status")).toHaveValue("EMAIL_SENT");
+  expect(await bucket(page, "EMAIL_SENT")).toBe(before + 1);
   expect((await db.activity.findFirstOrThrow({ where: { contactId: lead.id, type: "EMAIL" } })).delivery).toBe("SENT");
 });
 
@@ -188,6 +195,7 @@ test("Mahnung (rot) mit Bestellung wird direkt gesendet und steht in der Histori
 
 test("WhatsApp/SMS: Hinweis „nicht angebunden“; gesperrte Nummer → Knöpfe deaktiviert", async ({ page }) => {
   await login(page, "agent4@demo.local");
+  await page.goto("/agent/leads?status=NEW");
   const r = rows(page).first();
   await r.getByRole("button", { name: "SMS", exact: true }).click();
   await expect(page.getByTestId("message-dialog").getByTestId("not-configured")).toContainText("SMS");
@@ -206,10 +214,12 @@ test("WhatsApp/SMS: Hinweis „nicht angebunden“; gesperrte Nummer → Knöpfe
 test("Statuswechsel → Lead wechselt Kategorie, Historie zeigt alt → neu", async ({ page }) => {
   await login(page, "agent5@demo.local");
   const before = await bucket(page, "NEW");
+  await page.goto("/agent/leads?status=NEW");
   const r = rows(page).first();
   const id = (await r.getAttribute("data-lead"))!;
   await r.getByTestId("lead-status").selectOption("INTERESTED");
-  await expect(page.getByTestId("bucket-NEW")).toHaveText(String(before - 1));
+  await expect(row(page, id)).toHaveCount(0);
+  expect(await bucket(page, "NEW")).toBe(before - 1);
   await page.goto("/agent/leads?status=INTERESTED");
   await row(page, id).getByTestId("lead-name").click();
   await expect(page.getByTestId("card-history").locator('tr[data-kind="STATUS_CHANGE"]').first()).toContainText("Neue Leads → Interessiert");
@@ -222,6 +232,7 @@ test("Anrufen aus der Tabelle: nur Zoiper + „Anruf gestartet“ in der Kundenk
   const naBefore = await bucket(page, "NO_ANSWER");
   const lead = await db.contact.findFirstOrThrow({ where: { ownerId: await agentId("agent3@demo.local"), leadStatus: "NEW", consents: { some: {} } } });
   const callsBefore = await db.call.count();
+  await page.goto("/agent/leads?status=NEW");
   await row(page, lead.id).getByRole("button", { name: /^Anrufen/ }).click();
   await expect.poll(async () => (await opened(page)).length).toBe(1);
   // keine Anrufleiste, keine Hervorhebung, kein Anruf-Datensatz, Status bleibt
@@ -236,7 +247,7 @@ test("Anrufen aus der Tabelle: nur Zoiper + „Anruf gestartet“ in der Kundenk
   // nach dem Gespräch im Zoiper: Status wählen
   await row(page, lead.id).getByTestId("lead-status").selectOption("NO_ANSWER");
   await expect(row(page, lead.id)).toHaveCount(0); // Lead wechselt aus „Neue Leads“
-  await expect(page.getByTestId("bucket-NO_ANSWER")).toHaveText(String(naBefore + 1));
+  expect(await bucket(page, "NO_ANSWER")).toBe(naBefore + 1);
   expect((await db.contact.findUniqueOrThrow({ where: { id: lead.id } })).lastActionAt).not.toBeNull();
 });
 
@@ -249,17 +260,37 @@ test("Admin pflegt Produktkatalog → Produkt erscheint in der Lead-Tabelle", as
   await expect(admin.getByTestId("products-table").locator('input[value="Smart-Meter Einbau"]')).toBeVisible();
   const agent = await browser.newPage();
   await login(agent, "agent1@demo.local");
+  await agent.goto("/agent/leads");
   await expect(rows(agent).first().getByTestId("lead-product").locator("option", { hasText: "Smart-Meter Einbau" })).toHaveCount(1);
   await admin.close();
   await agent.close();
 });
 
-test("Reiter Statistik; Agent sieht keine Betreuer-Angabe", async ({ page }) => {
-  await login(page, "agent1@demo.local");
-  await page.getByRole("link", { name: "Statistik", exact: true }).click();
-  await expect(page.getByTestId("my-lead-bars")).toBeVisible();
-  await page.getByRole("link", { name: "Leads", exact: true }).click();
-  await expect(page.getByTestId("lead-owner")).toHaveCount(0);
+test("Startseite = Dashboard: Kennzahlen aus der Kundenhistorie, Zeitraum, kein Reiter „Statistik“, keine Lead-Tabelle", async ({ page }) => {
+  await recordLinks(page);
+  await login(page, "agent5@demo.local");
+  await expect(page.getByRole("link", { name: "Statistik", exact: true })).toHaveCount(0);
+  expect((await page.goto("/agent/stats"))?.status()).toBe(404);
+  await page.goto("/agent");
+  await expect(page.getByTestId("lead-table")).toHaveCount(0);
+  const calls = Number(await page.getByTestId("dash-calls").textContent());
+  // ein Anruf in Leads → Zähler „Anrufe gestartet“ +1, erscheint unter „Letzte Aktionen“
+  const lead = await db.contact.findFirstOrThrow({
+    where: { owner: { email: "agent5@demo.local" }, deletedAt: null, leadStatus: { not: "DO_NOT_CALL" }, phones: { some: {} }, consents: { some: { status: "GRANTED" } } },
+    include: { phones: { orderBy: { isPrimary: "desc" } } },
+  });
+  await page.goto(`/agent/leads?q=${lead.customerNo}`);
+  await row(page, lead.id).getByTestId(`dial-${lead.phones[0].e164}`).click();
+  await expect.poll(async () => (await opened(page)).length).toBe(1);
+  await page.goto("/agent");
+  await expect(page.getByTestId("dash-calls")).toHaveText(String(calls + 1));
+  await expect(page.getByTestId("dash-recent").locator('li[data-kind="CALL_STARTED"]').first()).toBeVisible();
+  for (const id of ["dash-emails", "dash-offers", "dash-invoices", "dash-orders", "dash-revenue", "dash-open"]) await expect(page.getByTestId(id)).toBeVisible();
+  // Zeitraum 7 Tage ≥ heute
+  await page.getByTestId("dash-period").getByRole("link", { name: "7 Tage" }).click();
+  expect(Number(await page.getByTestId("dash-calls").textContent())).toBeGreaterThanOrEqual(calls + 1);
+  await page.goto("/agent/leads");
+  await expect(page.getByTestId("lead-owner")).toHaveCount(0); // Agent sieht keine Betreuer-Angabe
 });
 
 test("Admin/Supervisor: Betreuer unter dem Namen, Tabelle und Karte passen auf 1280 px", async ({ page }) => {
@@ -279,6 +310,7 @@ test("Admin/Supervisor: Betreuer unter dem Namen, Tabelle und Karte passen auf 1
 
 test("Fünfstellige Kundennummer: in Tabelle, Karte und Suche", async ({ page }) => {
   await login(page, "agent1@demo.local");
+  await page.goto("/agent/leads");
   const r = rows(page).first();
   const id = (await r.getAttribute("data-lead"))!;
   const c = await db.contact.findUniqueOrThrow({ where: { id } });

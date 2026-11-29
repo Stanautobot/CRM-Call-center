@@ -1,25 +1,36 @@
 import Link from "next/link";
-import { LeadStatus } from "@prisma/client";
 import { requireRole } from "@/lib/session";
-import { getDictionary } from "@/i18n";
+import { fmt, getDictionary } from "@/i18n";
 import { AppShell } from "@/components/app-shell";
+import { Card, CardTitle } from "@/components/ui/card";
+import { Kpi } from "@/components/reports/kpi";
 import { InboundLookup } from "@/components/calls/inbound-lookup";
 import { inboundLabels } from "@/components/calls/labels";
 import { AgentHeader } from "@/components/leads/agent-header";
-import { LeadTable, filterFromParams, isLeadStatus, type LeadParams } from "@/components/leads/lead-table";
-import { LEAD_BUCKETS, leadCounts, listLeads } from "@/modules/leads/status";
+import { LEAD_BUCKETS, leadCounts } from "@/modules/leads/status";
 import { agentContext } from "@/modules/leads/agent-context";
+import { agentStats } from "@/modules/leads/agent-stats";
+import { resolvePeriod } from "@/modules/reports/period";
+import { contactName } from "@/modules/contacts/search";
 import { cn } from "@/lib/cn";
 
-type SP = LeadParams & { forbidden?: string };
+type SP = { period?: string; forbidden?: string };
 
+/** Startseite = Dashboard des Operators: eingehender Anruf, Kennzahlen im Zeitraum, Verkaufszyklus, fällige Rückrufe, letzte Aktionen. */
 export default async function AgentHome({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireRole("AGENT", "SUPERVISOR", "ADMIN");
   const { t, locale } = await getDictionary();
   const sp = await searchParams;
   const ctx = await agentContext(user);
-  const status: LeadStatus = isLeadStatus(sp.status, LEAD_BUCKETS) ? sp.status : "NEW";
-  const [counts, data] = await Promise.all([leadCounts(ctx.scope), listLeads(ctx.scope, { ...filterFromParams(sp), status })]);
+  const period = resolvePeriod({ period: sp.period === "7d" || sp.period === "30d" ? sp.period : "today" });
+  // Kacheln: eigene Leads (auch für Supervisor/Admin — die Startseite zeigt immer die eigene Arbeit)
+  const [counts, s] = await Promise.all([leadCounts({ ownerId: user.id }), agentStats(user.id, period)]);
+  const D = t.dash;
+  const n = (x: number) => new Intl.NumberFormat(locale).format(x);
+  const eur = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
+  const dt = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" });
+  const leadHref = (c: { id: string; customerNo: number }) => `/agent/leads?q=${c.customerNo}&open=${c.id}`;
+  const nowMs = Date.now();
 
   return (
     <AppShell user={user} forbidden={sp.forbidden === "1"}>
@@ -32,18 +43,51 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
         </div>
       </details>
 
-      <ul className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7" data-testid="lead-buckets">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <h2 className="mr-auto text-lg font-semibold">{D.title}</h2>
+        <nav className="flex rounded-md border border-slate-300 bg-white text-sm" data-testid="dash-period">
+          {(
+            [
+              ["today", t.reports.today],
+              ["7d", t.reports.last7],
+              ["30d", t.reports.last30],
+            ] as const
+          ).map(([k, label]) => (
+            <Link key={k} href={`/agent?period=${k}`} aria-current={period.key === k ? "page" : undefined} className={cn("px-3 py-1.5", period.key === k ? "bg-slate-900 text-white" : "hover:bg-slate-50")}>
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+
+      {/* Hauptkennzahlen: Ablauf eines Verkaufs */}
+      <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="dash-kpis">
+        <Kpi id="dash-calls" label={D.calls} value={n(s.calls)} help={D.callsHint} />
+        <Kpi id="dash-emails" label={D.emails} value={n(s.emails)} />
+        <Kpi id="dash-offers" label={D.offers} value={n(s.offersSent)} />
+        <Kpi id="dash-invoices" label={D.invoicesSent} value={n(s.invoicesSent)} sub={fmt(D.invoicesCreated, { n: s.invoicesCreated })} />
+        <Kpi id="dash-orders" label={D.orders} value={n(s.orders)} />
+        <Kpi id="dash-revenue" label={D.revenue} value={eur.format(s.revenue)} />
+      </div>
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <Kpi id="dash-new-leads" label={D.newLeads} value={n(s.newLeads)} />
+        <Kpi id="dash-status" label={D.statusChanges} value={n(s.statusChanges)} />
+        <Kpi id="dash-comments" label={D.comments} value={n(s.comments)} />
+        <Kpi id="dash-reminders" label={D.reminders} value={n(s.reminders)} />
+        <Kpi id="dash-messages" label={D.messages} value={n(s.messages)} />
+        <Kpi id="dash-open" label={D.openInvoices} value={eur.format(s.openInvoices.amount)} sub={fmt(D.openCount, { n: s.openInvoices.count })} />
+      </div>
+
+      <h2 className="mb-2 text-lg font-semibold">{D.pipeline}</h2>
+      <ul className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7" data-testid="lead-buckets">
         {LEAD_BUCKETS.map((b) => (
           <li key={b}>
             <Link
-              href={`/agent?status=${b}`}
-              aria-current={status === b ? "page" : undefined}
+              href={`/agent/leads?status=${b}`}
               data-bucket={b}
               className={cn(
                 "flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm leading-tight",
-                b === "WON"
-                  ? cn("border-green-500 bg-green-50 font-semibold text-green-800 hover:bg-green-100", status === b && "ring-2 ring-green-600")
-                  : cn("bg-white hover:bg-slate-50", status === b ? "border-slate-900 ring-1 ring-slate-900" : "border-slate-200"),
+                b === "WON" ? "border-green-500 bg-green-50 font-semibold text-green-800 hover:bg-green-100" : "border-slate-200 bg-white hover:bg-slate-50",
               )}
             >
               <span>{t.leadStatus[b]}</span>
@@ -55,10 +99,51 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
         ))}
       </ul>
 
-      <h2 className="mb-2 text-lg font-semibold" data-testid="lead-table-title">
-        {t.leadStatus[status]} ({data.total})
-      </h2>
-      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent" params={sp} viewerRole={user.role} fixedStatus={status} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardTitle>⏰ {D.callbacks}</CardTitle>
+          {s.callbacksDue.length === 0 ? (
+            <p className="text-sm text-slate-400">{D.noCallbacks}</p>
+          ) : (
+            <ul className="divide-y text-sm" data-testid="dash-callbacks">
+              {s.callbacksDue.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-2 py-1.5">
+                  {c.contact ? (
+                    <Link href={leadHref(c.contact)} className="hover:underline">
+                      <span className="mr-1 font-mono text-xs text-slate-500">#{c.contact.customerNo}</span>
+                      {contactName(c.contact)}
+                    </Link>
+                  ) : (
+                    <span>{c.title}</span>
+                  )}
+                  <span className={cn("whitespace-nowrap tabular-nums", c.dueAt.getTime() < nowMs ? "font-medium text-red-600" : "text-slate-500")}>{dt.format(c.dueAt)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card>
+          <CardTitle>🕑 {D.recent}</CardTitle>
+          {s.recent.length === 0 ? (
+            <p className="text-sm text-slate-400">{D.noRecent}</p>
+          ) : (
+            <ul className="divide-y text-sm" data-testid="dash-recent">
+              {s.recent.map((a) => (
+                <li key={a.id} className="flex items-center justify-between gap-2 py-1.5" data-kind={a.type}>
+                  <span className="min-w-0 truncate">
+                    <span className="text-slate-500">{t.historyKind[a.type]}</span>
+                    {" · "}
+                    <Link href={leadHref(a.contact)} className="hover:underline">
+                      {contactName(a.contact)}
+                    </Link>
+                  </span>
+                  <span className="whitespace-nowrap tabular-nums text-slate-500">{dt.format(a.createdAt)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
     </AppShell>
   );
 }

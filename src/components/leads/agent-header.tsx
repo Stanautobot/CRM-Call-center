@@ -5,7 +5,7 @@ import { fmt } from "@/i18n";
 import { StatusSwitcher } from "@/components/calls/status-switcher";
 import { cn } from "@/lib/cn";
 
-/** Kopf der Agenten-Seiten: „Operator Anna“, Status, Reiter Startseite / Leads / Statistik. */
+/** Kopf der Agenten-Seiten: „Operator Anna“, Status, Reiter Startseite (Dashboard) / Leads. */
 export function AgentHeader({
   t,
   name,
@@ -15,12 +15,11 @@ export function AgentHeader({
   t: Dictionary;
   name: string;
   status: AgentStatus;
-  active: "home" | "leads" | "stats";
+  active: "home" | "leads";
 }) {
   const tabs = [
     { key: "home", href: "/agent", label: t.home.tabs.home },
     { key: "leads", href: "/agent/leads", label: t.home.tabs.leads },
-    { key: "stats", href: "/agent/stats", label: t.home.tabs.stats },
   ] as const;
   return (
     <div className="mb-5">

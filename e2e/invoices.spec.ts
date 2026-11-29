@@ -18,6 +18,7 @@ let contactId = "";
 
 test("„Rechnung“-Symbol steht vor E-Mail und hat Tooltip", async ({ page }) => {
   await login(page, "agent1@demo.local");
+  await page.goto("/agent/leads");
   const acts = page.locator('[data-testid="lead-table"] > tr[data-lead]').first().getByTestId("lead-actions").getByRole("button");
   await expect(acts.nth(0)).toHaveAttribute("aria-label", "Rechnung");
   await expect(acts.nth(0)).toHaveAttribute("title", "Rechnung");
@@ -126,9 +127,11 @@ test("Menge und Produkt im Lead → E-Mail zeigt „2 × Produkt à Preis“ und
 
 test("Status „Bestellung“ steht zuletzt, ist grün und hat eine eigene Kachel", async ({ page }) => {
   await login(page, "agent1@demo.local");
+  await page.goto("/agent/leads");
   const options = await page.locator('[data-testid="lead-table"] > tr[data-lead]').first().getByTestId("lead-status").locator("option").allTextContents();
   expect(options.at(-1)).toBe("Bestellung");
   expect(options).not.toContain("Gewonnen");
+  await page.goto("/agent");
   const tile = page.getByTestId("lead-buckets").getByRole("link", { name: /Bestellung/ });
   await expect(tile).toHaveClass(/green/);
   await page.goto("/agent/leads");
@@ -242,7 +245,7 @@ test("Verkaufszyklus in Leads: Angebot per E-Mail → „Angebot gesendet“ →
   const options = await row.getByTestId("lead-status").locator("option").allTextContents();
   expect(options).toContain("Rechnung gesendet");
   expect(options).not.toContain("In Bearbeitung");
-  await agent.goto("/agent?status=INVOICE_SENT");
+  await agent.goto("/agent/leads?status=INVOICE_SENT");
   await expect(agent.locator(`tr[data-lead="${lead.id}"]`)).toBeVisible();
 
   // 3) Operator sieht die offene Rechnung in der Karte, kann aber keine Zahlung bestätigen
