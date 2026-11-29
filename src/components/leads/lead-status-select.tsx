@@ -40,7 +40,10 @@ export function LeadStatusSelect({
   labels,
   pickResult,
   disabled,
+  allowWon,
 }: {
+  /** „Bestellung“ setzt nur die bestätigte Zahlung bzw. der Administrator */
+  allowWon?: boolean;
   disabled?: boolean;
   /** Kampagnen-Modus: Auswahl = Ergebnis des Gesprächs; jeder Status wählbar, auch der bisherige */
   pickResult?: boolean;
@@ -70,7 +73,7 @@ export function LeadStatusSelect({
   }
 
   // leere Liste = alle manuell setzbaren Status
-  const all = options.length ? options : MANUAL;
+  const all = (options.length ? options : MANUAL).filter((s) => allowWon || s !== "WON");
   const list = all.includes(status) || pickResult ? all : [status, ...all];
   return (
     <span className="inline-flex flex-col gap-1">

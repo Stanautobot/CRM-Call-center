@@ -127,10 +127,12 @@ test("Menge und Produkt im Lead → E-Mail zeigt „2 × Produkt à Preis“ und
 
 test("Status „Bestellung“ steht zuletzt, ist grün und hat eine eigene Kachel", async ({ page }) => {
   await login(page, "agent1@demo.local");
-  await page.goto("/agent/leads");
-  const options = await page.locator('[data-testid="lead-table"] > tr[data-lead]').first().getByTestId("lead-status").locator("option").allTextContents();
-  expect(options.at(-1)).toBe("Bestellung");
-  expect(options).not.toContain("Gewonnen");
+  // Operator kann „Bestellung“ nicht selbst wählen (entsteht durch die bestätigte Zahlung)
+  await page.goto("/agent/leads?status=NEW");
+  const opOptions = await page.locator('[data-testid="lead-table"] > tr[data-lead]').first().getByTestId("lead-status").locator("option").allTextContents();
+  expect(opOptions).not.toContain("Bestellung");
+  expect(opOptions.at(-1)).toBe("Rechnung gesendet");
+  expect(opOptions).not.toContain("Gewonnen");
   await page.goto("/agent");
   const tile = page.getByTestId("lead-buckets").getByRole("link", { name: /Bestellung/ });
   await expect(tile).toHaveClass(/green/);
@@ -328,6 +330,34 @@ test("Administrator: Team-Dashboard je Operator und Reiter „Rechnungen“ → 
   // beim Operator: Lead ist „Bestellung“
   await agent.goto(`/agent/leads?q=${lead.customerNo}`);
   await expect(agent.locator(`tr[data-lead="${lead.id}"]`).getByTestId("lead-status")).toHaveValue("WON");
+  await admin.close();
+  await agent.close();
+});
+
+test("Administrator setzt „Bestellung“ von Hand → beim Operator gesperrt mit 🔒, Stand „Bezahlt“; Versandstand immer sichtbar (Filter + Kacheln)", async ({ browser }) => {
+  const lead = await db.contact.findFirstOrThrow({ where: { owner: { email: "agent4@demo.local" }, leadStatus: "NEW", deletedAt: null } });
+  const admin = await browser.newPage();
+  await login(admin, "admin@demo.local");
+  await admin.goto(`/agent/leads?q=${lead.customerNo}`);
+  const aRow = admin.locator(`tr[data-lead="${lead.id}"]`);
+  const adminOptions = await aRow.getByTestId("lead-status").locator("option").allTextContents();
+  expect(adminOptions.at(-1)).toBe("Bestellung");
+  await aRow.getByTestId("lead-status").selectOption("WON");
+  await expect.poll(async () => (await db.contact.findUniqueOrThrow({ where: { id: lead.id } })).orderStage).toBe("PAID");
+
+  const agent = await browser.newPage();
+  await login(agent, "agent4@demo.local");
+  // Versandstand auf der Startseite und in der Filterleiste immer sichtbar
+  for (const k of ["SHIPPED", "DELIVERED"]) await expect(agent.getByTestId(`bucket-${k}`)).toBeVisible();
+  await agent.goto("/agent/leads");
+  for (const k of ["PAID", "SHIPPED", "DELIVERED"]) await expect(agent.getByTestId("stage-filter").locator(`[data-stage-filter="${k}"]`)).toBeVisible();
+  await agent.goto(`/agent/leads?q=${lead.customerNo}`);
+  const row = agent.locator(`tr[data-lead="${lead.id}"]`);
+  await expect(row.getByTestId("lead-status")).toBeDisabled();
+  await expect(row.getByTestId("locked-hint")).toContainText("Abgeschlossen");
+  await expect(row.getByTestId("order-stage")).toHaveAttribute("data-stage", "PAID");
+  await expect(row.getByTestId("lead-product")).toBeDisabled();
+  await expect(row.getByTestId("lead-actions")).toHaveCount(0);
   await admin.close();
   await agent.close();
 });

@@ -574,6 +574,8 @@ export const de = {
     myLeads: "Meine Leads nach Status",
   },
   lead: {
+    locked: "Abgeschlossen",
+    lockedHint: "Bestellung: nur Sendungsnummer an den Kunden senden möglich. Nach 30 Tagen wieder in „Neue Leads“ (Stammkunde).",
     regular: "Stammkunde",
     regularHint: "Hat bereits bestellt — nach 30 Tagen automatisch wieder in „Neue Leads“",
     trackingPending: "Versand folgt",

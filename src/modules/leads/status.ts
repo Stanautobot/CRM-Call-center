@@ -83,7 +83,12 @@ export async function changeLeadStatusTx(
   now: Date,
   via: "manual" | "call" | "email" | "payment",
 ) {
-  await tx.contact.update({ where: { id: c.id }, data: { leadStatus: to, leadStatusAt: now, lastActionAt: now } });
+  await tx.contact.update({
+    where: { id: c.id },
+    // Stand der Bestellung: beim Wechsel zu „Bestellung“ „bezahlt“ (falls noch keiner), beim Verlassen leer
+    data: { leadStatus: to, leadStatusAt: now, lastActionAt: now, ...(to === "WON" ? {} : { orderStage: null }) },
+  });
+  if (to === "WON") await tx.contact.updateMany({ where: { id: c.id, orderStage: null }, data: { orderStage: "PAID" } });
   // Rückruf-Erinnerung ist erledigt, sobald der Lead einen anderen Status bekommt
   if (to !== "CALLBACK") await closeOpenCallbacks(tx, c.id, now);
   if (c.leadStatus !== to) {

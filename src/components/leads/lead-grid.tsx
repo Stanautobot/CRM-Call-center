@@ -338,7 +338,12 @@ export function LeadGrid({
                     />
                   </td>
                   <td className="px-2 py-2">
-                    <LeadStatusSelect contactId={r.id} status={r.status} options={[]} labels={statusLabels} disabled={isLocked(r)} />
+                    <LeadStatusSelect contactId={r.id} status={r.status} options={[]} labels={statusLabels} disabled={isLocked(r)} allowWon={canConfirmPayment} />
+                    {isLocked(r) && (
+                      <span className="mt-0.5 block text-[11px] text-slate-500" title={L.lockedHint} data-testid="locked-hint">
+                        🔒 {L.locked}
+                      </span>
+                    )}
                     {r.status === "WON" && r.orderStage && (
                       <span
                         className={cn(

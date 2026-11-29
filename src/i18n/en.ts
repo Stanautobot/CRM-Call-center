@@ -576,6 +576,8 @@ export const en: Dictionary = {
     myLeads: "My leads by status",
   },
   lead: {
+    locked: "Closed",
+    lockedHint: "Order: only sending the tracking number is possible. Back to “New leads” after 30 days (regular customer).",
     regular: "Regular customer",
     regularHint: "Has ordered before — back to “New leads” automatically after 30 days",
     trackingPending: "Awaiting shipment",

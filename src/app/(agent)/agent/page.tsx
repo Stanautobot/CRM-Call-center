@@ -7,7 +7,7 @@ import { Kpi } from "@/components/reports/kpi";
 import { InboundLookup } from "@/components/calls/inbound-lookup";
 import { inboundLabels } from "@/components/calls/labels";
 import { AgentHeader } from "@/components/leads/agent-header";
-import { LEAD_BUCKETS, leadCounts } from "@/modules/leads/status";
+import { LEAD_BUCKETS, leadCounts, orderStageCounts } from "@/modules/leads/status";
 import { agentContext } from "@/modules/leads/agent-context";
 import { agentStats } from "@/modules/leads/agent-stats";
 import { teamStats } from "@/modules/leads/team-stats";
@@ -37,7 +37,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
     );
   }
   // Kacheln: eigene Leads (auch für Supervisor/Admin — die Startseite zeigt immer die eigene Arbeit)
-  const [counts, s] = await Promise.all([leadCounts({ ownerId: user.id }), agentStats(user.id, period)]);
+  const [counts, s, stages] = await Promise.all([leadCounts({ ownerId: user.id }), agentStats(user.id, period), orderStageCounts({ ownerId: user.id })]);
   const D = t.dash;
   const n = (x: number) => new Intl.NumberFormat(locale).format(x);
   const eur = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
@@ -92,7 +92,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
       </div>
 
       <h2 className="mb-2 text-lg font-semibold">{D.pipeline}</h2>
-      <ul className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7" data-testid="lead-buckets">
+      <ul className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-9" data-testid="lead-buckets">
         {LEAD_BUCKETS.map((b) => (
           <li key={b}>
             <Link
@@ -106,6 +106,22 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
               <span>{t.leadStatus[b]}</span>
               <span className="text-lg font-semibold tabular-nums" data-testid={`bucket-${b}`}>
                 {counts[b] ?? 0}
+              </span>
+            </Link>
+          </li>
+        ))}
+        {(["SHIPPED", "DELIVERED"] as const).map((st) => (
+          <li key={st}>
+            <Link
+              href={`/agent/leads?status=WON&stage=${st}`}
+              data-bucket={st}
+              className="flex items-center justify-between gap-2 rounded-lg border border-green-300 bg-white px-3 py-2 text-sm leading-tight text-green-800 hover:bg-green-50"
+            >
+              <span>
+                {st === "SHIPPED" ? "📦" : "✓"} {t.lead.stage[st]}
+              </span>
+              <span className="text-lg font-semibold tabular-nums" data-testid={`bucket-${st}`}>
+                {stages[st] ?? 0}
               </span>
             </Link>
           </li>

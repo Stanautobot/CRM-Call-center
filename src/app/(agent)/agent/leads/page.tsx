@@ -64,8 +64,9 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
           </Link>
         ))}
       </nav>
-      {status === "WON" && (
-        <nav className="-mt-2 mb-4 flex flex-wrap items-center gap-1 text-xs" aria-label={t.leadStatus.WON} data-testid="stage-filter">
+      {/* „Bestellung“ immer mit Versandstand: Bezahlt / Versandt / Zugestellt */}
+      {(
+        <nav className="-mt-2 mb-4 flex flex-wrap items-center justify-end gap-1 text-xs" aria-label={t.leadStatus.WON} data-testid="stage-filter">
           <span className="mr-1 text-slate-500">{t.leadStatus.WON}:</span>
           {([null, "PAID", "SHIPPED", "DELIVERED"] as const).map((st) => (
             <Link

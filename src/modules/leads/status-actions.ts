@@ -30,6 +30,8 @@ export async function setLeadStatusAction(input: { contactId: string; status: Le
   const at = input.callbackAt ? new Date(input.callbackAt) : null;
   const callbackAt = at && !isNaN(at.getTime()) ? at : null;
   const status = z.nativeEnum(LeadStatus).parse(input.status);
+  // „Bestellung“ entsteht durch die vom Administrator bestätigte Zahlung — Operatoren können sie nicht wählen
+  if (status === "WON" && u.role !== "ADMIN") return { ok: false as const, error: "FORBIDDEN" as const };
   const contactId = id.parse(input.contactId);
   const r = await setLeadStatus(u.id, contactId, status, { callbackAt });
   refresh();
