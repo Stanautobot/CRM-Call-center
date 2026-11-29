@@ -24,13 +24,12 @@ export function TicketForm({
   defaults,
 }: {
   labels: Labels;
-  defaults: { contactId?: string; callId?: string; channel?: string; subject?: string };
+  defaults: { contactId?: string; channel?: string; subject?: string };
 }) {
   const [state, action, pending] = useActionState(createTicketAction, undefined);
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="contactId" value={defaults.contactId ?? ""} />
-      <input type="hidden" name="callId" value={defaults.callId ?? ""} />
       <div className="space-y-1">
         <Label htmlFor="subject">{labels.subject}</Label>
         <Input id="subject" name="subject" required maxLength={300} defaultValue={defaults.subject} autoFocus />

@@ -23,7 +23,7 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
 
   return (
     <AppShell user={user}>
-      <AgentHeader t={t} name={ctx.me.name} status={ctx.me.status} hasActiveCall={ctx.hasActiveCall} active="leads" openTickets={ctx.openTickets} />
+      <AgentHeader t={t} name={ctx.me.name} status={ctx.me.status} active="leads" openTickets={ctx.openTickets} />
       <nav className="mb-4 flex flex-wrap gap-1.5 text-sm" aria-label={t.home.status} data-testid="status-filter">
         <Link href="/agent/leads" className={cn("rounded-full border px-3 py-1", !status ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50")}>
           {t.home.allStatuses} ({total})
@@ -48,8 +48,7 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
           </Link>
         ))}
       </nav>
-      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent/leads" params={sp}
-        activeCall={ctx.activeCallContactId && ctx.activeCallStartedAt ? { contactId: ctx.activeCallContactId, startedAt: ctx.activeCallStartedAt } : null} />
+      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent/leads" params={sp} />
     </AppShell>
   );
 }

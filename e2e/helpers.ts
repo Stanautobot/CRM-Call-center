@@ -17,14 +17,14 @@ export async function login(page: Page, email: string, password = PASSWORD) {
 export const CONTACT_OK = { raw: "0351 4001055", e164: "+493514001055" };
 export const CONTACT_DNC = { raw: "0351 4000211", e164: "+493514000211" };
 
-/** Laufender Anruf (im Zoiper): Ergebnis = Lead-Status im hervorgehobenen Dropdown. */
-export function inCallStatus(page: Page) {
-  return page.locator('[data-testid="lead-status"][data-in-call="1"]');
+/** tel:/sip:-Links nicht wirklich öffnen, sondern mitschreiben (Zoiper gibt es im Test nicht). */
+export function recordLinks(page: Page) {
+  return page.addInitScript(() => {
+    const w = window as unknown as { __opened: string[] };
+    w.__opened = [];
+    HTMLAnchorElement.prototype.click = function () {
+      w.__opened.push(this.href);
+    };
+  });
 }
-
-export async function closeCallWithStatus(page: Page, status: string) {
-  const sel = inCallStatus(page);
-  await sel.selectOption(status);
-  await sel.waitFor({ state: "detached" }).catch(() => undefined);
-  await page.waitForLoadState("networkidle");
-}
+export const opened = (page: Page) => page.evaluate(() => (window as unknown as { __opened: string[] }).__opened);

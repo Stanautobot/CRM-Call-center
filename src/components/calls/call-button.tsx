@@ -2,14 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { startCallAction } from "@/modules/calls/actions";
+import { dialAction } from "@/modules/calls/actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { PhoneIcon } from "@/components/leads/icons";
 
 export type CallButtonLabels = { dial: string; noConsentConfirm: string; copied: string; errors: Record<string, string> };
 
-/** Click-to-Call: legt Anruf im CRM an (Server prüft Sperrliste) und öffnet dann tel:-Link → Zoiper. */
+/** Click-to-Call: Server prüft Sperrliste/Einwilligung und vermerkt „Anruf gestartet“; danach übernimmt Zoiper (tel:/sip:-Link). */
 export function CallButton({
   e164,
   display,
@@ -41,7 +41,7 @@ export function CallButton({
     if (noConsent && !window.confirm(labels.noConsentConfirm)) return;
     setError(null);
     start(async () => {
-      const res = await startCallAction({ number: e164, direction: "OUTBOUND", contactId, campaignId });
+      const res = await dialAction({ number: e164, contactId, campaignId });
       if (!res.ok) {
         setError(labels.errors[res.error] ?? res.error);
         return;

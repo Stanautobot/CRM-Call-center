@@ -1,10 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { startCallAction } from "@/modules/calls/actions";
-import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 
 type Hit = { id: string; name: string; company: string | null; phones: { e164: string; dnc: boolean }[] };
@@ -20,13 +17,10 @@ export type InboundLabels = {
   errors: Record<string, string>;
 };
 
-/** Eingehender Anruf (Stufe 0): Agent tippt die im Zoiper angezeigte Nummer ein → sofortige Kontaktsuche. */
+/** Eingehender Anruf (im Zoiper): Agent tippt die angezeigte Nummer ein → Kontaktsuche → Kundenkarte öffnen. Kein Anruf-Datensatz. */
 export function InboundLookup({ labels }: { labels: InboundLabels }) {
-  const router = useRouter();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
 
   useEffect(() => {
     if (q.trim().length < 3) {
@@ -47,22 +41,6 @@ export function InboundLookup({ labels }: { labels: InboundLabels }) {
       ctrl.abort();
     };
   }, [q]);
-
-  function accept(contactId: string | null) {
-    setError(null);
-    start(async () => {
-      const res = await startCallAction({ number: q, direction: "INBOUND", contactId });
-      if (!res.ok) {
-        setError(labels.errors[res.error] ?? res.error);
-        return;
-      }
-      const number = q;
-      setQ("");
-      setHits(null);
-      // Ergebnis wird über den Lead-Status auf der Kontaktseite gesetzt; unbekannt → Kontakt anlegen
-      router.push(contactId ? `/contacts/${contactId}` : `/contacts/new?phone=${encodeURIComponent(number)}&source=INBOUND_CALL`);
-    });
-  }
 
   return (
     <div>
@@ -89,30 +67,20 @@ export function InboundLookup({ labels }: { labels: InboundLabels }) {
                   {h.phones.map((p) => p.e164 + (p.dnc ? ` (${labels.dnc})` : "")).join(", ")}
                 </span>
               </span>
-              <Button type="button" disabled={pending} onClick={() => accept(h.id)}>
+              <Link href={`/contacts/${h.id}`} className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white hover:bg-slate-700" data-testid="inbound-open">
                 {labels.accept}
-              </Button>
+              </Link>
             </li>
           ))}
           {hits.length === 0 && (
             <li className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className="text-slate-500">{labels.noMatch}</span>
-              <span className="flex gap-2">
-                <Link href={`/contacts/new?phone=${encodeURIComponent(q)}&source=INBOUND_CALL`} className="text-sm underline">
-                  {labels.createContact}
-                </Link>
-                <Button type="button" variant="outline" disabled={pending} onClick={() => accept(null)}>
-                  {labels.acceptUnknown}
-                </Button>
-              </span>
+              <Link href={`/contacts/new?phone=${encodeURIComponent(q)}&source=INBOUND_CALL`} className="text-sm underline">
+                {labels.createContact}
+              </Link>
             </li>
           )}
         </ul>
-      )}
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-red-600">
-          {error}
-        </p>
       )}
     </div>
   );

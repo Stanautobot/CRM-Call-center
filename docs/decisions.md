@@ -162,13 +162,17 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
 - **Rückruf-Erinnerungen** sind nur für Leads im Status „Rückruf“ offen: jeder andere Status erledigt sie, ein neuer Termin ersetzt den alten. Migration bereinigt bestehende veraltete Erinnerungen.
 - Ohne Fonial-Anbindung weiß das CRM nicht selbst, ob ein Anruf angenommen wurde — das Ergebnis kommt weiterhin vom Agenten (ein Klick). Mit Fonial-Journal/Webhooks (Phase 6) können unbeantwortete Anrufe automatisch als „nicht erreicht“ geschlossen werden.
 
-## Keine Anrufleiste mehr — das Gespräch läuft im Zoiper (2026-11-29)
+## Das CRM erfasst keine Anrufe — „Anrufen“ übergibt nur an Zoiper (2026-11-29)
 
-- **Entscheidung:** Das CRM zeigt keine eigene Anrufleiste/kein Anruf-Panel. Telefoniert wird ausschließlich im Zoiper; das CRM erfasst nur „Klick auf Anrufen“ und das Ergebnis — und das Ergebnis ist **immer der Lead-Status**.
-- **Wo der Status gewählt wird:** Lead-Tabelle (Start, Leads), Kontaktseite, Kampagnen-Modus (Kontaktkarte). Während eines Anrufs ist das Status-Dropdown des Leads blau hervorgehoben („📞 Ergebnis wählen …“) mit Timer, die Zeile in der Tabelle hat einen blauen Rahmen. Derselbe Status wie vorher (z. B. wieder „Nicht erreicht“) ist dann ebenfalls wählbar.
-- **Eingehend:** „Anruf annehmen“ öffnet die Kontaktseite (Status = Ergebnis; mit Ticket aus diesem Anruf → „Eskaliert“, sonst „Gelöst“; Rückruf / Falsche Nummer / Nicht anrufen gleichnamig). Unbekannte Nummer → Formular „Neuer Kontakt“ mit vorausgefüllter Nummer; nach dem Speichern wird der offene Anruf dem neuen Kontakt zugeordnet.
-- **Vergessener Status blockiert nichts:** Der nächste Anruf, „Nächster Kontakt“ oder ein Statuswechsel (Pause usw.) schließt einen noch offenen Anruf **ohne Ergebnis** (Dauer unbekannt, Audit `call_auto_closed`). Solche Anrufe zählen in keiner Kennzahl (AHT, Erreichbarkeit, Konversion, FCR) — lieber keine als falsche Zahlen. Genaue Dauer und „angenommen/nicht angenommen“ kommen später aus dem Fonial-Journal (Phase 6).
-- Fehler `ACTIVE_CALL_EXISTS` tritt dadurch nicht mehr auf; Anrufe von der Kontaktliste ohne Statuswahl werden ebenso beim nächsten Schritt geschlossen.
+Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status schließt den Anruf“).
+
+- **„Anrufen“** prüft auf dem Server Sperrliste und (im Kampagnen-Modus) die Einwilligung nach UWG §7, schreibt **eine Zeile in den Kundenverlauf** („Anruf gestartet · Datum · Operator“, Aktivität `CALL_STARTED`) und öffnet den Link für Zoiper (Schema/Format aus „Mein Konto“, Nummer optional in die Zwischenablage). Sonst nichts: kein Anruf-Datensatz, keine Anrufleiste, kein Timer, kein Ergebnis, kein automatischer Agentenstatus. „Letzte Aktion“ ändert sich dadurch nicht.
+- **Agentenstatus** setzt nur der Agent selbst: Verfügbar / Pause / Offline.
+- **Lead-Status** ist wieder ein normales Feld, das der Agent nach dem Gespräch setzt. Einzige Kopplung: Im **Kampagnen-Modus** zählt der gewählte Status als Ergebnis für den gerade reservierten Eintrag (Nicht erreicht → Versuch +1 und Wiedervorlage, Rückruf → Termin, Bestellung → erledigt + Deal gewonnen, Kein Interesse → erledigt, Falsche Nummer → fehlgeschlagen, Nicht anrufen → ausgeschlossen). Dort ist jede Auswahl möglich, auch der bisherige Status („wieder nicht erreicht“).
+- **Eingehend:** Nummer eintippen → „Kundenkarte öffnen“ bzw. „Neuen Kontakt anlegen“. Tickets werden aus der Kundenkarte angelegt (ohne Anrufverknüpfung).
+- **Entfernt:** Menüpunkt/Seite „Anrufe“ (Journal), Anrufverlauf auf Kontakt- und Ticketseite, „Ticket aus diesem Anruf“, Statusanzeigen „Im Gespräch“/„Nachbearbeitung“. Alle bisherigen (Demo-)Anrufe wurden per Migration gelöscht.
+- **Tabelle `Call` bleibt** (leer) — für den späteren Import des Fonial-Anrufjournals (Phase 6). Bis dahin zeigt das Dashboard bei den Anrufkennzahlen (AHT, FCR, Erreichbarkeit, Konversion, Anrufe/Std.) „—“ mit Hinweis auf die Quelle. Ticket-, Lead- und Kampagnenkennzahlen funktionieren weiter.
+- DSGVO: „Anruf gestartet“ ist personenbezogen (wer hat wann welche Nummer gewählt) — in Auskunft enthalten, bei Löschung mitgelöscht, wie alle Aktivitäten.
 
 ## Testzugang (offen)
 

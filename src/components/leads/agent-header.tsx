@@ -10,14 +10,12 @@ export function AgentHeader({
   t,
   name,
   status,
-  hasActiveCall,
   active,
   openTickets,
 }: {
   t: Dictionary;
   name: string;
   status: AgentStatus;
-  hasActiveCall: boolean;
   active: "home" | "leads" | "stats";
   openTickets: number;
 }) {
@@ -32,7 +30,7 @@ export function AgentHeader({
         <h1 className="text-2xl font-semibold" data-testid="operator-name">
           {fmt(t.home.operator, { name: name.split(" ")[0] })}
         </h1>
-        <StatusSwitcher status={status} hasActiveCall={hasActiveCall} labels={{ ...t.statusSwitch, status: t.status }} />
+        <StatusSwitcher status={status} labels={{ ...t.statusSwitch, status: t.status }} />
       </div>
       <nav className="flex items-end gap-6 border-b border-slate-200" aria-label={t.home.tabs.home}>
         {tabs.map((tab) => (

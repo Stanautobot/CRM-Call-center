@@ -1,58 +1,52 @@
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { inCallStatus, login } from "./helpers";
+import { login } from "./helpers";
 import { E2E_DB } from "../playwright.config";
 
 const db = new PrismaClient({ datasources: { db: { url: E2E_DB } } });
 test.afterAll(() => db.$disconnect());
 
 /**
- * Hauptszenario (Abnahme Phase 7): Login → Anruf → Ergebnis → Ticket → Bericht.
+ * Hauptszenario (Abnahme): Login → eingehender Anruf im Zoiper → Nummer eintippen → Kontakt anlegen
+ * → Ticket → Status → erscheint im Bericht. Das CRM legt dabei keinen Anruf an.
  */
-test("Hauptszenario: Anruf annehmen → Ticket → Ergebnis → erscheint im Bericht", async ({ browser }) => {
-  // Supervisor merkt sich die Ausgangswerte für „heute“
+test("Hauptszenario: unbekannter Anrufer → Kontakt → Ticket → Status → Bericht", async ({ browser }) => {
   const sup = await browser.newPage();
   await login(sup, "supervisor@demo.local");
   await sup.goto("/supervisor?period=today");
-  const inBefore = Number(await sup.getByTestId("in-total").textContent());
   const openBefore = Number(await sup.getByTestId("tk-open").textContent());
+  await expect(sup.getByTestId("calls-source-note")).toContainText("Fonial");
 
-  // Agent: eingehender Anruf von unbekannter Nummer → Ticket → Ergebnis
   const agent = await browser.newPage();
   await login(agent, "agent4@demo.local");
   await agent.getByRole("button", { name: "Verfügbar" }).click();
   await agent.getByLabel("Nummer des Anrufers").fill("0160 5554433");
   await expect(agent.getByText("Kein Kontakt mit dieser Nummer.")).toBeVisible();
-  await agent.getByRole("button", { name: "Anruf annehmen (unbekannt)" }).click();
-  // unbekannt → Kontakt anlegen (Nummer vorausgefüllt), Anruf wird dem neuen Kontakt zugeordnet
-  await expect(agent).toHaveURL(/\/contacts\/new/);
+  await agent.getByRole("link", { name: "Neuen Kontakt anlegen" }).click();
   await agent.getByLabel("Nachname").fill("Hauptszenario");
   await agent.getByRole("button", { name: "Speichern" }).click();
   await expect(agent.getByTestId("contact-name")).toHaveText("Hauptszenario");
   const contactUrl = agent.url();
 
-  // Live-Dashboard zeigt den Agenten im Gespräch
+  // Live-Dashboard zeigt den selbst gewählten Status (kein automatisches „Im Gespräch“)
   const card = sup.getByTestId("live-agents").getByRole("listitem").filter({ hasText: "Mehmet Yilmaz" });
-  await expect(card).toHaveAttribute("data-status", "ON_CALL", { timeout: 10_000 });
+  await expect(card).toHaveAttribute("data-status", "AVAILABLE", { timeout: 10_000 });
 
-  await agent.getByTestId("ticket-from-call").click();
-  await agent.getByLabel("Betreff").fill("Hauptszenario: Router ohne Internet");
+  await agent.getByRole("link", { name: /Neues Ticket/ }).click();
+  await agent.getByLabel("Betreff").fill("Hauptszenario: Lieferung fehlt");
   await agent.getByLabel(/^P2/).check();
   await agent.getByRole("button", { name: "Ticket anlegen" }).click();
   await expect(agent.getByTestId("ticket-title")).toContainText("Hauptszenario");
-  // zurück zum Kontakt: Status wählen schließt den Anruf (mit Ticket → „Eskaliert“)
-  await agent.goto(contactUrl);
-  await inCallStatus(agent).selectOption("IN_PROGRESS");
-  await expect(inCallStatus(agent)).toHaveCount(0);
-  await expect(card).toHaveAttribute("data-status", "AVAILABLE", { timeout: 10_000 });
 
-  // Bericht: +1 eingehender Anruf, +1 offenes Ticket
+  await agent.goto(contactUrl);
+  await agent.getByTestId("lead-status").selectOption("IN_PROGRESS");
+  await expect(agent.getByTestId("lead-status")).toHaveValue("IN_PROGRESS");
+
   await sup.goto("/supervisor?period=today");
-  await expect(sup.getByTestId("in-total")).toHaveText(String(inBefore + 1));
   await expect(sup.getByTestId("tk-open")).toHaveText(String(openBefore + 1));
-  const call = await db.call.findFirstOrThrow({ where: { e164: "+491605554433" }, include: { ticket: true } });
-  expect(call).toMatchObject({ disposition: "ESCALATED", direction: "INBOUND" });
-  expect(call.ticket?.subject).toBe("Hauptszenario: Router ohne Internet");
+  expect(await db.call.count({ where: { e164: "+491605554433" } })).toBe(0);
+  const ticket = await db.ticket.findFirstOrThrow({ where: { subject: "Hauptszenario: Lieferung fehlt" }, include: { contact: true } });
+  expect(ticket.contact?.lastName).toBe("Hauptszenario");
   await agent.close();
   await sup.close();
 });

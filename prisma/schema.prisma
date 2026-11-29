@@ -103,6 +103,7 @@ enum ActivityType {
   PRODUCT_CHANGE
   DISCOUNT_CHANGE
   INVOICE // Rechnung erstellt / versendet
+  CALL_STARTED // Agent hat „Anrufen“ geklickt → Zoiper (das Gespräch selbst erfasst das CRM nicht)
 }
 
 /// Zustellstatus von Nachrichten — ehrlich: „vorbereitet“ ist nicht „gesendet“.
@@ -364,6 +365,7 @@ model DoNotCall {
 
 // ───────────── Anrufe ─────────────
 
+/// Anrufjournal — wird NICHT aus der Oberfläche befüllt (Gespräche laufen im Zoiper), sondern später aus dem Fonial-Journal (Phase 6).
 model Call {
   id          String        @id @default(cuid())
   direction   CallDirection

@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { AgentStatus, CallDirection, Disposition } from "@prisma/client";
+import { AgentStatus } from "@prisma/client";
 import { auth } from "@/auth";
-import { completeCall, setAgentStatus, startCall } from "./service";
+import { dial, setAgentStatus } from "./service";
 
 async function currentUserId() {
   const session = await auth();
@@ -12,41 +12,16 @@ async function currentUserId() {
   return session.user.id;
 }
 
-const startSchema = z.object({
+const dialSchema = z.object({
   number: z.string().min(1),
-  direction: z.nativeEnum(CallDirection),
   contactId: z.string().optional().nullable(),
   campaignId: z.string().optional().nullable(),
 });
 
-export async function startCallAction(input: z.infer<typeof startSchema>) {
+/** „Anrufen“: prüft Sperrliste/Einwilligung, vermerkt „Anruf gestartet“ und liefert den Link für Zoiper. */
+export async function dialAction(input: z.infer<typeof dialSchema>) {
   const agentId = await currentUserId();
-  const data = startSchema.parse(input);
-  const res = await startCall({ agentId, ...data });
-  revalidatePath("/", "layout");
-  return res;
-}
-
-const completeSchema = z.object({
-  callId: z.string().min(1),
-  disposition: z.nativeEnum(Disposition),
-  note: z.string().max(5000).optional().nullable(),
-  callbackAt: z.string().optional().nullable(), // datetime-local (Europe/Berlin) oder ISO
-});
-
-export async function completeCallAction(input: z.infer<typeof completeSchema>) {
-  const agentId = await currentUserId();
-  const data = completeSchema.parse(input);
-  const callbackAt = data.callbackAt ? new Date(data.callbackAt) : null;
-  const res = await completeCall({
-    agentId,
-    callId: data.callId,
-    disposition: data.disposition,
-    note: data.note,
-    callbackAt: callbackAt && !isNaN(callbackAt.getTime()) ? callbackAt : null,
-  });
-  revalidatePath("/", "layout");
-  return res;
+  return dial({ agentId, ...dialSchema.parse(input) });
 }
 
 export async function setStatusAction(status: AgentStatus) {

@@ -5,7 +5,6 @@ import { z } from "zod";
 import { LeadStatus } from "@prisma/client";
 import { auth } from "@/auth";
 import { setLeadStatus } from "./status";
-import { closeCallForLead } from "@/modules/calls/service";
 import { setLeadComment, setLeadDiscount, setLeadProduct, setLeadQuantity } from "./fields";
 import { leadDetails } from "./details";
 import { confirmHandoff, draftMessage, prepareHandoff, sendMessage } from "@/modules/messages/service";
@@ -26,8 +25,6 @@ export async function setLeadStatusAction(input: { contactId: string; status: Le
   const callbackAt = at && !isNaN(at.getTime()) ? at : null;
   const status = z.nativeEnum(LeadStatus).parse(input.status);
   const contactId = id.parse(input.contactId);
-  // Telefoniert der Agent gerade mit diesem Lead, schließt die Statuswahl den Anruf ab
-  await closeCallForLead(u.id, contactId, status, callbackAt);
   const r = await setLeadStatus(u.id, contactId, status, { callbackAt });
   refresh();
   return r;

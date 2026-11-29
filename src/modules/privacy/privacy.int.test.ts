@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
-import { resetDb, makeAgent, makeContact } from "@/test/db";
-import { completeCall, startCall } from "@/modules/calls/service";
+import { resetDb, makeAgent, makeContact, importedCall } from "@/test/db";
+import { setAgentStatus } from "@/modules/calls/service";
 import { addComment, createTicket } from "@/modules/tickets/service";
 import { ANON_NUMBER, applyRetention, eraseContact, exportContact } from "./service";
 
@@ -12,9 +12,11 @@ describe("DSGVO: Auskunft, Löschung, Fristen (DB)", () => {
     await resetDb();
     agentId = (await makeAgent()).id;
     contactId = (await makeContact("+493514000137", { firstName: "Anna", lastName: "Müller", consent: true })).id;
-    const r = await startCall({ agentId, number: "0351 4000137", direction: "INBOUND" });
-    if (!r.ok) throw new Error();
-    await completeCall({ callId: r.data.callId, agentId, disposition: "RESOLVED", note: "Frau Müller wohnt jetzt in Leipzig" });
+    // Anruf aus dem (künftigen) Fonial-Journal + „Anruf gestartet“ im Verlauf
+    await importedCall({ agentId, e164: "+493514000137", direction: "INBOUND", startedAt: new Date(), talkSec: 60, disposition: "RESOLVED", note: "Frau Müller wohnt jetzt in Leipzig" });
+    await prisma.activity.create({ data: { contactId, userId: agentId, type: "CALL_STARTED", data: { e164: "+493514000137" }, createdAt: new Date(Date.now() - 60_000) } });
+    await setAgentStatus(agentId, "AVAILABLE");
+    await setAgentStatus(agentId, "PAUSE"); // abgeschlossener Statusverlauf (für Fristen)
     const t = await createTicket({ userId: agentId, subject: "Rechnung Müller", description: "IBAN DE…", priority: "P2", contactId });
     if (!t.ok) throw new Error();
     await addComment({ ticketId: t.data.id, userId: agentId, text: "Kundin Müller informiert" });
@@ -34,7 +36,8 @@ describe("DSGVO: Auskunft, Löschung, Fristen (DB)", () => {
     expect(data?.doNotCall).toHaveLength(1);
     expect(data?.contact.address).toMatchObject({ street: "Hauptstr. 1", city: "Dresden" });
     expect(data?.orders[0]).toMatchObject({ number: "B-9", status: "OVERDUE" });
-    expect(data?.history[0]).toMatchObject({ type: "MAHNUNG", delivery: "PREPARED" });
+    expect(data?.history.map((h) => h.type)).toEqual(["CALL_STARTED", "MAHNUNG"]);
+    expect(data?.history[1]).toMatchObject({ type: "MAHNUNG", delivery: "PREPARED" });
     expect(await prisma.auditLog.count({ where: { action: "export", entityId: contactId } })).toBe(1);
   });
 

@@ -5,12 +5,11 @@ import { requireRole } from "@/lib/session";
 import { getDictionary } from "@/i18n";
 import { audit } from "@/lib/audit";
 import { formatPhone } from "@/lib/phone";
-import { dateTimeFormatter, formatDuration } from "@/lib/format";
+import { dateTimeFormatter } from "@/lib/format";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CallButton } from "@/components/calls/call-button";
-import { CallTimer } from "@/components/calls/call-timer";
 import { callButtonLabels, leadStatusLabels } from "@/components/calls/labels";
 import { contactName } from "@/modules/contacts/search";
 import { marketingCallAllowed } from "@/modules/contacts/consent";
@@ -31,13 +30,12 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
       consents: { orderBy: { grantedAt: "desc" } },
       company: true,
       owner: true,
-      calls: { orderBy: { startedAt: "desc" }, take: 50, include: { agent: true } },
+      activities: { orderBy: { createdAt: "desc" }, take: 50, include: { user: { select: { name: true } } } },
       tickets: { orderBy: { createdAt: "desc" }, take: 20 },
       tasks: { where: { status: "OPEN" }, orderBy: { dueAt: "asc" } },
     },
   });
   if (!contact) notFound();
-  const myOpenCall = contact.calls.find((c) => c.state === "IN_PROGRESS" && c.agentId === user.id);
   await audit({ userId: user.id, action: "view", entityType: "Contact", entityId: contact.id });
 
   const dnc = new Set((await prisma.doNotCall.findMany({ where: { e164: { in: contact.phones.map((p) => p.e164) } } })).map((d) => d.e164));
@@ -62,15 +60,12 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
           status={contact.leadStatus}
           options={MANUAL_STATUSES}
           labels={leadStatusLabels(t)}
-          inCall={!!myOpenCall}
         />
-        {myOpenCall && <CallTimer startedAt={myOpenCall.startedAt.toISOString()} title={t.home.inCall} />}
         <Link
-          href={`/tickets/new?contactId=${contact.id}${myOpenCall ? `&callId=${myOpenCall.id}` : ""}`}
-          data-testid={myOpenCall ? "ticket-from-call" : undefined}
+          href={`/tickets/new?contactId=${contact.id}`}
           className="ml-auto rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50"
         >
-          + {myOpenCall ? t.tickets.fromCall : t.tickets.new}
+          + {t.tickets.new}
         </Link>
       </div>
 
@@ -142,19 +137,26 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
           )}
           <Card className="overflow-x-auto">
             <CardTitle>{t.contacts.history}</CardTitle>
-            {contact.calls.length === 0 && <p className="text-sm text-slate-400">{t.common.empty}</p>}
-            <table className="w-full text-left text-sm" data-testid="call-history">
+            {contact.activities.length === 0 && <p className="text-sm text-slate-400">{t.common.empty}</p>}
+            <table className="w-full text-left text-sm" data-testid="contact-history">
               <tbody className="divide-y">
-                {contact.calls.map((c) => (
-                  <tr key={c.id}>
-                    <td className="py-2 pr-3 whitespace-nowrap text-slate-500">{dt.format(c.startedAt)}</td>
-                    <td className="pr-3">{c.direction === "INBOUND" ? "↙" : "↗"}</td>
-                    <td className="pr-3">{c.agent?.name}</td>
-                    <td className="pr-3 font-mono">{formatDuration(c.durationSec)}</td>
-                    <td className="pr-3">{c.disposition ? t.disposition[c.disposition] : t.calls.inProgress}</td>
-                    <td className="text-slate-600">{c.note}</td>
-                  </tr>
-                ))}
+                {contact.activities.map((a) => {
+                  const x = (a.data ?? {}) as Record<string, string | null>;
+                  const detail =
+                    a.type === "CALL_STARTED"
+                      ? x.e164 && formatPhone(x.e164)
+                      : a.type === "STATUS_CHANGE"
+                        ? `${x.from ? t.leadStatus[x.from as keyof typeof t.leadStatus] : "—"} → ${x.to ? t.leadStatus[x.to as keyof typeof t.leadStatus] : "—"}`
+                        : (a.subject ?? a.body);
+                  return (
+                    <tr key={a.id} data-kind={a.type}>
+                      <td className="py-2 pr-3 whitespace-nowrap text-slate-500">{dt.format(a.createdAt)}</td>
+                      <td className="pr-3 whitespace-nowrap">{t.historyKind[a.type]}</td>
+                      <td className="pr-3 whitespace-nowrap">{a.user?.name}</td>
+                      <td className="text-slate-600">{detail}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </Card>

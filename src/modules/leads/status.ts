@@ -1,3 +1,4 @@
+import { applyOutcomeToCampaign } from "@/modules/campaigns/queue";
 import type { Disposition, LeadStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -91,16 +92,6 @@ export async function changeLeadStatusTx(
   }
 }
 
-/** Nach Anrufabschluss (in derselben Transaktion wie der Anruf). */
-export async function applyCallToLead(tx: Tx, contactId: string | null, d: Disposition, now: Date, agentId: string | null = null) {
-  if (!contactId) return;
-  const c = await tx.contact.findUnique({ where: { id: contactId }, select: { id: true, leadStatus: true } });
-  if (!c) return;
-  await tx.contact.update({ where: { id: c.id }, data: { lastContactAt: now, lastActionAt: now } });
-  const status = leadStatusForDisposition(d);
-  if (status) await changeLeadStatusTx(tx, agentId, c, status, now, "call");
-}
-
 export type LeadError = "NOT_FOUND" | "INVALID" | "DO_NOT_CALL" | "NO_CONSENT";
 
 /** Manuelle Änderung im Dropdown. DO_NOT_CALL → Sperrliste, CALLBACK → Rückruf-Aufgabe. */
@@ -117,6 +108,8 @@ export async function setLeadStatus(
 
   await prisma.$transaction(async (tx) => {
     await changeLeadStatusTx(tx, userId, c, status, now, "manual");
+    // Kampagnen-Modus: Status = Ergebnis für den reservierten Eintrag
+    await applyOutcomeToCampaign(tx, { agentId: userId, contactId: c.id }, dispositionForLeadStatus(status), now, opts.callbackAt);
     if (status === "DO_NOT_CALL") {
       for (const p of c.phones) {
         await tx.doNotCall.upsert({ where: { e164: p.e164 }, update: {}, create: { e164: p.e164, reason: "Lead-Status: Nicht mehr anrufen", createdBy: userId } });

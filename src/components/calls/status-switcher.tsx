@@ -20,8 +20,6 @@ export function StatusSwitcher({
   labels,
 }: {
   status: AgentStatus;
-  /** Anruf läuft im Zoiper: Statuswechsel bleibt möglich, ein offener Anruf wird dabei ohne Ergebnis geschlossen. */
-  hasActiveCall?: boolean;
   labels: { label: string; ready: string; status: Record<AgentStatus, string> };
 }) {
   const router = useRouter();
@@ -34,19 +32,6 @@ export function StatusSwitcher({
 
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label={labels.label}>
-      {(status === "WRAP_UP" || status === "ON_CALL") && (
-        <>
-          <span className={cn("rounded px-3 py-1.5 text-sm font-medium", active[status])}>{labels.status[status]}</span>
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => set("AVAILABLE")}
-            className="rounded bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700"
-          >
-            {labels.ready}
-          </button>
-        </>
-      )}
       {OPTIONS.map((s) => (
         <button
           key={s}

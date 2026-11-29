@@ -8,7 +8,6 @@ import type { Dictionary } from "@/i18n/de";
 import { setLeadCommentAction, setLeadDiscountAction, setLeadProductAction, setLeadQuantityAction } from "@/modules/leads/status-actions";
 import { CallButton, type CallButtonLabels } from "@/components/calls/call-button";
 import { LeadStatusSelect } from "./lead-status-select";
-import { CallTimer } from "@/components/calls/call-timer";
 import { LeadDetailsPanel, type CardLabels } from "./lead-details-panel";
 import { MessageDialog, type MessageKind } from "./message-dialog";
 import { ChatIcon, InvoiceIcon, MailIcon, SmsIcon } from "./icons";
@@ -130,10 +129,7 @@ export function LeadGrid({
   showOwner,
   locale,
   labels,
-  activeCall,
 }: {
-  /** laufender Anruf des Agenten (im Zoiper) → Zeile hervorheben, Status = Ergebnis */
-  activeCall?: { contactId: string; startedAt: string } | null;
   rows: LeadRow[];
   products: { id: string; name: string }[];
   headers: SortHeader[];
@@ -163,7 +159,7 @@ export function LeadGrid({
     });
 
   const iconBtn = "inline-flex h-8 w-7 items-center justify-center rounded-md hover:bg-slate-100 disabled:opacity-30";
-  const statusLabels = { status: labels.home.status, callbackAt: labels.home.callbackAt, ok: labels.home.ok, confirmDnc: labels.home.confirmDnc, callResult: labels.home.callResult, inCall: labels.home.inCall, names: labels.leadStatus };
+  const statusLabels = { status: labels.home.status, callbackAt: labels.home.callbackAt, ok: labels.home.ok, confirmDnc: labels.home.confirmDnc, names: labels.leadStatus };
 
   return (
     <>
@@ -192,14 +188,9 @@ export function LeadGrid({
                 <tr
                   data-lead={r.id}
                   data-status={r.status}
-                  data-in-call={activeCall?.contactId === r.id ? "1" : undefined}
                   aria-expanded={open === r.id}
                   onClick={(e) => onRowClick(e, r.id)}
-                  className={cn(
-                    "cursor-pointer border-t border-slate-200 hover:bg-slate-50",
-                    open === r.id && "bg-sky-50 hover:bg-sky-50",
-                    activeCall?.contactId === r.id && "bg-sky-50 outline outline-2 -outline-offset-2 outline-sky-500 hover:bg-sky-50",
-                  )}
+                  className={cn("cursor-pointer border-t border-slate-200 hover:bg-slate-50", open === r.id && "bg-sky-50 hover:bg-sky-50")}
                 >
                   <td className="px-2 py-2 text-slate-400">{r.index}.</td>
                   <td className="min-w-[12rem] max-w-[16rem] px-2 py-2">
@@ -272,8 +263,7 @@ export function LeadGrid({
                     />
                   </td>
                   <td className="px-2 py-2">
-                    <LeadStatusSelect contactId={r.id} status={r.status} options={[]} labels={statusLabels} inCall={activeCall?.contactId === r.id} />
-                    {activeCall?.contactId === r.id && <CallTimer startedAt={activeCall.startedAt} title={labels.home.inCall} />}
+                    <LeadStatusSelect contactId={r.id} status={r.status} options={[]} labels={statusLabels} />
                     {r.callbackDue && (
                       <span className={`mt-0.5 block text-xs ${new Date(r.callbackDue).getTime() < now ? "font-medium text-red-600" : "text-slate-500"}`} data-testid="callback-due">
                         ⏰ {dt.format(new Date(r.callbackDue))}

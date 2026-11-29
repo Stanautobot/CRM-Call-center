@@ -5,7 +5,6 @@ import type { Dictionary } from "@/i18n/de";
 import type { LeadDetails, HistoryItem } from "@/modules/leads/details";
 import { leadDetailsAction } from "@/modules/leads/status-actions";
 import { formatPhone } from "@/lib/phone";
-import { formatDuration } from "@/lib/format";
 
 export type CardLabels = {
   card: Dictionary["card"];
@@ -18,8 +17,7 @@ export type CardLabels = {
 };
 
 const KIND_ICON: Record<HistoryItem["kind"], string> = {
-  CALL_IN: "↙📞",
-  CALL_OUT: "↗📞",
+  CALL_STARTED: "📞",
   EMAIL: "✉",
   MAHNUNG: "✉",
   SMS: "💬",
@@ -64,11 +62,8 @@ export function LeadDetailsPanel({ contactId, locale, labels }: { contactId: str
     const x = h.data as Record<string, string | number | null>;
     const status = (s: unknown) => (s ? (labels.leadStatus[s as keyof typeof labels.leadStatus] ?? String(s)) : "—");
     switch (h.kind) {
-      case "CALL_IN":
-      case "CALL_OUT":
-        return [x.disposition ? labels.disposition[x.disposition as keyof typeof labels.disposition] : null, x.durationSec != null ? formatDuration(Number(x.durationSec)) : null, h.text]
-          .filter(Boolean)
-          .join(" · ");
+      case "CALL_STARTED":
+        return ph(x.e164 as string | null) ?? "—";
       case "STATUS_CHANGE":
         return `${status(x.from)} → ${status(x.to)}`;
       case "PRODUCT_CHANGE":

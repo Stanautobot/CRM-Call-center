@@ -1,18 +1,18 @@
 import { test, expect } from "@playwright/test";
-import { CONTACT_OK, inCallStatus, login } from "./helpers";
+import { CONTACT_OK, login } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
 let ticketUrl = "";
 
-test("Eingehender Anruf → Ticket aus Anruf (P1) → SLA + Verlauf, Anruf verknüpft", async ({ page }) => {
+test("Eingehender Anruf (Zoiper) → Kundenkarte → Ticket (P1) → SLA + Verlauf", async ({ page }) => {
   await login(page, "agent1@demo.local");
   await page.getByLabel("Nummer des Anrufers").fill(CONTACT_OK.raw);
-  await page.getByTestId("inbound-hits").getByRole("button", { name: "Anruf annehmen" }).click();
+  await page.getByTestId("inbound-hits").getByRole("link", { name: "Kundenkarte öffnen" }).click();
   await expect(page).toHaveURL(/\/contacts\/[^/]+$/);
-  const contactUrl = page.url();
-  await page.getByTestId("ticket-from-call").click();
-  await expect(page.getByTestId("ticket-context")).toContainText("+49 351 4001055");
+  const name = (await page.getByTestId("contact-name").textContent())!.trim();
+  await page.getByRole("link", { name: /Neues Ticket|\+ Ticket/ }).click();
+  await expect(page.getByTestId("ticket-context")).toContainText(name);
 
   await page.getByLabel("Betreff").fill("Rechnung doppelt abgebucht (E2E)");
   await page.getByLabel("Beschreibung").fill("Kunde sieht zwei Abbuchungen à 29,90 €.");
@@ -24,12 +24,6 @@ test("Eingehender Anruf → Ticket aus Anruf (P1) → SLA + Verlauf, Anruf verkn
   ticketUrl = page.url();
   await expect(page.locator("[data-sla]").first()).toHaveAttribute("data-sla", "ok");
   await expect(page.getByTestId("ticket-history")).toContainText("Ticket angelegt");
-  await expect(page.getByText(/Verknüpfter Anruf/)).toBeVisible();
-
-  // Anruf läuft noch → auf der Kontaktseite Status wählen → „Eskaliert“ (Ticket vorhanden)
-  await page.goto(contactUrl);
-  await inCallStatus(page).selectOption("IN_PROGRESS");
-  await expect(page.getByTestId("call-history").getByRole("row").first()).toContainText("Eskaliert");
 });
 
 test("Status, Priorität und Kommentar landen im Verlauf", async ({ page }) => {

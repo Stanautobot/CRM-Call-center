@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { resetDb, makeAgent, makeContact } from "@/test/db";
-import { completeCall, startCall } from "@/modules/calls/service";
-import { leadCounts, leadStatusForDisposition, listLeads, setLeadStatus } from "./status";
+import { dial } from "@/modules/calls/service";
+import { leadCounts, listLeads, setLeadStatus } from "./status";
 
 describe("Lead-Status (DB)", () => {
   let agentId: string;
@@ -11,17 +11,30 @@ describe("Lead-Status (DB)", () => {
     agentId = (await makeAgent()).id;
   });
 
-  it("Anrufergebnis setzt Status und letzten Kontakt; Support-Ergebnis lässt Status", async () => {
+  it("„Anrufen“ legt keinen Anruf an, ändert weder Lead- noch Agentenstatus, vermerkt „Anruf gestartet“", async () => {
     const c = await makeContact("+493514000137", { consent: true });
     const now = new Date("2026-11-30T10:00:00Z");
-    for (const [d, expected] of [["NO_ANSWER", "NO_ANSWER"], ["RESOLVED", "NO_ANSWER"], ["SUCCESS", "WON"]] as const) {
-      const r = await startCall({ agentId, number: "0351 4000137", direction: "OUTBOUND", now });
-      if (!r.ok) throw new Error(r.error);
-      await completeCall({ callId: r.data.callId, agentId, disposition: d, now });
-      await prisma.user.update({ where: { id: agentId }, data: { status: "AVAILABLE" } });
-      expect(await prisma.contact.findUniqueOrThrow({ where: { id: c.id } })).toMatchObject({ leadStatus: expected, lastContactAt: now });
-    }
-    expect(leadStatusForDisposition("ESCALATED")).toBeNull();
+    const r = await dial({ agentId, number: "0351 4000137", now });
+    expect(r).toMatchObject({ ok: true, data: { e164: "+493514000137", contactId: c.id, dialLink: "tel:+493514000137" } });
+    expect(await prisma.call.count()).toBe(0);
+    expect(await prisma.contact.findUniqueOrThrow({ where: { id: c.id } })).toMatchObject({ leadStatus: "NEW", lastActionAt: null });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: agentId } })).status).not.toBe("ON_CALL");
+    const a = await prisma.activity.findFirstOrThrow({ where: { contactId: c.id } });
+    expect(a).toMatchObject({ type: "CALL_STARTED", userId: agentId, createdAt: now, data: { e164: "+493514000137" } });
+  });
+
+  it("„Anrufen“: Sperrliste und ungültige Nummer serverseitig abgelehnt, nichts vermerkt", async () => {
+    const c = await makeContact("+493514000137");
+    await prisma.doNotCall.create({ data: { e164: "+493514000137" } });
+    expect(await dial({ agentId, number: "0351 4000137" })).toMatchObject({ ok: false, error: "DO_NOT_CALL" });
+    expect(await dial({ agentId, number: "123" })).toMatchObject({ ok: false, error: "INVALID_NUMBER" });
+    expect(await prisma.activity.count({ where: { contactId: c.id } })).toBe(0);
+  });
+
+  it("unbekannte Nummer: Link für Zoiper, aber kein Verlaufseintrag", async () => {
+    const r = await dial({ agentId, number: "0171 2345678" });
+    expect(r).toMatchObject({ ok: true, data: { contactId: null } });
+    expect(await prisma.activity.count()).toBe(0);
   });
 
   it("manuell: DO_NOT_CALL → alle Nummern auf Sperrliste; CALLBACK → Aufgabe beim Betreuer", async () => {

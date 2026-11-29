@@ -1,9 +1,15 @@
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { CONTACT_DNC, CONTACT_OK, inCallStatus, login } from "./helpers";
+import { CONTACT_DNC, CONTACT_OK, login, opened, recordLinks } from "./helpers";
 import { E2E_DB } from "../playwright.config";
 
+/**
+ * Telefonie: Das CRM erfasst keine Gespräche. „Anrufen“ übergibt nur die Nummer an Zoiper
+ * und vermerkt „Anruf gestartet · Datum · Operator“ im Kundenverlauf.
+ */
 test.describe.configure({ mode: "serial" });
+const db = new PrismaClient({ datasources: { db: { url: E2E_DB } } });
+test.afterAll(() => db.$disconnect());
 
 test("Suche findet Kontakt unabhängig vom Nummernformat", async ({ page }) => {
   await login(page, "agent1@demo.local");
@@ -13,23 +19,30 @@ test("Suche findet Kontakt unabhängig vom Nummernformat", async ({ page }) => {
   }
 });
 
-test("Ausgehend: Anruf → Ergebnis über den Lead-Status (2 Klicks) → Verlauf → verfügbar", async ({ page }) => {
+test("„Anrufen“ öffnet nur Zoiper: kein Anruf im CRM, Status unverändert, „Anruf gestartet“ im Verlauf", async ({ page }) => {
+  await recordLinks(page);
   await login(page, "agent1@demo.local");
+  await page.getByRole("button", { name: "Verfügbar" }).click();
+  const callsBefore = await db.call.count();
   await page.goto(`/contacts?q=${encodeURIComponent(CONTACT_OK.raw)}`);
   await page.getByTestId("contacts-table").getByRole("link").first().click();
   await expect(page.getByTestId("contact-name")).toBeVisible();
+  const statusBefore = await page.getByTestId("lead-status").inputValue();
 
-  // Klick 1: Anrufen (Zoiper wählt) — keine eigene Anrufleiste, das Status-Dropdown wird zum Ergebnis
   await page.getByTestId(`dial-${CONTACT_OK.e164}`).click();
-  await expect(page.getByTestId("active-call")).toHaveCount(0);
-  await expect(inCallStatus(page)).toBeVisible();
-  await expect(page.getByTestId("call-timer")).toBeVisible();
+  await expect.poll(async () => (await opened(page)).join()).toContain("4001055");
 
-  // Klick 2: Ergebnis
-  await inCallStatus(page).selectOption("WON");
-  await expect(inCallStatus(page)).toHaveCount(0);
-  await expect(page.getByTestId("call-history").getByRole("row").first()).toContainText("Erfolg / Abschluss");
-  await expect(page.getByTestId("lead-status")).toHaveValue("WON");
+  // nichts, was ein Gespräch im CRM darstellt
+  await expect(page.getByTestId("active-call")).toHaveCount(0);
+  await expect(page.getByTestId("call-timer")).toHaveCount(0);
+  await expect(page.getByTestId("lead-status")).toHaveValue(statusBefore);
+  expect(await db.call.count()).toBe(callsBefore);
+
+  // eine Zeile im Kundenverlauf
+  const first = page.getByTestId("contact-history").getByRole("row").first();
+  await expect(first).toHaveAttribute("data-kind", "CALL_STARTED");
+  await expect(first).toContainText("Anruf gestartet");
+  await expect(first).toContainText("Anna Becker");
 
   await page.goto("/agent");
   await expect(page.getByRole("button", { name: "Verfügbar" })).toHaveAttribute("aria-pressed", "true");
@@ -42,30 +55,16 @@ test("Sperrliste: Anrufen-Button deaktiviert", async ({ page }) => {
   await expect(page.getByTestId("contacts-table")).toContainText("Sperrliste");
 });
 
-test("Eingehend: Nummer eintippen → Kontakt gefunden → annehmen → Kontaktseite → Status = gelöst", async ({ page }) => {
+test("Eingehend: Nummer eintippen → Kontakt gefunden → Kundenkarte öffnen (kein Anruf-Datensatz)", async ({ page }) => {
+  const callsBefore = await db.call.count();
   await login(page, "agent3@demo.local");
   await page.getByLabel("Nummer des Anrufers").fill("0351/4001055");
   const hits = page.getByTestId("inbound-hits");
   await expect(hits.getByRole("listitem")).toHaveCount(1);
-  await hits.getByRole("button", { name: "Anruf annehmen" }).click();
+  await hits.getByRole("link", { name: "Kundenkarte öffnen" }).click();
   await expect(page).toHaveURL(/\/contacts\/[^/]+$/);
-  await inCallStatus(page).selectOption("IN_PROGRESS");
-  await expect(inCallStatus(page)).toHaveCount(0);
-  await expect(page.getByTestId("call-history").getByRole("row").first()).toContainText("Gelöst");
-});
-
-test("Eingehend unbekannt annehmen → Kontakt anlegen → Anruf gehört zum neuen Kontakt", async ({ page }) => {
-  await login(page, "agent4@demo.local");
-  await page.getByLabel("Nummer des Anrufers").fill("0171 5550123");
-  await page.getByRole("button", { name: "Anruf annehmen (unbekannt)" }).click();
-  await expect(page).toHaveURL(/\/contacts\/new/);
-  await expect(page.getByLabel("Telefon")).toHaveValue("0171 5550123");
-  await page.getByLabel("Nachname").fill("Unbekannt-Neu");
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByTestId("contact-name")).toHaveText("Unbekannt-Neu");
-  await expect(inCallStatus(page)).toBeVisible();
-  await inCallStatus(page).selectOption("IN_PROGRESS");
-  await expect(page.getByTestId("call-history").getByRole("row").first()).toContainText("Gelöst");
+  await expect(page.getByTestId("contact-name")).toBeVisible();
+  expect(await db.call.count()).toBe(callsBefore);
 });
 
 test("Eingehend unbekannt → Kontakt anlegen mit vorausgefüllter Nummer", async ({ page }) => {
@@ -83,60 +82,21 @@ test("Eingehend unbekannt → Kontakt anlegen mit vorausgefüllter Nummer", asyn
   await expect(page.getByText(/gehört bereits/)).toBeVisible();
 });
 
-test("Rückruf vereinbart → Termin → Aufgabe beim Kontakt", async ({ page }) => {
+test("Nach dem Gespräch: Status „Rückruf“ mit Termin → Aufgabe beim Kontakt", async ({ page }) => {
   await login(page, "agent5@demo.local");
   await page.goto(`/contacts?q=${encodeURIComponent(CONTACT_OK.raw)}`);
   await page.getByTestId("contacts-table").getByRole("link").first().click();
-  await page.getByTestId(`dial-${CONTACT_OK.e164}`).click();
-  await inCallStatus(page).selectOption("CALLBACK");
+  await page.getByTestId("lead-status").selectOption("CALLBACK");
   await page.getByLabel("Rückruf am").fill("2030-01-15T10:30");
   await page.getByRole("button", { name: "OK", exact: true }).click();
-  await expect(inCallStatus(page)).toHaveCount(0);
   await expect(page.getByTestId("lead-status")).toHaveValue("CALLBACK");
   await expect(page.getByText(/^Rückruf /).first()).toBeVisible();
-  await expect(page.getByTestId("call-history").getByRole("row").first()).toContainText("Rückruf");
 });
 
-test("Journal: Agent sieht nur eigene Anrufe (ohne Agent-Spalte)", async ({ page }) => {
-  await login(page, "agent1@demo.local");
-  await page.goto("/calls");
-  await expect(page.getByTestId("calls-table").getByRole("row").first()).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Agent" })).toHaveCount(0);
-});
-
-test("Journal: Supervisor filtert nach Agent", async ({ page }) => {
+test("Kein Anrufjournal im CRM: Menüpunkt fehlt, Seite existiert nicht", async ({ page }) => {
   await login(page, "supervisor@demo.local");
-  await page.goto("/calls");
-  await page.getByLabel("Agent").selectOption({ label: "Anna Becker" });
-  await page.getByRole("button", { name: "Filtern" }).click();
-  await expect(page).toHaveURL(/agent=/);
-  const agents = await page.getByTestId("calls-table").locator("td:nth-child(5)").allTextContents();
-  expect(agents.length).toBeGreaterThan(0);
-  expect(new Set(agents)).toEqual(new Set(["Anna Becker"]));
-});
-
-test("Hängender Status „Im Gespräch“ ohne Anruf lässt sich zurücksetzen", async ({ page }) => {
-  // z. B. Browser während des Gesprächs geschlossen: Status ON_CALL, aber kein laufender Anruf
-  const db = new PrismaClient({ datasources: { db: { url: E2E_DB } } });
-  await db.call.updateMany({ where: { agent: { email: "agent2@demo.local" }, state: "IN_PROGRESS" }, data: { state: "COMPLETED" } });
-  await db.user.update({ where: { email: "agent2@demo.local" }, data: { status: "ON_CALL" } });
-  await db.$disconnect();
-  await login(page, "agent2@demo.local");
-  await page.getByRole("button", { name: "Bereit für nächsten Anruf" }).click();
-  await expect(page.getByRole("button", { name: "Verfügbar" })).toHaveAttribute("aria-pressed", "true");
-});
-
-test("Vergessener offener Anruf blockiert nichts: Pause schließt ihn ohne Ergebnis", async ({ page }) => {
-  await login(page, "agent1@demo.local");
-  await page.goto(`/contacts?q=${encodeURIComponent(CONTACT_OK.raw)}`);
-  await page.getByTestId(`dial-${CONTACT_OK.e164}`).click();
-  await page.waitForLoadState("networkidle");
-  await page.goto("/agent");
-  await page.getByRole("button", { name: "Pause" }).click();
-  await expect(page.getByRole("button", { name: "Pause" })).toHaveAttribute("aria-pressed", "true");
-  const db = new PrismaClient({ datasources: { db: { url: E2E_DB } } });
-  const last = await db.call.findFirstOrThrow({ where: { agent: { email: "agent1@demo.local" } }, orderBy: { startedAt: "desc" } });
-  expect(last).toMatchObject({ state: "COMPLETED", disposition: null });
-  await db.$disconnect();
-  await page.getByRole("button", { name: "Verfügbar" }).click();
+  await expect(page.getByRole("link", { name: "Anrufe", exact: true })).toHaveCount(0);
+  const r = await page.goto("/calls");
+  expect(r?.status()).toBe(404);
+  expect(await db.call.count()).toBe(0); // Demo-Anrufe gelöscht; befüllt später das Fonial-Journal
 });

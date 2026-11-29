@@ -4,7 +4,7 @@ import { audit } from "@/lib/audit";
 import { checkEntry, inCallWindow, LOCK_TTL_MS } from "./eligibility";
 import { entryAfterCall } from "./outcome";
 
-export type QueueError = "NOT_FOUND" | "OUTSIDE_WINDOW" | "EMPTY" | "ACTIVE_CALL";
+export type QueueError = "NOT_FOUND" | "OUTSIDE_WINDOW" | "EMPTY";
 export type NextResult =
   | { ok: true; data: { entryId: string; contactId: string; e164: string; resumed: boolean } }
   | { ok: false; error: QueueError };
@@ -87,20 +87,24 @@ export async function skipEntry(entryId: string, agentId: string, now: Date = ne
   return r.count === 1;
 }
 
-/** Nach Anrufabschluss: Eintrag fortschreiben (in derselben Transaktion wie der Anruf). */
-export async function applyCallToCampaign(
+/**
+ * Kampagnen-Modus: Der Agent wählt nach dem Gespräch (im Zoiper) den Lead-Status → Ergebnis für den Eintrag,
+ * den er gerade reserviert hat (Versuche, Wiedervorlage, Rückruf, Ausschluss) und für den Vertriebstrichter.
+ * Ohne reservierten Eintrag passiert nichts (Statuswechsel außerhalb des Kampagnen-Modus).
+ */
+export async function applyOutcomeToCampaign(
   tx: Prisma.TransactionClient,
-  call: { campaignId: string | null; contactId: string | null; agentId: string | null },
+  who: { agentId: string; contactId: string },
   disposition: Parameters<typeof entryAfterCall>[0],
   now: Date,
   callbackAt?: Date | null,
 ) {
-  if (!call.campaignId || !call.contactId) return;
-  const [entry, campaign] = await Promise.all([
-    tx.campaignEntry.findUnique({ where: { campaignId_contactId: { campaignId: call.campaignId, contactId: call.contactId } } }),
-    tx.campaign.findUnique({ where: { id: call.campaignId } }),
-  ]);
-  if (!entry || !campaign) return;
+  const entry = await tx.campaignEntry.findFirst({
+    where: { contactId: who.contactId, lockedById: who.agentId, lockedAt: { gte: new Date(now.getTime() - LOCK_TTL_MS) }, status: { in: ["PENDING", "CALLBACK"] } },
+    include: { campaign: true },
+  });
+  if (!entry) return;
+  const campaign = entry.campaign;
   const upd = entryAfterCall(disposition, entry, campaign, now, callbackAt);
   await tx.campaignEntry.update({
     where: { id: entry.id },
@@ -109,20 +113,20 @@ export async function applyCallToCampaign(
 
   // Vertriebstrichter: Erfolg → Deal gewonnen, kein Interesse → offener Deal verloren
   if (disposition === "SUCCESS" || disposition === "NOT_INTERESTED") {
-    const deal = await tx.deal.findFirst({ where: { contactId: call.contactId, campaignId: call.campaignId } });
+    const deal = await tx.deal.findFirst({ where: { contactId: who.contactId, campaignId: campaign.id } });
     const stage = disposition === "SUCCESS" ? "WON" : "LOST";
     if (deal) {
       if (deal.stage !== "WON" && deal.stage !== "LOST") await tx.deal.update({ where: { id: deal.id }, data: { stage, probability: stage === "WON" ? 100 : 0 } });
     } else if (disposition === "SUCCESS") {
-      const contact = await tx.contact.findUnique({ where: { id: call.contactId } });
+      const contact = await tx.contact.findUnique({ where: { id: who.contactId } });
       await tx.deal.create({
         data: {
           title: `${campaign.name} – ${[contact?.firstName, contact?.lastName].filter(Boolean).join(" ")}`,
           stage: "WON",
           probability: 100,
-          contactId: call.contactId,
-          campaignId: call.campaignId,
-          ownerId: call.agentId,
+          contactId: who.contactId,
+          campaignId: campaign.id,
+          ownerId: who.agentId,
         },
       });
     }

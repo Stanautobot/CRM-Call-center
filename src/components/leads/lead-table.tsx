@@ -43,9 +43,7 @@ export async function LeadTable({
   base,
   params,
   fixedStatus,
-  activeCall,
 }: {
-  activeCall?: { contactId: string; startedAt: string } | null;
   t: Dictionary;
   locale: string;
   data: Data;
@@ -143,7 +141,6 @@ export async function LeadTable({
       </form>
 
       <LeadGrid
-        activeCall={activeCall}
         rows={rows}
         products={products}
         headers={headers}

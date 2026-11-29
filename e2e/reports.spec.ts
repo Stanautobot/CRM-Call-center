@@ -30,8 +30,9 @@ test("Kennzahlen auf dem Dashboard stimmen mit der Datenbank überein", async ({
   await expect(page.getByTestId("out-attempts")).toHaveText(String(outbound));
   await expect(page.getByTestId("tk-open")).toHaveText(String(openTickets));
   await expect(page.getByTestId("kpi-overdue-tickets")).toContainText(String(overdue));
-  // Prozentwerte und AHT sind befüllt
-  for (const id of ["in-aht", "in-fcr", "out-contact", "out-conversion", "out-cph"]) await expect(page.getByTestId(id)).not.toHaveText("—");
+  // Anrufkennzahlen: Quelle ist das Fonial-Journal (noch nicht angebunden) → leer, mit Hinweis
+  await expect(page.getByTestId("calls-source-note")).toBeVisible();
+  for (const id of ["in-aht", "in-fcr", "out-contact", "out-conversion"]) await expect(page.getByTestId(id)).toHaveText("—");
   // Summe der Agententabelle = Wählversuche gesamt
   const perAgent = await page.getByTestId("agents-report").locator("td:nth-child(3)").allTextContents();
   expect(perAgent.reduce((s, x) => s + Number(x), 0)).toBe(outbound);

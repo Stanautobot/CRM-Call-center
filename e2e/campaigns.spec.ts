@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { login, inCallStatus } from "./helpers";
+import { login, recordLinks } from "./helpers";
 import { E2E_DB } from "../playwright.config";
 
 test.describe.configure({ mode: "serial" });
@@ -23,6 +23,7 @@ test("Agent kann Kampagnen und Import nicht öffnen", async ({ page }) => {
 });
 
 test("Kampagnen-Modus: nur erlaubte Kontakte, Skript mit Namen, Ergebnis → nächster Kontakt", async ({ page }) => {
+  await recordLinks(page);
   await login(page, "agent2@demo.local");
   await page.goto("/dialer");
   const seen = new Set<string>();
@@ -41,11 +42,10 @@ test("Kampagnen-Modus: nur erlaubte Kontakte, Skript mit Namen, Ergebnis → nä
     await expect(page.getByTestId("script")).toContainText("Jonas Wagner");
 
     await card.getByRole("button", { name: /Anrufen/ }).first().click();
-    // Ergebnis = Lead-Status in der Kontaktkarte des Kampagnen-Modus
-    const result = inCallStatus(page);
-    await expect(result).toBeVisible();
+    // Gespräch im Zoiper; danach Ergebnis = Lead-Status in der Kontaktkarte
+    const result = page.getByTestId("dialer-result").getByTestId("lead-status");
+    await expect(result).toHaveValue("");
     await result.selectOption(i === 0 ? "WON" : "NO_ANSWER");
-    await expect(result).toHaveCount(0);
     await expect(page.getByTestId("next-contact")).toBeVisible();
   }
   // gesperrte / nicht eingewilligte Einträge wurden mit Grund ausgeschlossen

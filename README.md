@@ -37,7 +37,7 @@ docker compose exec db psql -U crm -c "CREATE DATABASE crm_test;" -c "CREATE DAT
 
 ## Telefonie Stufe 0: Zoiper als Standard-App für `tel:`-Links
 
-Klick auf „Anrufen“ im CRM legt den Anruf an (Sperrliste wird auf dem Server geprüft) und öffnet einen `tel:+49…`-Link.
+Klick auf „Anrufen“ im CRM übergibt **nur** die Nummer an Zoiper (`tel:+49…`-Link; Sperrliste und im Kampagnen-Modus die Einwilligung werden vorher auf dem Server geprüft) und vermerkt „Anruf gestartet · Datum · Operator“ im Kundenverlauf. Das Gespräch selbst erfasst das CRM nicht: kein Anruf-Datensatz, kein Timer, kein automatischer Status. Nach dem Gespräch wählt der Agent den Lead-Status (Lead-Tabelle, Kontaktseite oder Kampagnen-Modus). Ein Anrufjournal mit Dauer und Kennzahlen kommt später aus dem Fonial-Journal (Phase 6).
 Das Betriebssystem gibt diesen Link an die Standard-App für Telefonie weiter — das muss **Zoiper** sein (mit dem Fonial-SIP-Konto eingerichtet).
 
 **Windows 10/11**
@@ -60,7 +60,7 @@ Das Betriebssystem gibt diesen Link an die Standard-App für Telefonie weiter �
 **Test:** im Browser `tel:+4930123456` (bzw. `sip:+4930123456`) in die Adresszeile eingeben → Zoiper öffnet sich mit der Nummer.
 Chrome/Edge fragen beim ersten Mal „Zoiper öffnen?“ — Häkchen „Immer erlauben“ setzen, dann reicht ein Klick.
 
-**Eingehende Anrufe (Stufe 0):** Zoiper zeigt die Nummer des Anrufers → Agent tippt sie auf dem Arbeitsplatz in „Nummer des Anrufers“ → CRM findet den Kontakt sofort → „Anruf annehmen“. Automatisches Öffnen (Screen-Pop) folgt mit der Fonial-Integration (Phase 6), sofern Fonial das unterstützt.
+**Eingehende Anrufe (Stufe 0):** Zoiper zeigt die Nummer des Anrufers → Agent tippt sie auf dem Arbeitsplatz in „Nummer des Anrufers“ → CRM findet den Kontakt sofort → „Kundenkarte öffnen“ (unbekannt: „Neuen Kontakt anlegen“, Nummer vorausgefüllt). Automatisches Öffnen (Screen-Pop) folgt mit der Fonial-Integration (Phase 6), sofern Fonial das unterstützt.
 
 ## Tests
 

@@ -4,7 +4,7 @@ import { audit } from "@/lib/audit";
 export type HistoryItem = {
   id: string;
   at: string;
-  kind: "CALL_IN" | "CALL_OUT" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP" | "STATUS_CHANGE" | "COMMENT" | "PRODUCT_CHANGE" | "DISCOUNT_CHANGE" | "INVOICE";
+  kind: "CALL_STARTED" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP" | "STATUS_CHANGE" | "COMMENT" | "PRODUCT_CHANGE" | "DISCOUNT_CHANGE" | "INVOICE";
   user: string | null;
   text: string | null; // Notiz, Betreff, Kommentar
   data: Record<string, unknown>;
@@ -17,7 +17,6 @@ export async function leadDetails(contactId: string, viewerId: string) {
     include: {
       phones: { orderBy: { isPrimary: "desc" } },
       orders: { orderBy: { orderedAt: "desc" } },
-      calls: { orderBy: { startedAt: "desc" }, take: 100, include: { agent: { select: { name: true } } } },
       activities: { orderBy: { createdAt: "desc" }, take: 200, include: { user: { select: { name: true } } } },
     },
   });
@@ -25,14 +24,6 @@ export async function leadDetails(contactId: string, viewerId: string) {
   await audit({ userId: viewerId, action: "view", entityType: "Contact", entityId: c.id, meta: { via: "lead-table" } });
 
   const history: HistoryItem[] = [
-    ...c.calls.map((x) => ({
-      id: `call-${x.id}`,
-      at: x.startedAt.toISOString(),
-      kind: (x.direction === "INBOUND" ? "CALL_IN" : "CALL_OUT") as HistoryItem["kind"],
-      user: x.agent?.name ?? null,
-      text: x.note,
-      data: { disposition: x.disposition, durationSec: x.durationSec, e164: x.e164 },
-    })),
     ...c.activities.map((a) => ({
       id: a.id,
       at: a.createdAt.toISOString(),

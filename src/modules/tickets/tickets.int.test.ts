@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { resetDb, makeAgent, makeContact } from "@/test/db";
-import { startCall } from "@/modules/calls/service";
 import { addComment, createKbArticle, createTicket, escalateTicket, searchKb, updateTicket } from "./service";
 
 const H = 3600_000;
@@ -13,17 +12,14 @@ describe("Tickets (DB)", () => {
     agentId = (await makeAgent()).id;
   });
 
-  it("aus Anruf anlegen: Kontakt + Anruf verknüpft, SLA aus Konfiguration, Verlauf", async () => {
+  it("für Kontakt anlegen: SLA aus Konfiguration, Zuständiger, Verlauf", async () => {
     const contact = await makeContact("+493514000137");
-    const call = await startCall({ agentId, number: "0351 4000137", direction: "INBOUND" });
-    if (!call.ok) throw new Error();
     const now = new Date("2026-11-27T10:00:00Z");
-    const r = await createTicket({ userId: agentId, subject: " Rechnung doppelt ", priority: "P1", callId: call.data.callId, now });
+    const r = await createTicket({ userId: agentId, subject: " Rechnung doppelt ", priority: "P1", contactId: contact.id, now });
     if (!r.ok) throw new Error();
-    const t = await prisma.ticket.findUniqueOrThrow({ where: { id: r.data.id }, include: { events: true, calls: true } });
-    expect(t).toMatchObject({ subject: "Rechnung doppelt", contactId: contact.id, assigneeId: agentId, status: "OPEN" });
+    const t = await prisma.ticket.findUniqueOrThrow({ where: { id: r.data.id }, include: { events: true } });
+    expect(t).toMatchObject({ subject: "Rechnung doppelt", contactId: contact.id, assigneeId: agentId, status: "OPEN", channel: "PHONE" });
     expect(t.slaDueAt!.getTime() - now.getTime()).toBe(4 * H);
-    expect(t.calls.map((c) => c.id)).toEqual([call.data.callId]);
     expect(t.events.map((e) => e.type)).toEqual(["created"]);
   });
 

@@ -20,7 +20,6 @@ export async function AppShell({
     { href: "/agent", label: t.nav.workspace },
     { href: "/dialer", label: t.nav.dialer },
     { href: "/contacts", label: t.nav.contacts },
-    { href: "/calls", label: t.nav.calls },
     { href: "/tickets", label: t.nav.tickets },
     { href: "/kb", label: t.nav.kb },
     { href: "/deals", label: t.nav.deals },

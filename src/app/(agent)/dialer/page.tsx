@@ -3,14 +3,13 @@ import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/session";
 import { fmt, getDictionary } from "@/i18n";
 import { formatPhone } from "@/lib/phone";
-import { dateTimeFormatter, formatDuration } from "@/lib/format";
+import { dateTimeFormatter } from "@/lib/format";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CallButton } from "@/components/calls/call-button";
 import { callButtonLabels, leadStatusLabels } from "@/components/calls/labels";
-import { CallTimer } from "@/components/calls/call-timer";
 import { LeadStatusSelect } from "@/components/leads/lead-status-select";
 import { MANUAL_STATUSES } from "@/modules/leads/status";
 import { contactName } from "@/modules/contacts/search";
@@ -42,13 +41,12 @@ export default async function DialerPage({ searchParams }: { searchParams: Promi
             include: {
               phones: { orderBy: { isPrimary: "desc" } },
               company: true,
-              calls: { orderBy: { startedAt: "desc" }, take: 3, include: { agent: true } },
+              activities: { where: { type: "CALL_STARTED" }, orderBy: { createdAt: "desc" }, take: 3, include: { user: { select: { name: true } } } },
             },
           },
         },
       })
     : null;
-  const activeCall = await prisma.call.findFirst({ where: { agentId: user.id, state: "IN_PROGRESS" } });
   const me = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
   const dt = dateTimeFormatter(locale);
   const script = campaign?.script
@@ -119,9 +117,9 @@ export default async function DialerPage({ searchParams }: { searchParams: Promi
                     status={entry.contact.leadStatus}
                     options={MANUAL_STATUSES}
                     labels={leadStatusLabels(t)}
-                    inCall={activeCall?.contactId === entry.contact.id}
+                    pickResult
                   />
-                  {activeCall?.contactId === entry.contact.id && <CallTimer startedAt={activeCall.startedAt.toISOString()} title={t.home.inCall} />}
+                  <span className="self-center text-xs text-slate-500">{t.dialer.resultHint}</span>
                 </div>
                 <div className="mb-3 flex flex-wrap items-center gap-4">
                   {entry.contact.phones.map((p) => (
@@ -134,26 +132,22 @@ export default async function DialerPage({ searchParams }: { searchParams: Promi
                       labels={callButtonLabels(t)}
                     />
                   ))}
-                  {!activeCall && (
-                    <form action={skipContactAction}>
+                  <form action={skipContactAction}>
                       <input type="hidden" name="campaignId" value={campaign.id} />
                       <input type="hidden" name="entryId" value={entry.id} />
                       <Button type="submit" variant="ghost" className="text-slate-500">
                         {t.dialer.skip} →
                       </Button>
                     </form>
-                  )}
                 </div>
                 {entry.contact.notes && <p className="mb-3 whitespace-pre-wrap text-sm text-slate-600">{entry.contact.notes}</p>}
-                {entry.contact.calls.length > 0 && (
+                {entry.contact.activities.length > 0 && (
                   <>
                     <p className="text-xs font-semibold uppercase text-slate-500">{t.dialer.lastCalls}</p>
-                    <ul className="text-sm text-slate-600">
-                      {entry.contact.calls.map((c) => (
-                        <li key={c.id}>
-                          {dt.format(c.startedAt)} · {c.agent?.name} · {formatDuration(c.durationSec)} ·{" "}
-                          {c.disposition ? t.disposition[c.disposition] : t.calls.inProgress}
-                          {c.note ? ` — ${c.note}` : ""}
+                    <ul className="text-sm text-slate-600" data-testid="dialer-last-calls">
+                      {entry.contact.activities.map((a) => (
+                        <li key={a.id}>
+                          {t.historyKind.CALL_STARTED} · {dt.format(a.createdAt)} · {a.user?.name}
                         </li>
                       ))}
                     </ul>

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
-import { resetDb, makeAgent, makeContact } from "@/test/db";
-import { completeCall, setAgentStatus, startCall } from "@/modules/calls/service";
+import { resetDb, makeAgent, makeContact, importedCall } from "@/test/db";
+import { setAgentStatus } from "@/modules/calls/service";
 import { buildReport } from "./report";
 import { berlinMidnight } from "./period";
 
@@ -25,10 +25,10 @@ describe("Bericht gegen durchgespielten Tag (DB)", () => {
     await makeContact("+493514000137", { lastName: "Müller" });
 
     const call = async (agent: string, dir: "INBOUND" | "OUTBOUND", num: string, start: string, talk: number, d: "SUCCESS" | "NO_ANSWER" | "RESOLVED", wrap: number) => {
-      const r = await startCall({ agentId: agent, number: num, direction: dir, now: at(start) });
-      if (!r.ok) throw new Error(r.error);
-      await completeCall({ callId: r.data.callId, agentId: agent, disposition: d, now: at(start, talk) });
-      await setAgentStatus(agent, "AVAILABLE", at(start, talk + wrap));
+      // Anrufe kommen aus dem Fonial-Journal (nicht aus der Oberfläche)
+      const e164 = num.startsWith("0171") ? `+49${num.replace(/\D/g, "").slice(1)}` : "+493514000137";
+      const talked = d !== "NO_ANSWER";
+      await importedCall({ agentId: agent, e164, direction: dir, startedAt: at(start), talkSec: talked ? talk : 0, disposition: d, wrapUpSec: wrap });
     };
 
     await setAgentStatus(anna, "AVAILABLE", at("08:00"));

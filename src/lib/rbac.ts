@@ -12,7 +12,6 @@ const RULES: { prefix: string; roles: Role[] }[] = [
   { prefix: "/invoices", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/agent", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/contacts", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
-  { prefix: "/calls", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/tickets", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/kb", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
 ];

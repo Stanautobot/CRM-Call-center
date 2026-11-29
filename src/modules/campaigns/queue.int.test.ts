@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { resetDb, makeAgent, makeContact } from "@/test/db";
-import { completeCall, startCall } from "@/modules/calls/service";
+import { dial } from "@/modules/calls/service";
+import { setLeadStatus } from "@/modules/leads/status";
 import { nextEntry, skipEntry } from "./queue";
 
 const MON_11 = new Date("2026-11-30T10:00:00Z"); // Mo 11:00 Berlin
@@ -57,7 +58,7 @@ describe("Kampagnen-Warteschlange (DB)", () => {
   it("serverseitig: Kampagnenanruf ohne Einwilligung wird beim Wählen abgelehnt", async () => {
     const a = await makeContact("+493510000005", { consent: false });
     const c = await campaignWith([a]);
-    expect(await startCall({ agentId, number: "+493510000005", direction: "OUTBOUND", campaignId: c.id })).toMatchObject({ error: "NO_CONSENT" });
+    expect(await dial({ agentId, number: "+493510000005", campaignId: c.id })).toMatchObject({ error: "NO_CONSENT" });
   });
 
   it("außerhalb des Anrufzeitfensters keine Ausgabe", async () => {
@@ -86,10 +87,10 @@ describe("Kampagnen-Warteschlange (DB)", () => {
       const now = new Date(MON_11.getTime() + (attempt - 1) * 61 * 60_000);
       const r = await nextEntry(c.id, agentId, now);
       expect(r.ok).toBe(true);
-      const call = await startCall({ agentId, number: "+493510000009", direction: "OUTBOUND", campaignId: c.id, contactId: a.id });
+      const call = await dial({ agentId, number: "+493510000009", campaignId: c.id, contactId: a.id, now });
       if (!call.ok) throw new Error(call.error);
-      await completeCall({ callId: call.data.callId, agentId, disposition: "NO_ANSWER", now });
-      await prisma.user.update({ where: { id: agentId }, data: { status: "AVAILABLE" } });
+      // Gespräch im Zoiper, danach Status = Ergebnis (auch zweimal derselbe Status)
+      await setLeadStatus(agentId, a.id, "NO_ANSWER", { now });
       if (attempt === 1) {
         // direkt danach: noch nicht wieder dran
         expect(await nextEntry(c.id, agentId, new Date(now.getTime() + 30 * 60_000))).toMatchObject({ error: "EMPTY" });
@@ -106,10 +107,8 @@ describe("Kampagnen-Warteschlange (DB)", () => {
     const r = await nextEntry(c.id, agentId, MON_11);
     if (!r.ok) throw new Error();
     expect(r.data.contactId).toBe(a.id);
-    const call = await startCall({ agentId, number: "+493510000010", direction: "OUTBOUND", campaignId: c.id, contactId: a.id });
-    if (!call.ok) throw new Error();
     const at = new Date(MON_11.getTime() + 2 * 3600_000);
-    await completeCall({ callId: call.data.callId, agentId, disposition: "CALLBACK", callbackAt: at, now: MON_11 });
+    await setLeadStatus(agentId, a.id, "CALLBACK", { callbackAt: at, now: MON_11 });
 
     const before = await nextEntry(c.id, agentId, new Date(at.getTime() - 60_000));
     expect(before).toMatchObject({ ok: true, data: { contactId: b.id } });
@@ -118,13 +117,18 @@ describe("Kampagnen-Warteschlange (DB)", () => {
     expect(after).toMatchObject({ ok: true, data: { contactId: a.id } });
   });
 
-  it("Erfolg → Eintrag DONE + Deal gewonnen", async () => {
+  it("Status außerhalb des Kampagnen-Modus (kein reservierter Eintrag) ändert die Kampagne nicht", async () => {
+    const a = await makeContact("+493510000013", { consent: true });
+    const c = await campaignWith([a]);
+    await setLeadStatus(agentId, a.id, "NO_ANSWER", { now: MON_11 });
+    expect(await prisma.campaignEntry.findFirstOrThrow({ where: { campaignId: c.id } })).toMatchObject({ status: "PENDING", attempts: 0 });
+  });
+
+  it("Erfolg (Status „Bestellung“) → Eintrag DONE + Deal gewonnen", async () => {
     const a = await makeContact("+493510000012", { consent: true });
     const c = await campaignWith([a]);
     await nextEntry(c.id, agentId, MON_11);
-    const call = await startCall({ agentId, number: "+493510000012", direction: "OUTBOUND", campaignId: c.id, contactId: a.id });
-    if (!call.ok) throw new Error();
-    await completeCall({ callId: call.data.callId, agentId, disposition: "SUCCESS" });
+    await setLeadStatus(agentId, a.id, "WON", { now: new Date(MON_11.getTime() + 60_000) });
     expect((await prisma.campaignEntry.findFirstOrThrow({ where: { campaignId: c.id } })).status).toBe("DONE");
     expect(await prisma.deal.findFirst({ where: { contactId: a.id } })).toMatchObject({ stage: "WON", campaignId: c.id });
   });

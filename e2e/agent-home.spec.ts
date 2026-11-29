@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { inCallStatus, login } from "./helpers";
+import { login } from "./helpers";
 import { E2E_DB } from "../playwright.config";
 
 test.describe.configure({ mode: "serial" });
@@ -220,31 +220,26 @@ test("Statuswechsel → Lead wechselt Kategorie, Historie zeigt alt → neu", as
   await expect(page.getByTestId("card-history").locator('tr[data-kind="STATUS_CHANGE"]').first()).toContainText("Neue Leads → Interessiert");
 });
 
-test("Gleicher Status erneut während Anruf (wieder nicht erreicht) schließt den Anruf", async ({ page }) => {
-  await recordLinks(page);
-  await login(page, "agent4@demo.local");
-  const pick = await db.contact.findFirstOrThrow({ where: { ownerId: await agentId("agent4@demo.local"), leadStatus: "NEW", consents: { some: {} } } });
-  const lead = await db.contact.update({ where: { id: pick.id }, data: { leadStatus: "NO_ANSWER" } });
-  await page.goto(`/agent/leads?q=${lead.customerNo}`);
-  await row(page, lead.id).getByRole("button", { name: /^Anrufen/ }).click();
-  await inCallStatus(page).selectOption("NO_ANSWER");
-  await expect(row(page, lead.id)).not.toHaveAttribute("data-in-call", "1");
-  const call = await db.call.findFirstOrThrow({ where: { contactId: lead.id }, orderBy: { startedAt: "desc" } });
-  expect(call).toMatchObject({ state: "COMPLETED", disposition: "NO_ANSWER" });
-});
-
-test("Anrufen aus der Tabelle → Ergebnis → Kategorie „Nicht erreicht“, letzte Aktion gesetzt", async ({ page }) => {
+test("Anrufen aus der Tabelle: nur Zoiper + „Anruf gestartet“ in der Kundenkarte; danach Status → Kategorie", async ({ page }) => {
   await recordLinks(page);
   await login(page, "agent3@demo.local");
   await page.getByRole("button", { name: "Verfügbar" }).click();
   const naBefore = await bucket(page, "NO_ANSWER");
   const lead = await db.contact.findFirstOrThrow({ where: { ownerId: await agentId("agent3@demo.local"), leadStatus: "NEW", consents: { some: {} } } });
+  const callsBefore = await db.call.count();
   await row(page, lead.id).getByRole("button", { name: /^Anrufen/ }).click();
-  // keine Anrufleiste: die Zeile ist hervorgehoben, das Status-Dropdown ist das Ergebnis
+  await expect.poll(async () => (await opened(page)).length).toBe(1);
+  // keine Anrufleiste, keine Hervorhebung, kein Anruf-Datensatz, Status bleibt
   await expect(page.getByTestId("active-call")).toHaveCount(0);
-  await expect(row(page, lead.id)).toHaveAttribute("data-in-call", "1");
-  await expect(row(page, lead.id).getByTestId("call-timer")).toBeVisible();
-  await inCallStatus(page).selectOption("NO_ANSWER");
+  await expect(page.getByTestId("call-timer")).toHaveCount(0);
+  await expect(row(page, lead.id)).toHaveAttribute("data-status", "NEW");
+  await expect(page.getByRole("button", { name: "Verfügbar" })).toHaveAttribute("aria-pressed", "true");
+  expect(await db.call.count()).toBe(callsBefore);
+  await row(page, lead.id).getByTestId("lead-name").click();
+  await expect(page.getByTestId("card-history").locator('tr[data-kind="CALL_STARTED"]').first()).toContainText("Olga Petrova");
+
+  // nach dem Gespräch im Zoiper: Status wählen
+  await row(page, lead.id).getByTestId("lead-status").selectOption("NO_ANSWER");
   await expect(row(page, lead.id)).toHaveCount(0); // Lead wechselt aus „Neue Leads“
   await expect(page.getByTestId("bucket-NO_ANSWER")).toHaveText(String(naBefore + 1));
   expect((await db.contact.findUniqueOrThrow({ where: { id: lead.id } })).lastActionAt).not.toBeNull();
@@ -287,19 +282,4 @@ test("Fünfstellige Kundennummer: in Tabelle, Karte und Suche", async ({ page })
   await expect(row(page, id)).toBeVisible();
   const all = await db.contact.findMany({ select: { customerNo: true } });
   expect(new Set(all.map((x) => x.customerNo)).size).toBe(all.length);
-});
-
-test("Anrufen aus der Tabelle → Status „Bestellung“ in derselben Zeile schließt den Anruf, Agent verfügbar", async ({ page }) => {
-  await recordLinks(page);
-  await login(page, "agent2@demo.local");
-  await page.getByRole("button", { name: "Verfügbar" }).click();
-  const lead = await db.contact.findFirstOrThrow({ where: { ownerId: await agentId("agent2@demo.local"), leadStatus: "NEW", consents: { some: {} } } });
-  await page.goto(`/agent/leads?q=${lead.customerNo}`);
-  await row(page, lead.id).getByRole("button", { name: /^Anrufen/ }).click();
-  await expect(row(page, lead.id)).toHaveAttribute("data-in-call", "1");
-  await row(page, lead.id).getByTestId("lead-status").selectOption("WON");
-  await expect(row(page, lead.id)).not.toHaveAttribute("data-in-call", "1");
-  await expect(page.getByRole("button", { name: "Verfügbar" })).toHaveAttribute("aria-pressed", "true");
-  const call = await db.call.findFirstOrThrow({ where: { contactId: lead.id }, orderBy: { startedAt: "desc" } });
-  expect(call).toMatchObject({ state: "COMPLETED", disposition: "SUCCESS" });
 });

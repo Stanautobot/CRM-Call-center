@@ -1,5 +1,5 @@
 /* Demo-Daten. Achtung: löscht vorher ALLE Daten — nur für Entwicklung! */
-import { PrismaClient, type Priority, type TicketStatus, type Channel, type ContactSource, type Disposition } from "@prisma/client";
+import { PrismaClient, type Priority, type TicketStatus, type Channel, type ContactSource } from "@prisma/client";
 import { faker } from "@faker-js/faker/locale/de";
 import bcrypt from "bcryptjs";
 import { normalizePhone } from "../src/lib/phone";
@@ -191,30 +191,16 @@ async function main() {
     await prisma.campaignEntry.create({ data: { campaignId: campaign.id, contactId: c.id } });
   }
 
-  // ── Anrufe (letzte 7 Tage) ──
-  const dispositions: Disposition[] = ["CONNECTED", "NO_ANSWER", "BUSY", "VOICEMAIL", "SUCCESS", "NOT_INTERESTED", "CALLBACK", "RESOLVED"];
-  for (let i = 0; i < 80; i++) {
+  // ── „Anruf gestartet“ im Kundenverlauf (Gespräche selbst laufen im Zoiper, das CRM erfasst sie nicht) ──
+  for (let i = 0; i < 40; i++) {
     const contact = contacts[i % contacts.length];
-    const agent = agents[i % agents.length];
-    const inbound = i % 3 === 0;
-    const startedAt = new Date(Date.now() - (i + 1) * 2 * HOUR);
-    const disposition = dispositions[i % dispositions.length];
-    const talked = !["NO_ANSWER", "BUSY", "VOICEMAIL"].includes(disposition);
-    const durationSec = talked ? 60 + ((i * 37) % 540) : 0;
-    await prisma.call.create({
+    await prisma.activity.create({
       data: {
-        direction: inbound ? "INBOUND" : "OUTBOUND",
-        state: "COMPLETED",
-        e164: contact.phones[0].e164,
-        agentId: agent.id,
         contactId: contact.id,
-        campaignId: inbound ? null : campaign.id,
-        startedAt,
-        endedAt: new Date(startedAt.getTime() + durationSec * 1000),
-        durationSec,
-        wrapUpSec: talked ? 20 + ((i * 13) % 70) : 5,
-        disposition: inbound && disposition === "SUCCESS" ? "RESOLVED" : disposition,
-        provider: "manual",
+        userId: contact.ownerId ?? agents[i % agents.length].id,
+        type: "CALL_STARTED",
+        data: { e164: contact.phones[0].e164, campaignId: null },
+        createdAt: new Date(Date.now() - (i + 1) * 2 * HOUR),
       },
     });
   }
@@ -302,7 +288,13 @@ async function main() {
     ],
   });
 
-  // Lead-Status aus den Demo-Anrufen/Deals ableiten (wie die Migration für Bestandsdaten)
+  // Demo-Lead-Status direkt setzen (früher aus Demo-Anrufen abgeleitet; das CRM erfasst keine Anrufe mehr)
+  const demoStatuses = ["NO_ANSWER", "CALLBACK", "IN_PROGRESS", "NOT_INTERESTED", "NO_ANSWER", "IN_PROGRESS", "WON", "INTERESTED"] as const;
+  for (const [i, c] of contacts.entries()) {
+    const at = new Date(Date.now() - (i + 1) * 2 * HOUR);
+    await prisma.contact.update({ where: { id: c.id }, data: { leadStatus: demoStatuses[i % demoStatuses.length], leadStatusAt: at, lastContactAt: at } });
+  }
+  // Deals und Sperrliste (wie die Migration für Bestandsdaten)
   for (const stmt of LEAD_BACKFILL_SQL.split(";").map((x) => x.trim()).filter(Boolean)) await prisma.$executeRawUnsafe(stmt);
 
   // ── 60 frische Leads ohne Anruf (Excel-Import), gleichmäßig auf Agenten verteilt ──

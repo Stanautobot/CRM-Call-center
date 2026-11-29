@@ -35,9 +35,6 @@ test("Zoiper-Einstellung: Variante testen → verwenden → „Anrufen“ öffne
   const opened = await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened);
   expect(opened).toEqual(["sip:03514001055@sip.beispiel.de"]);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("03514001055");
-  // offener Anruf wird beim nächsten Statuswechsel ohne Ergebnis geschlossen
-  await page.goto("/agent");
-  await page.getByRole("button", { name: "Verfügbar" }).click();
 });
 
 test("ungültiger SIP-Server wird abgelehnt", async ({ page }) => {

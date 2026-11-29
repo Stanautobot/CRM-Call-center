@@ -6,8 +6,7 @@ import { requireRole } from "@/lib/session";
 import { fmt, getDictionary } from "@/i18n";
 import type { Dictionary } from "@/i18n/de";
 import { audit } from "@/lib/audit";
-import { formatPhone } from "@/lib/phone";
-import { dateTimeFormatter, formatDuration } from "@/lib/format";
+import { dateTimeFormatter } from "@/lib/format";
 import { EMAIL_TEMPLATE_KEYS, TICKET_CATEGORIES } from "@/config/tickets";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -32,7 +31,6 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
       contact: true,
       assignee: true,
       events: { orderBy: { createdAt: "desc" }, include: { user: true } },
-      calls: { orderBy: { startedAt: "desc" }, include: { agent: true } },
       kbArticles: true,
     },
   });
@@ -87,16 +85,6 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
               )}{" "}
               · {t.tickets.channel}: {t.channel[ticket.channel]} · {t.tickets.created}: {dt.format(ticket.createdAt)}
             </p>
-            {ticket.calls.length > 0 && (
-              <ul className="text-slate-500">
-                {ticket.calls.map((c) => (
-                  <li key={c.id}>
-                    📞 {t.tickets.linkedCall}: {dt.format(c.startedAt)} · <span className="font-mono">{formatPhone(c.e164)}</span> ·{" "}
-                    {c.agent?.name} · {formatDuration(c.durationSec)}
-                  </li>
-                ))}
-              </ul>
-            )}
           </Card>
 
           <Card>
