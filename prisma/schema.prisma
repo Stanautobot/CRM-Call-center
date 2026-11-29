@@ -320,6 +320,7 @@ model Contact {
   orders          Order[]
   activities      Activity[]
   invoices        Invoice[]
+  offerItems      OfferItem[]
 
   @@index([lastName, firstName])
   @@index([email])
@@ -575,6 +576,26 @@ model Product {
   updatedAt  DateTime  @updatedAt
   contacts   Contact[]
   orders     Order[]
+  offerItems OfferItem[]
+}
+
+/// Angebot für einen Lead (rechte Seite der Kundenkarte): beliebig viele Positionen.
+/// Position 1 wird in Contact.productId/productQty/discountPct gespiegelt (Spalten der Lead-Tabelle, Filter, Sortierung).
+model OfferItem {
+  id          String   @id @default(cuid())
+  contactId   String
+  contact     Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName String // Momentaufnahme
+  unitPrice   Decimal  @db.Decimal(12, 2) // brutto, Momentaufnahme beim Hinzufügen
+  vatRate     Decimal  @db.Decimal(5, 2)
+  quantity    Int      @default(1)
+  discountPct Int?
+  position    Int
+  createdAt   DateTime @default(now())
+
+  @@index([contactId, position])
 }
 
 model Order {
@@ -635,6 +656,7 @@ model Invoice {
   vatRate     Decimal  @db.Decimal(5, 2) // z. B. 19.00
   vatAmount   Decimal  @db.Decimal(12, 2)
   grossAmount Decimal  @db.Decimal(12, 2)
+  lines       Json? // mehrere Positionen: [{ description, quantity, unitPrice, discountPct, vatRate, gross, net, vat }]; null = eine Position (Felder oben)
   recipient   Json // { name, street, zip, city, country, email }
   seller      Json // { name, street, zip, city, country, taxId, vatId, iban, bic, bank, email }
   createdAt   DateTime @default(now())

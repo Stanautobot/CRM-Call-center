@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
+import { offerSummary } from "./offer-items";
 
 export type HistoryItem = {
   id: string;
@@ -36,6 +37,7 @@ export async function leadDetails(contactId: string, viewerId: string) {
 
   return {
     id: c.id,
+    offer: await offerSummary(c.id),
     personal: { customerNo: c.customerNo, firstName: c.firstName, lastName: c.lastName, street: c.street, zip: c.zip, city: c.city, country: c.country },
     contact: {
       phone: c.phones[0]?.e164 ?? null,

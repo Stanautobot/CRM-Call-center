@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import { setLeadStatus } from "./status";
 import { setLeadComment, setLeadDiscount, setLeadProduct, setLeadQuantity } from "./fields";
 import { leadDetails } from "./details";
+import { addOfferItem, offerSummary, removeOfferItem, updateOfferItem } from "./offer-items";
 import { confirmHandoff, draftMessage, prepareHandoff, sendMessage } from "@/modules/messages/service";
 import { createInvoice, invoiceDraft } from "@/modules/invoices/service";
 
@@ -104,8 +105,15 @@ export async function invoiceDraftAction(contactId: string, orderId?: string | n
   return invoiceDraft(id.parse(contactId), orderId ?? null);
 }
 
-export async function createInvoiceAction(input: { contactId: string; orderId?: string | null; description: string; quantity: number; unitPrice: number; discountPct?: number | null }) {
+export async function createInvoiceAction(
+  input: { contactId: string; fromOffer: true } | { contactId: string; orderId?: string | null; description: string; quantity: number; unitPrice: number; discountPct?: number | null },
+) {
   const u = await me();
+  if ("fromOffer" in input) {
+    const r = await createInvoice(u.id, { contactId: id.parse(input.contactId), fromOffer: true });
+    refresh();
+    return r;
+  }
   const r = await createInvoice(u.id, {
     contactId: id.parse(input.contactId),
     orderId: input.orderId ?? null,
@@ -116,4 +124,32 @@ export async function createInvoiceAction(input: { contactId: string; orderId?: 
   });
   refresh();
   return r;
+}
+
+// ── Angebot in der Kundenkarte (rechte Seite) ──
+const discountZ = z.number().int().min(1).max(5).nullable();
+
+export async function addOfferItemAction(contactId: string, productId: string) {
+  const u = await me();
+  const cid = id.parse(contactId);
+  const r = await addOfferItem(u.id, cid, id.parse(productId));
+  refresh();
+  return { ...r, offer: await offerSummary(cid) };
+}
+
+export async function updateOfferItemAction(contactId: string, itemId: string, change: { quantity?: number; discountPct?: number | null }) {
+  const u = await me();
+  const r = await updateOfferItem(u.id, id.parse(itemId), {
+    ...(change.quantity !== undefined ? { quantity: z.number().int().parse(change.quantity) } : {}),
+    ...(change.discountPct !== undefined ? { discountPct: discountZ.parse(change.discountPct) } : {}),
+  });
+  refresh();
+  return { ...r, offer: await offerSummary(id.parse(contactId)) };
+}
+
+export async function removeOfferItemAction(contactId: string, itemId: string) {
+  const u = await me();
+  const r = await removeOfferItem(u.id, id.parse(itemId));
+  refresh();
+  return { ...r, offer: await offerSummary(id.parse(contactId)) };
 }

@@ -53,7 +53,7 @@ export async function LeadTable({
   fixedStatus?: LeadStatus | null; // Startseite: Status kommt aus der Kachel
 }) {
   const [products, dnc] = await Promise.all([
-    prisma.product.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.product.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, price: true, vatRate: true } }),
     prisma.doNotCall.findMany({ where: { e164: { in: data.rows.flatMap((r) => r.phones.map((p) => p.e164)) } } }),
   ]);
   const blocked = new Set(dnc.map((d) => d.e164));
@@ -71,6 +71,7 @@ export async function LeadTable({
       hasWhatsapp: !!(c.whatsapp ?? phone),
       productId: c.productId,
       productQty: c.productQty,
+      offerCount: c._count.offerItems,
       discountPct: c.discountPct,
       comment: c.leadComment,
       commentAt: c.leadCommentAt?.toISOString() ?? null,
@@ -142,7 +143,7 @@ export async function LeadTable({
 
       <LeadGrid
         rows={rows}
-        products={products}
+        products={products.map((p) => ({ id: p.id, name: p.name, price: p.price ? Number(p.price) : null, vatRate: Number(p.vatRate) }))}
         headers={headers}
         showOwner={showOwner}
         locale={locale}

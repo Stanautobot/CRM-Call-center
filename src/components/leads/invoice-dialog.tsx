@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 
 type Draft = NonNullable<Awaited<ReturnType<typeof invoiceDraftAction>>>;
+const FREE = "__free";
 
 /** Rechnung erstellen: Grundlage wählen, Betrag prüfen, erstellen → Nummer; danach drucken oder per E-Mail senden. */
 export function InvoiceDialog({
@@ -26,6 +27,7 @@ export function InvoiceDialog({
   const router = useRouter();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [orderId, setOrderId] = useState<string>("");
+  const [freeLine, setFreeLine] = useState(false);
   const [description, setDescription] = useState("");
   const [qty, setQty] = useState("1");
   const [unit, setUnit] = useState("");
@@ -34,15 +36,18 @@ export function InvoiceDialog({
   const [pending, start] = useTransition();
   const eur = useMemo(() => new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }), [locale]);
 
-  function load(order: string) {
+  /** Grundlage: "" = Angebot des Leads, FREE = freie Position, sonst Bestellung */
+  function load(source: string) {
     start(async () => {
-      const d = await invoiceDraftAction(contactId, order || null);
+      const free = source === FREE;
+      const d = await invoiceDraftAction(contactId, free ? null : source || null);
       if (!d) return;
       setDraft(d);
+      setFreeLine(free);
       setOrderId(d.orderId ?? "");
-      setDescription(d.description);
-      setQty(String(d.quantity));
-      setUnit(d.unitPrice ? d.unitPrice.toFixed(2).replace(".", ",") : "");
+      setDescription(free ? "" : d.description);
+      setQty(free ? "1" : String(d.quantity));
+      setUnit(!free && d.unitPrice ? d.unitPrice.toFixed(2).replace(".", ",") : "");
     });
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -55,17 +60,22 @@ export function InvoiceDialog({
 
   const quantity = Math.max(1, Math.floor(Number(qty) || 1));
   const unitPrice = Number(unit.replace(/\./g, "").replace(",", ".")) || 0;
-  const discount = draft?.discountPct ?? 0;
+  const discount = freeLine ? 0 : (draft?.discountPct ?? 0);
   const subtotal = Math.round(unitPrice * quantity * 100) / 100;
   const discountAmount = Math.round(((subtotal * discount) / 100) * 100) / 100;
   const amount = Math.round((subtotal - discountAmount) * 100) / 100;
   const rate = draft?.vatRate ?? 19;
   const net = Math.round((amount / (1 + rate / 100)) * 100) / 100;
+  // ohne Bestellung: alle Positionen des Angebots (bearbeitet in der Kundenkarte)
+  const offer = freeLine ? null : (draft?.offer ?? null);
+  const fromOffer = !!offer;
 
   function create() {
     setError(null);
     start(async () => {
-      const r = await createInvoiceAction({ contactId, orderId: orderId || null, description, quantity, unitPrice, discountPct: draft?.discountPct ?? null });
+      const r = fromOffer
+        ? await createInvoiceAction({ contactId, fromOffer: true })
+        : await createInvoiceAction({ contactId, orderId: orderId || null, description, quantity, unitPrice, discountPct: freeLine ? null : (draft?.discountPct ?? null) });
       if (!r.ok) return setError(labels.invalid);
       setCreated({ id: r.id, number: r.number });
       router.refresh();
@@ -117,8 +127,9 @@ export function InvoiceDialog({
               <>
                 <div className="space-y-1">
                   <Label htmlFor="inv-source">{labels.source}</Label>
-                  <select id="inv-source" value={orderId} onChange={(e) => load(e.target.value)} className="h-9 w-full rounded-md border border-slate-300 bg-white px-2">
+                  <select id="inv-source" value={freeLine ? FREE : orderId} onChange={(e) => load(e.target.value)} className="h-9 w-full rounded-md border border-slate-300 bg-white px-2">
                     <option value="">{labels.fromProduct}</option>
+                    <option value={FREE}>{labels.freeLine}</option>
                     {draft.orders.map((o) => (
                       <option key={o.id} value={o.id}>
                         {o.number} · {o.product} · {eur.format(o.amount)}
@@ -126,45 +137,105 @@ export function InvoiceDialog({
                     ))}
                   </select>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-[1fr_6rem_9rem]">
-                  <div className="space-y-1">
-                    <Label htmlFor="inv-desc">{labels.description}</Label>
-                    <Input id="inv-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="inv-qty">{labels.quantity}</Label>
-                    <Input id="inv-qty" type="number" min={1} max={999} value={qty} onChange={(e) => setQty(e.target.value)} />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="inv-unit">{labels.unitPrice}</Label>
-                    <Input id="inv-unit" value={unit} onChange={(e) => setUnit(e.target.value)} inputMode="decimal" />
-                  </div>
-                </div>
-                <p className="text-xs text-slate-600" data-testid="invoice-line">
-                  {quantity} × {description || "—"} · {eur.format(unitPrice)} = {eur.format(subtotal)}
-                  {discount ? ` − ${discount} % (${eur.format(discountAmount)})` : ""} = <strong>{eur.format(amount)}</strong>
-                </p>
-                <dl className="grid grid-cols-3 gap-2 rounded-md bg-slate-50 p-2 tabular-nums" data-testid="invoice-sums">
-                  <div>
-                    <dt className="text-xs text-slate-500">{labels.net}</dt>
-                    <dd>{eur.format(net)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-slate-500">
-                      {labels.vat} {rate} %
-                    </dt>
-                    <dd>{eur.format(Math.round((amount - net) * 100) / 100)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-slate-500">{labels.total}</dt>
-                    <dd className="font-semibold">{eur.format(amount)}</dd>
-                  </div>
-                </dl>
-                {draft.discountPct ? (
-                  <p className="text-xs text-slate-500">
-                    {labels.discount}: {draft.discountPct} %
-                  </p>
-                ) : null}
+                {offer ? (
+                  <>
+                    {offer.items.length === 0 && (
+                      <p className="rounded-md bg-amber-50 p-2 text-amber-900" data-testid="invoice-no-offer">
+                        {labels.noOffer}
+                      </p>
+                    )}
+                    {offer.items.length > 0 && (
+                      <>
+                        <table className="w-full text-left tabular-nums" data-testid="invoice-lines">
+                          <thead className="text-xs text-slate-500">
+                            <tr>
+                              <th className="py-1 pr-2">{labels.description}</th>
+                              <th className="pr-2 text-right">{labels.quantity}</th>
+                              <th className="pr-2 text-right">{labels.unitPrice}</th>
+                              <th className="pr-2 text-right">{labels.discount}</th>
+                              <th className="text-right">{labels.total}</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y">
+                            {offer.items.map((it) => (
+                              <tr key={it.id}>
+                                <td className="py-1 pr-2">{it.productName}</td>
+                                <td className="pr-2 text-right">{it.quantity}</td>
+                                <td className="pr-2 text-right">{eur.format(it.unitPrice)}</td>
+                                <td className="pr-2 text-right">{it.discountPct ? `${it.discountPct} %` : "—"}</td>
+                                <td className="text-right">{eur.format(it.total)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        <dl className="grid grid-cols-3 gap-2 rounded-md bg-slate-50 p-2 tabular-nums" data-testid="invoice-sums">
+                          <div>
+                            <dt className="text-xs text-slate-500">{labels.net}</dt>
+                            <dd>{eur.format(offer.vat.reduce((s, v) => s + v.net, 0))}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500">{labels.vat}</dt>
+                            <dd>
+                              {offer.vat.map((v) => (
+                                <span key={v.rate} className="block">
+                                  {v.rate} %: {eur.format(v.vat)}
+                                </span>
+                              ))}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500">{labels.total}</dt>
+                            <dd className="font-semibold" data-testid="invoice-total">
+                              {eur.format(offer.total)}
+                            </dd>
+                          </div>
+                        </dl>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="grid gap-3 sm:grid-cols-[1fr_6rem_9rem]">
+                      <div className="space-y-1">
+                        <Label htmlFor="inv-desc">{labels.description}</Label>
+                        <Input id="inv-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="inv-qty">{labels.quantity}</Label>
+                        <Input id="inv-qty" type="number" min={1} max={999} value={qty} onChange={(e) => setQty(e.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="inv-unit">{labels.unitPrice}</Label>
+                        <Input id="inv-unit" value={unit} onChange={(e) => setUnit(e.target.value)} inputMode="decimal" />
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-600" data-testid="invoice-line">
+                      {quantity} × {description || "—"} · {eur.format(unitPrice)} = {eur.format(subtotal)}
+                      {discount ? ` − ${discount} % (${eur.format(discountAmount)})` : ""} = <strong>{eur.format(amount)}</strong>
+                    </p>
+                    <dl className="grid grid-cols-3 gap-2 rounded-md bg-slate-50 p-2 tabular-nums" data-testid="invoice-sums">
+                      <div>
+                        <dt className="text-xs text-slate-500">{labels.net}</dt>
+                        <dd>{eur.format(net)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-slate-500">
+                          {labels.vat} {rate} %
+                        </dt>
+                        <dd>{eur.format(Math.round((amount - net) * 100) / 100)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-slate-500">{labels.total}</dt>
+                        <dd className="font-semibold">{eur.format(amount)}</dd>
+                      </div>
+                    </dl>
+                    {!freeLine && draft.discountPct ? (
+                      <p className="text-xs text-slate-500">
+                        {labels.discount}: {draft.discountPct} %
+                      </p>
+                    ) : null}
+                  </>
+                )}
                 <p className="text-xs text-slate-500">
                   {labels.number}: {labels.numberAuto}
                 </p>
@@ -174,7 +245,7 @@ export function InvoiceDialog({
                   </p>
                 )}
                 <div className="flex gap-2">
-                  <Button type="button" onClick={create} disabled={pending}>
+                  <Button type="button" onClick={create} disabled={pending || (fromOffer && !offer?.items.length)}>
                     {labels.create}
                   </Button>
                   <Button type="button" variant="ghost" onClick={onClose}>

@@ -7,7 +7,9 @@ import type { MessageChannel } from "@/messaging/provider";
 import { marketingCallAllowed } from "@/modules/contacts/consent";
 import { contactName } from "@/modules/contacts/search";
 import { changeLeadStatusTx } from "@/modules/leads/status";
-import { computeOffer, offerText } from "@/modules/leads/offer";
+import { computeOffer, offerText, offerTextMulti } from "@/modules/leads/offer";
+import { listOfferItems, toOfferInputs } from "@/modules/leads/offer-items";
+import { invoiceLines } from "@/modules/invoices/lines";
 
 export type MessageError = "NOT_FOUND" | "NO_TARGET" | "DO_NOT_CALL" | "NO_CONSENT" | "NOT_CONFIGURED" | "SEND_FAILED" | "INVALID";
 
@@ -66,14 +68,13 @@ export async function draftMessage(contactId: string, kind: MessageKind, agentNa
     offer: "",
     offerShort: "",
   };
-  // Gewähltes Produkt des Leads mit Menge und Preis (gleiche Berechnung wie Rechnung)
-  if (c.product?.price) {
-    const o = offerText(
-      computeOffer({ productName: c.product.name, unitPrice: Number(c.product.price), quantity: c.productQty, discountPct: c.discountPct, vatRate: Number(c.product.vatRate) }),
-      locale,
-    );
+  // Angebot des Leads (alle Positionen mit Menge, Preis, Rabatt und Gesamtsumme — gleiche Berechnung wie Rechnung)
+  const items = await listOfferItems(c.id);
+  if (items.length) {
+    const o = offerTextMulti(toOfferInputs(items), locale);
     vars.offer = o.block;
     vars.offerShort = o.short;
+    vars.product = items.map((i) => i.productName).join(", ");
   }
   if (kind === "RECHNUNG") {
     const inv = invoiceId ? await prisma.invoice.findFirst({ where: { id: invoiceId, contactId: c.id } }) : null;
@@ -81,15 +82,21 @@ export async function draftMessage(contactId: string, kind: MessageKind, agentNa
     const seller = inv.seller as { name: string; iban: string; bic: string; bank: string };
     Object.assign(vars, {
       customerNo: String(c.customerNo),
-      invoiceLine: offerText(
-        computeOffer({
-          productName: inv.description,
-          unitPrice: inv.unitPrice ? Number(inv.unitPrice) : Number(inv.grossAmount),
-          quantity: inv.quantity,
-          discountPct: inv.unitPrice ? inv.discountPct : null,
-        }),
-        locale,
-      ).positions,
+      invoiceLine:
+        invoiceLines(inv).length > 1
+          ? offerTextMulti(
+              invoiceLines(inv).map((l) => ({ productName: l.description, unitPrice: l.unitPrice, quantity: l.quantity, discountPct: l.discountPct })),
+              locale,
+            ).positions
+          : offerText(
+              computeOffer({
+                productName: inv.description,
+                unitPrice: inv.unitPrice ? Number(inv.unitPrice) : Number(inv.grossAmount),
+                quantity: inv.quantity,
+                discountPct: inv.unitPrice ? inv.discountPct : null,
+              }),
+              locale,
+            ).positions,
       invoiceNumber: inv.number,
       invoiceDate: date.format(inv.issuedAt),
       description: inv.description,

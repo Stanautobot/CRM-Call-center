@@ -20,6 +20,7 @@ export async function exportContact(contactId: string, userId: string) {
       owner: { select: { name: true } },
       product: { select: { name: true } },
       orders: { orderBy: { orderedAt: "asc" } },
+      offerItems: { orderBy: { position: "asc" } },
       invoices: { orderBy: { issuedAt: "asc" } },
       activities: { orderBy: { createdAt: "asc" }, include: { user: { select: { name: true } } } },
     },
@@ -75,6 +76,7 @@ export async function exportContact(contactId: string, userId: string) {
     campaigns: c.campaignEntries.map((e) => ({ campaign: e.campaign.name, status: e.status, attempts: e.attempts })),
     orders: c.orders.map((o) => ({ number: o.number, date: o.orderedAt, product: o.productName, amount: o.amount.toString(), discountPct: o.discountPct, status: o.status, payment: o.paymentMethod })),
     invoices: c.invoices.map((i) => ({ number: i.number, date: i.issuedAt, description: i.description, gross: i.grossAmount.toString(), net: i.netAmount.toString(), vat: i.vatAmount.toString() })),
+    offer: c.offerItems.map((i) => ({ product: i.productName, quantity: i.quantity, unitPrice: i.unitPrice.toString(), discountPct: i.discountPct })),
     history: c.activities.map((a) => ({ at: a.createdAt, type: a.type, by: a.user?.name ?? null, delivery: a.delivery, subject: a.subject, text: a.body, data: a.data })),
   };
 }

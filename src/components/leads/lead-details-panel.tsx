@@ -5,6 +5,7 @@ import type { Dictionary } from "@/i18n/de";
 import type { LeadDetails, HistoryItem } from "@/modules/leads/details";
 import { leadDetailsAction } from "@/modules/leads/status-actions";
 import { formatPhone } from "@/lib/phone";
+import { OfferBuilder, type OfferProduct } from "./offer-builder";
 
 export type CardLabels = {
   card: Dictionary["card"];
@@ -39,7 +40,23 @@ function Field({ label, value }: { label: string; value: string | null | undefin
 }
 
 /** Aufklappbare Kundenkarte direkt unter der Tabellenzeile (lädt beim Öffnen). */
-export function LeadDetailsPanel({ contactId, locale, labels }: { contactId: string; locale: string; labels: CardLabels }) {
+export function LeadDetailsPanel({
+  contactId,
+  locale,
+  labels,
+  products,
+  onSendEmail,
+  onInvoice,
+  canEmail,
+}: {
+  contactId: string;
+  locale: string;
+  labels: CardLabels;
+  products: OfferProduct[];
+  onSendEmail?: () => void;
+  onInvoice?: () => void;
+  canEmail?: boolean;
+}) {
   const [d, setD] = useState<LeadDetails | null | undefined>(undefined);
   useEffect(() => {
     let alive = true;
@@ -90,61 +107,76 @@ export function LeadDetailsPanel({ contactId, locale, labels }: { contactId: str
 
   return (
     <div className="grid gap-4 bg-slate-50 p-4 text-sm lg:grid-cols-2" data-testid="lead-card">
-      <section className="rounded-md border border-slate-200 bg-white p-3">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">A · {L.personal}</h3>
-        <dl>
-          <Field label={L.customerNo} value={`#${d.personal.customerNo}`} />
-          <Field label={L.name} value={[d.personal.firstName, d.personal.lastName].filter(Boolean).join(" ")} />
-          <Field label={L.street} value={d.personal.street} />
-          <Field label={L.zip} value={d.personal.zip} />
-          <Field label={L.city} value={d.personal.city} />
-          <Field label={L.country} value={d.personal.country} />
-        </dl>
-      </section>
-      <section className="rounded-md border border-slate-200 bg-white p-3">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">B · {L.contactData}</h3>
-        <dl>
-          <Field label={L.phone} value={ph(d.contact.phone)} />
-          <Field label={L.phone2} value={ph(d.contact.phone2)} />
-          <Field label={L.email} value={d.contact.email} />
-          <Field label={L.whatsapp} value={ph(d.contact.whatsapp ?? d.contact.phone)} />
-        </dl>
-      </section>
-      <section className="rounded-md border border-slate-200 bg-white p-3 lg:col-span-2">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">C · {L.orders}</h3>
-        {d.orders.length === 0 ? (
-          <p className="text-slate-400">{L.noOrders}</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left" data-testid="card-orders">
-              <thead className="text-slate-500">
-                <tr>
-                  <th className="py-1 pr-3">{L.orderNo}</th>
-                  <th className="pr-3">{L.date}</th>
-                  <th className="pr-3">{L.product}</th>
-                  <th className="pr-3 text-right">{L.amount}</th>
-                  <th className="pr-3 text-right">{L.discount}</th>
-                  <th className="pr-3">{L.orderStatus}</th>
-                  <th>{L.payment}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {d.orders.map((o) => (
-                  <tr key={o.id}>
-                    <td className="py-1 pr-3 font-mono">{o.number}</td>
-                    <td className="pr-3">{day.format(new Date(o.orderedAt))}</td>
-                    <td className="pr-3">{o.product}</td>
-                    <td className="pr-3 text-right tabular-nums">{eur.format(o.amount)}</td>
-                    <td className="pr-3 text-right">{o.discountPct ? `${o.discountPct} %` : "—"}</td>
-                    <td className={`pr-3 ${o.status === "OVERDUE" ? "font-medium text-red-700" : ""}`}>{labels.orderStatus[o.status as keyof typeof labels.orderStatus]}</td>
-                    <td>{labels.payment[o.paymentMethod as keyof typeof labels.payment]}</td>
+      {/* links: Kundendaten (A–C) · rechts: Angebot */}
+      <div className="space-y-4" data-testid="card-left">
+        <section className="rounded-md border border-slate-200 bg-white p-3">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">A · {L.personal}</h3>
+          <dl>
+            <Field label={L.customerNo} value={`#${d.personal.customerNo}`} />
+            <Field label={L.name} value={[d.personal.firstName, d.personal.lastName].filter(Boolean).join(" ")} />
+            <Field label={L.street} value={d.personal.street} />
+            <Field label={L.zip} value={d.personal.zip} />
+            <Field label={L.city} value={d.personal.city} />
+            <Field label={L.country} value={d.personal.country} />
+          </dl>
+        </section>
+        <section className="rounded-md border border-slate-200 bg-white p-3">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">B · {L.contactData}</h3>
+          <dl>
+            <Field label={L.phone} value={ph(d.contact.phone)} />
+            <Field label={L.phone2} value={ph(d.contact.phone2)} />
+            <Field label={L.email} value={d.contact.email} />
+            <Field label={L.whatsapp} value={ph(d.contact.whatsapp ?? d.contact.phone)} />
+          </dl>
+        </section>
+        <section className="rounded-md border border-slate-200 bg-white p-3">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">C · {L.orders}</h3>
+          {d.orders.length === 0 ? (
+            <p className="text-slate-400">{L.noOrders}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left" data-testid="card-orders">
+                <thead className="text-slate-500">
+                  <tr>
+                    <th className="py-1 pr-3">{L.orderNo}</th>
+                    <th className="pr-3">{L.date}</th>
+                    <th className="pr-3">{L.product}</th>
+                    <th className="pr-3 text-right">{L.amount}</th>
+                    <th className="pr-3 text-right">{L.discount}</th>
+                    <th className="pr-3">{L.orderStatus}</th>
+                    <th>{L.payment}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                </thead>
+                <tbody className="divide-y">
+                  {d.orders.map((o) => (
+                    <tr key={o.id}>
+                      <td className="py-1 pr-3 font-mono">{o.number}</td>
+                      <td className="pr-3">{day.format(new Date(o.orderedAt))}</td>
+                      <td className="pr-3">{o.product}</td>
+                      <td className="pr-3 text-right tabular-nums">{eur.format(o.amount)}</td>
+                      <td className="pr-3 text-right">{o.discountPct ? `${o.discountPct} %` : "—"}</td>
+                      <td className={`pr-3 ${o.status === "OVERDUE" ? "font-medium text-red-700" : ""}`}>{labels.orderStatus[o.status as keyof typeof labels.orderStatus]}</td>
+                      <td>{labels.payment[o.paymentMethod as keyof typeof labels.payment]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+      <div data-testid="card-right">
+        <OfferBuilder
+          contactId={contactId}
+          initial={d.offer}
+          products={products}
+          locale={locale}
+          labels={L.offer}
+          onSendEmail={onSendEmail}
+          onInvoice={onInvoice}
+          canEmail={canEmail}
+        />
+      </div>
       <section className="rounded-md border border-slate-200 bg-white p-3 lg:col-span-2">
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">D · {L.history}</h3>
         {d.history.length === 0 ? (

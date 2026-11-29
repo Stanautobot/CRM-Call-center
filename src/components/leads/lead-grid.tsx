@@ -9,6 +9,7 @@ import { setLeadCommentAction, setLeadDiscountAction, setLeadProductAction, setL
 import { CallButton, type CallButtonLabels } from "@/components/calls/call-button";
 import { LeadStatusSelect } from "./lead-status-select";
 import { LeadDetailsPanel, type CardLabels } from "./lead-details-panel";
+import type { OfferProduct } from "./offer-builder";
 import { MessageDialog, type MessageKind } from "./message-dialog";
 import { ChatIcon, InvoiceIcon, MailIcon, SmsIcon } from "./icons";
 import { InvoiceDialog } from "./invoice-dialog";
@@ -25,6 +26,8 @@ export type LeadRow = {
   hasWhatsapp: boolean;
   productId: string | null;
   productQty: number;
+  /** Positionen im Angebot (Kundenkarte); Tabelle zeigt Position 1 und „+N“ */
+  offerCount: number;
   discountPct: number | null;
   comment: string | null;
   commentAt: string | null;
@@ -131,7 +134,7 @@ export function LeadGrid({
   labels,
 }: {
   rows: LeadRow[];
-  products: { id: string; name: string }[];
+  products: OfferProduct[];
   headers: SortHeader[];
   showOwner: boolean;
   locale: string;
@@ -237,6 +240,17 @@ export function LeadGrid({
                         </option>
                       ))}
                     </select>
+                    {r.offerCount > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => toggle(r.id)}
+                        className="ml-1 rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-800 hover:bg-sky-200"
+                        title={L.moreItems}
+                        data-testid="offer-more"
+                      >
+                        +{r.offerCount - 1}
+                      </button>
+                    )}
                   </td>
                   <td className="px-2 py-2">
                     <select
@@ -298,7 +312,15 @@ export function LeadGrid({
                 {open === r.id && (
                   <tr className="border-t border-sky-200">
                     <td colSpan={cols} className="p-0">
-                      <LeadDetailsPanel contactId={r.id} locale={locale} labels={labels.card} />
+                      <LeadDetailsPanel
+                        contactId={r.id}
+                        locale={locale}
+                        labels={labels.card}
+                        products={products}
+                        canEmail={r.hasEmail}
+                        onSendEmail={() => setDialog({ contactId: r.id, kind: "EMAIL" })}
+                        onInvoice={() => setInvoiceFor(r.id)}
+                      />
                       <p className="bg-slate-50 px-4 pb-3 text-right text-xs">
                         <Link href={`/contacts/${r.id}`} className="underline">
                           {L.fullCard} →

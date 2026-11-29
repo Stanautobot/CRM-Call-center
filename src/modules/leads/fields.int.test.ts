@@ -17,8 +17,8 @@ describe("Lead-Felder, Historie, Sortierung (DB)", () => {
   });
 
   it("Produkt, Rabatt, Kommentar: gespeichert, „letzte Aktion“ aktualisiert, Historie mit Bearbeiter", async () => {
-    const p1 = await prisma.product.create({ data: { name: "Ökostrom Basis" } });
-    const p2 = await prisma.product.create({ data: { name: "Gas Komfort" } });
+    const p1 = await prisma.product.create({ data: { name: "Ökostrom Basis", price: 30 } });
+    const p2 = await prisma.product.create({ data: { name: "Gas Komfort", price: 40 } });
     const t = (m: number) => new Date(Date.UTC(2026, 10, 30, 9, m));
     expect(await setLeadProduct(agentId, contactId, p1.id, t(0))).toEqual({ ok: true });
     expect(await setLeadProduct(agentId, contactId, p2.id, t(1))).toEqual({ ok: true }); // ändern
@@ -35,7 +35,7 @@ describe("Lead-Felder, Historie, Sortierung (DB)", () => {
     expect(acts.every((a) => a.userId === agentId)).toBe(true);
 
     // inaktives Produkt nicht wählbar; unverändert = kein neuer Eintrag
-    const old = await prisma.product.create({ data: { name: "Alt", active: false } });
+    const old = await prisma.product.create({ data: { name: "Alt", active: false, price: 5 } });
     expect(await setLeadProduct(agentId, contactId, old.id)).toEqual({ ok: false, error: "INVALID" });
     await setLeadDiscount(agentId, contactId, 3);
     expect(await prisma.activity.count({ where: { contactId } })).toBe(4);
@@ -74,7 +74,7 @@ describe("Lead-Felder, Historie, Sortierung (DB)", () => {
   });
 
   it("Menge 1–10: gespeichert, Historie „1 × X → 3 × X“, ungültig abgelehnt", async () => {
-    const p = await prisma.product.create({ data: { name: "Magnesium 400 mg" } });
+    const p = await prisma.product.create({ data: { name: "Magnesium 400 mg", price: 12.9 } });
     await setLeadProduct(agentId, contactId, p.id);
     expect(await setLeadQuantity(agentId, contactId, 3)).toEqual({ ok: true });
     expect(await setLeadQuantity(agentId, contactId, 11)).toEqual({ ok: false, error: "INVALID" });

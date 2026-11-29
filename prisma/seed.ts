@@ -22,6 +22,7 @@ async function wipe() {
     prisma.invoice.deleteMany(),
     prisma.order.deleteMany(),
     prisma.ticketEvent.deleteMany(),
+    prisma.offerItem.deleteMany(),
     prisma.call.deleteMany(),
     prisma.task.deleteMany(),
     prisma.deal.deleteMany(),
@@ -367,6 +368,16 @@ async function main() {
         leadCommentById: comments[i % comments.length] ? agents[i % agents.length].id : null,
       },
     });
+    // Angebot: Position 1 = Produkt oben (gespiegelt), jeder 5. Lead hat eine zweite Position
+    if (product?.price) {
+      await prisma.offerItem.create({
+        data: { contactId: c.id, productId: product.id, productName: product.name, unitPrice: product.price, vatRate: product.vatRate, quantity: 1 + (i % 3), discountPct: i % 2 === 0 ? 1 + (i % 5) : null, position: 1 },
+      });
+      const extra = products[(i + 3) % products.length];
+      if (i % 5 === 0 && extra.price && extra.id !== product.id) {
+        await prisma.offerItem.create({ data: { contactId: c.id, productId: extra.id, productName: extra.name, unitPrice: extra.price, vatRate: extra.vatRate, quantity: 1, position: 2 } });
+      }
+    }
     // Bestandskunden (die ersten 50) haben 0–3 Bestellungen
     if (i < 50) {
       for (let k = 0; k < i % 4; k++) {

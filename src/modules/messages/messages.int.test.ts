@@ -5,6 +5,7 @@ import { resetDb, makeAgent, makeContact } from "@/test/db";
 import { setMessagingForTests } from "@/messaging";
 import { smtpProvider } from "@/messaging/smtp";
 import { confirmHandoff, draftMessage, prepareHandoff, sendMessage } from "./service";
+import { addOfferItem } from "@/modules/leads/offer-items";
 
 describe("Nachrichten: echter Versand, Übergabe, kein vorgetäuschter Erfolg (DB)", () => {
   let agentId: string;
@@ -78,12 +79,19 @@ describe("Nachrichten: echter Versand, Übergabe, kein vorgetäuschter Erfolg (D
     const empty = await draftMessage(contactId, "EMAIL", "Jonas");
     expect(empty?.body).not.toMatch(/\n{3,}|\{|×/);
     const p = await prisma.product.create({ data: { name: "Omega-3 Fischöl 120 Kapseln", price: 29.9, vatRate: 7 } });
-    await prisma.contact.update({ where: { id: contactId }, data: { productId: p.id, productQty: 2, discountPct: 3 } });
+    await addOfferItem(agentId, contactId, p.id, { quantity: 2, discountPct: 3 });
     const nb = (s?: string) => (s ?? "").replace(/\u00a0/g, " ");
     const email = nb((await draftMessage(contactId, "EMAIL", "Jonas"))?.body);
     expect(email).toContain("2 × Omega-3 Fischöl 120 Kapseln à 29,90 €\nabzgl. 3 % Rabatt: −1,79 €\nGesamtpreis: 58,01 € (inkl. 7 % USt.)");
     expect(nb((await draftMessage(contactId, "WHATSAPP", "Jonas"))?.body)).toContain("2 × Omega-3 Fischöl 120 Kapseln à 29,90 €");
     expect(nb((await draftMessage(contactId, "SMS", "Jonas"))?.body)).toContain("Ihr Angebot: 2 × Omega-3 Fischöl 120 Kapseln für 58,01 €.");
+
+    // zweite Position (19 %) → alle Positionen und Gesamtsumme mit USt. je Satz
+    const q = await prisma.product.create({ data: { name: "Shaker 500 ml", price: 9.9, vatRate: 19 } });
+    await addOfferItem(agentId, contactId, q.id);
+    const multi = nb((await draftMessage(contactId, "EMAIL", "Jonas"))?.body);
+    expect(multi).toContain("2 × Omega-3 Fischöl 120 Kapseln à 29,90 € (abzgl. 3 % Rabatt) = 58,01 €\n1 × Shaker 500 ml à 9,90 € = 9,90 €\nGesamtpreis: 67,91 € (inkl. 7 % USt., inkl. 19 % USt.)");
+    expect(nb((await draftMessage(contactId, "SMS", "Jonas"))?.body)).toContain("Ihr Angebot: 2 × Omega-3 Fischöl 120 Kapseln, 1 × Shaker 500 ml – gesamt 67,91 €.");
   });
 
   it("Mahnung nennt die Bestellposition mit Menge und Einzelpreis", async () => {

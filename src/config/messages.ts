@@ -45,8 +45,8 @@ export const MESSAGE_TEMPLATES: Record<Locale, Record<MessageKind, Tpl>> = {
 export const DISCOUNT_OPTIONS = [1, 2, 3, 4, 5] as const;
 
 /** Bausteine für Angebotstexte (Menge × Preis) je Sprache. */
-export const OFFER_TEXT: Record<Locale, { each: string; discount: string; total: string; vat: string; short: string }> = {
-  de: { each: "à", discount: "abzgl. {pct} % Rabatt", total: "Gesamtpreis", vat: "inkl. {vat} % USt.", short: "Ihr Angebot: {qty} × {product} für {total}." },
-  ru: { each: "по", discount: "скидка {pct} %", total: "Итого", vat: "вкл. НДС {vat} %", short: "Ваше предложение: {qty} × {product} за {total}." },
-  en: { each: "at", discount: "less {pct}% discount", total: "Total", vat: "incl. {vat}% VAT", short: "Your offer: {qty} × {product} for {total}." },
+export const OFFER_TEXT: Record<Locale, { each: string; discount: string; total: string; vat: string; short: string; shortMany: string; items: string }> = {
+  de: { each: "à", discount: "abzgl. {pct} % Rabatt", total: "Gesamtpreis", vat: "inkl. {vat} % USt.", short: "Ihr Angebot: {qty} × {product} für {total}.", shortMany: "Ihr Angebot: {list} – gesamt {total}.", items: "Artikel" },
+  ru: { each: "по", discount: "скидка {pct} %", total: "Итого", vat: "вкл. НДС {vat} %", short: "Ваше предложение: {qty} × {product} за {total}.", shortMany: "Ваше предложение: {list} — итого {total}.", items: "товаров" },
+  en: { each: "at", discount: "less {pct}% discount", total: "Total", vat: "incl. {vat}% VAT", short: "Your offer: {qty} × {product} for {total}.", shortMany: "Your offer: {list} – total {total}.", items: "items" },
 };

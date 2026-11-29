@@ -44,8 +44,8 @@ test("Rechnung erstellen: Bankdaten, Hinweis auf fehlende Pflichtangaben, Nummer
   await expect(dlg.getByTestId("invoice-bank")).toContainText("IBAN 123456789123456");
   await expect(dlg.getByTestId("invoice-bank")).toContainText("SWIFT XXXBSCD233");
   await expect(dlg.getByTestId("invoice-problems")).toContainText("IBAN");
-  // Grundlage: erste Bestellung → Betrag übernommen
-  await dlg.getByLabel("Grundlage").selectOption({ index: 1 });
+  // Grundlage: erste Bestellung → Betrag übernommen (0 = Angebot, 1 = freie Position)
+  await dlg.getByLabel("Grundlage").selectOption({ index: 2 });
   await expect(dlg.getByLabel("Einzelpreis (brutto, €)")).not.toHaveValue("");
   await expect(dlg.getByTestId("invoice-line")).toContainText("×");
   await dlg.getByRole("button", { name: "Rechnung erstellen" }).click();
@@ -59,6 +59,7 @@ test("Rechnung erstellen: Bankdaten, Hinweis auf fehlende Pflichtangaben, Nummer
 
   // zweite Rechnung desselben Tages
   await page.locator(`tr[data-lead="${c.id}"]`).getByRole("button", { name: "Rechnung", exact: true }).click();
+  await page.getByTestId("invoice-dialog").getByLabel("Grundlage").selectOption("Freie Position");
   await page.getByTestId("invoice-dialog").getByLabel("Leistung").fill("Beratung vor Ort");
   // Produkt des Leads = Nahrungsergänzungsmittel → 7 % USt.
   await page.getByTestId("invoice-dialog").getByLabel("Menge").fill("1");
@@ -138,4 +139,65 @@ test("Status „Bestellung“ steht zuletzt, ist grün und hat eine eigene Kache
   const chips = page.getByTestId("status-filter").getByRole("link");
   await expect(chips.last()).toContainText("Bestellung");
   await expect(chips.last()).toHaveClass(/green/);
+});
+
+test("Kundenkarte: links A–C, rechts Angebot — Produkt wählen, „+“, Menge/Rabatt, Gesamtsumme; Tabelle zeigt +1; Rechnung mit allen Positionen", async ({ page }) => {
+  const lead = await db.contact.findFirstOrThrow({ where: { owner: { email: "agent3@demo.local" }, offerItems: { none: {} }, email: { not: null } } });
+  const [a, b] = await Promise.all([db.product.findFirstOrThrow({ where: { sku: "NEM-001" } }), db.product.findFirstOrThrow({ where: { sku: "NEM-002" } })]);
+  await login(page, "agent3@demo.local");
+  await page.goto(`/agent/leads?q=${lead.customerNo}`);
+  const row = page.locator(`tr[data-lead="${lead.id}"]`);
+  await row.getByTestId("lead-name").click();
+  const card = page.getByTestId("lead-card");
+  // Aufteilung
+  const left = card.getByTestId("card-left");
+  for (const h of ["A · Persönliche Daten", "B · Kontaktdaten", "C · Bestellhistorie"]) await expect(left).toContainText(h);
+  const offer = card.getByTestId("card-right").getByTestId("offer-builder");
+  await expect(offer.getByTestId("offer-empty")).toBeVisible();
+  const leftBox = (await left.boundingBox())!;
+  const rightBox = (await offer.boundingBox())!;
+  expect(rightBox.x).toBeGreaterThan(leftBox.x + leftBox.width - 1);
+
+  // Produkt wählen → „+“ (zweimal dasselbe = Menge 2), zweites Produkt, Rabatt
+  await offer.getByTestId("offer-product").selectOption(a.id);
+  await offer.getByTestId("offer-add").click();
+  await expect(offer.getByTestId("offer-items").locator("tr[data-offer-item]")).toHaveCount(1);
+  await offer.getByTestId("offer-add").click();
+  await expect(offer.getByTestId("offer-qty").first()).toHaveValue("2");
+  await offer.getByTestId("offer-product").selectOption(b.id);
+  await offer.getByTestId("offer-add").click();
+  await expect(offer.getByTestId("offer-items").locator("tr[data-offer-item]")).toHaveCount(2);
+  await offer.getByTestId("offer-discount").nth(1).selectOption("5");
+  await expect(offer.getByTestId("offer-discount-total")).toBeVisible();
+
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  const pa = Number(a.price), pb = Number(b.price);
+  const total = r2(r2(pa * 2) + r2(pb - r2((pb * 5) / 100)));
+  const fmt = (x: number) => new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(x);
+  await expect(offer.getByTestId("offer-total")).toHaveText(fmt(total));
+
+  // Tabelle: Position 1 in den Spalten, „+1“ für weitere
+  await expect(row.getByTestId("lead-product")).toHaveValue(a.id);
+  await expect(row.getByTestId("lead-qty")).toHaveValue("2");
+  await expect(row.getByTestId("offer-more")).toHaveText("+1");
+
+  // Rechnung aus der Karte: alle Positionen, gleiche Summe
+  await offer.getByTestId("offer-invoice").click();
+  const dlg = page.getByTestId("invoice-dialog");
+  await expect(dlg.getByTestId("invoice-lines").locator("tbody tr")).toHaveCount(2);
+  await expect(dlg.getByTestId("invoice-total")).toHaveText(fmt(total));
+  await dlg.getByRole("button", { name: "Rechnung erstellen" }).click();
+  const number = (await dlg.getByTestId("invoice-number").textContent())!;
+  const inv = await db.invoice.findUniqueOrThrow({ where: { number } });
+  expect(Number(inv.grossAmount)).toBe(total);
+  expect((inv.lines as unknown[]).length).toBe(2);
+  await page.goto(`/invoices/${inv.id}`);
+  await expect(page.getByTestId("page-line")).toHaveCount(2);
+
+  // Position entfernen → Summe neu
+  await page.goto(`/agent/leads?q=${lead.customerNo}`);
+  await page.locator(`tr[data-lead="${lead.id}"]`).getByTestId("lead-name").click();
+  await page.getByTestId("offer-remove").last().click();
+  await expect(page.getByTestId("offer-total")).toHaveText(fmt(r2(pa * 2)));
+  await expect(page.locator(`tr[data-lead="${lead.id}"]`).getByTestId("offer-more")).toHaveCount(0);
 });

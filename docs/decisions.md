@@ -174,6 +174,16 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - **Tabelle `Call` bleibt** (leer) — für den späteren Import des Fonial-Anrufjournals (Phase 6). Bis dahin zeigt das Dashboard bei den Anrufkennzahlen (AHT, FCR, Erreichbarkeit, Konversion, Anrufe/Std.) „—“ mit Hinweis auf die Quelle. Ticket-, Lead- und Kampagnenkennzahlen funktionieren weiter.
 - DSGVO: „Anruf gestartet“ ist personenbezogen (wer hat wann welche Nummer gewählt) — in Auskunft enthalten, bei Löschung mitgelöscht, wie alle Aktivitäten.
 
+## Angebot in der Kundenkarte (2026-11-29)
+
+- **Aufbau der Karte** (Lead-Tabelle → Name klicken): links A · Persönliche Daten, B · Kontaktdaten, C · Bestellhistorie; rechts **Angebot für den Kunden**; darunter über die ganze Breite D · Kundenhistorie.
+- **Angebot:** Produkt wählen → „+“ fügt eine Position hinzu (dasselbe Produkt erneut → Menge +1). Je Position Menge 1–10 und Rabatt 1–5 %, Entfernen mit „×“. Unten Zwischensumme, Rabatt gesamt, **Gesamtsumme** und enthaltene USt. je Satz (7 % / 19 %). Alle Beträge rechnet der Server (`computeOfferTotal`), der Browser zeigt sie nur an. Produkte ohne Preis sind nicht wählbar. Höchstens 20 Positionen.
+- **Datenmodell:** neue Tabelle `OfferItem` (Momentaufnahme von Name, Einzelpreis und USt.-Satz beim Hinzufügen — spätere Preisänderungen im Katalog ändern ein laufendes Angebot nicht). Position 1 wird in `Contact.productId/productQty/discountPct` gespiegelt: Die Spalten Produkt/Menge/Rabatt der Lead-Tabelle bearbeiten genau diese Position, Filter und Sortierung bleiben unverändert. Weitere Positionen zeigt die Tabelle als „+N“. Einzige Stelle, die Positionen schreibt: `src/modules/leads/offer-items.ts`. Migration übernimmt das bisherige Produkt jedes Leads als Position 1.
+- **Nachrichten:** `{offer}` (E-Mail/WhatsApp) listet alle Positionen mit Menge, Einzelpreis, Rabatt und Betrag plus Gesamtpreis; `{offerShort}` (SMS) „2 × A, 1 × B – gesamt …“. Bei einer Position bleibt der Text wie bisher.
+- **Rechnung:** Grundlage „Angebot des Leads (alle Positionen)“ (Standard, nur Anzeige — bearbeitet wird in der Karte), eine Bestellung oder „Freie Position“. Rechnung aus dem Angebot speichert die Positionen als Momentaufnahme (`Invoice.lines`) mit USt. je Position; die Druckansicht zeigt alle Positionen und die USt. **je Steuersatz** (§ 14 Abs. 4 Nr. 8 UStG). Ältere Rechnungen mit einer Position werden unverändert angezeigt.
+- Jede Änderung (hinzufügen, Menge, Rabatt, entfernen) steht mit Bearbeiter in der Kundenhistorie und setzt „Letzte Aktion“.
+- DSGVO: Angebot ist Teil der Auskunft; bei Löschung des Kontakts wird es mitgelöscht.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

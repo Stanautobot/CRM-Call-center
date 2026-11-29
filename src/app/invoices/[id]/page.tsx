@@ -4,6 +4,7 @@ import { getDictionary } from "@/i18n";
 import { audit } from "@/lib/audit";
 import { getInvoice } from "@/modules/invoices/service";
 import { invoiceProblems, type Seller } from "@/config/invoice";
+import { invoiceLines, vatBreakdown } from "@/modules/invoices/lines";
 import { PrintButton } from "./print-button";
 
 type Recipient = { customerNo?: number; name: string; street?: string | null; zip?: string | null; city?: string | null; country?: string | null };
@@ -18,6 +19,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const s = inv.seller as Seller;
   const r = inv.recipient as Recipient;
   const P = t.invoice.page;
+  const lines = invoiceLines(inv);
+  const vats = vatBreakdown(lines);
   const eur = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Europe/Berlin" }).format(inv.issuedAt);
   const problems = invoiceProblems(s);
@@ -90,18 +93,23 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             </tr>
           </thead>
           <tbody>
-            <tr className="border-b border-slate-200">
-              <td className="py-2 align-top">1</td>
-              <td className="py-2">{inv.description}</td>
-              <td className="py-2 text-right" data-testid="page-qty">
-                {inv.quantity}
-              </td>
-              <td className="py-2 text-right tabular-nums" data-testid="page-unit">
-                {eur.format(inv.unitPrice ? Number(inv.unitPrice) : Number(inv.grossAmount))}
-              </td>
-              <td className="py-2 text-right">{inv.unitPrice && inv.discountPct ? `${inv.discountPct} %` : "—"}</td>
-              <td className="py-2 text-right tabular-nums">{eur.format(Number(inv.grossAmount))}</td>
-            </tr>
+            {lines.map((l, k) => (
+              <tr key={k} className="border-b border-slate-200" data-testid="page-line">
+                <td className="py-2 align-top">{k + 1}</td>
+                <td className="py-2">
+                  {l.description}
+                  {vats.length > 1 && <span className="ml-1 text-xs text-slate-500">({l.vatRate} %)</span>}
+                </td>
+                <td className="py-2 text-right" data-testid="page-qty">
+                  {l.quantity}
+                </td>
+                <td className="py-2 text-right tabular-nums" data-testid="page-unit">
+                  {eur.format(l.unitPrice)}
+                </td>
+                <td className="py-2 text-right">{l.discountPct ? `${l.discountPct} %` : "—"}</td>
+                <td className="py-2 text-right tabular-nums">{eur.format(l.gross)}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
         <dl className="mb-10 ml-auto w-72 space-y-1 tabular-nums" data-testid="page-sums">
@@ -109,12 +117,14 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             <dt>{t.invoice.net}</dt>
             <dd>{eur.format(Number(inv.netAmount))}</dd>
           </div>
-          <div className="flex justify-between">
-            <dt>
-              {t.invoice.vat} {Number(inv.vatRate)} %
-            </dt>
-            <dd>{eur.format(Number(inv.vatAmount))}</dd>
-          </div>
+          {vats.map((v) => (
+            <div key={v.rate} className="flex justify-between">
+              <dt>
+                {t.invoice.vat} {v.rate} %{vats.length > 1 ? ` (${t.invoice.net} ${eur.format(v.net)})` : ""}
+              </dt>
+              <dd>{eur.format(v.vat)}</dd>
+            </div>
+          ))}
           <div className="flex justify-between border-t border-slate-400 pt-1 font-semibold">
             <dt>{t.invoice.total}</dt>
             <dd>{eur.format(Number(inv.grossAmount))}</dd>
