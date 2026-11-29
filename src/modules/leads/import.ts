@@ -10,6 +10,8 @@ export type ImportOptions = {
   sourceRef: string; // Dateiname / Partnername
   campaignId?: string | null;
   isB2C?: boolean;
+  /** neue Leads reihum diesen Operatoren zuweisen (leer = nicht zugewiesen) */
+  owners?: string[];
 };
 
 export type ImportReport = {
@@ -20,6 +22,8 @@ export type ImportReport = {
   consents: number;
   errors: RowError[]; // nicht importiert
   warnings: RowError[]; // importiert, aber mit Hinweis
+  /** neu angelegte Leads je Operator (userId → Anzahl; "" = nicht zugewiesen) */
+  assigned: Record<string, number>;
 };
 
 /** Vorschau ohne Schreiben: wie würde jede Zeile behandelt? */
@@ -41,7 +45,9 @@ export function validateSheet(sheet: Sheet, mapping: Mapping) {
 
 export async function importLeads(sheet: Sheet, mapping: Mapping, opt: ImportOptions): Promise<ImportReport> {
   const { leads, errors } = validateSheet(sheet, mapping);
-  const report: ImportReport = { total: sheet.rows.length, created: 0, existing: 0, addedToCampaign: 0, consents: 0, errors, warnings: [] };
+  const report: ImportReport = { total: sheet.rows.length, created: 0, existing: 0, addedToCampaign: 0, consents: 0, errors, warnings: [], assigned: {} };
+  const owners = opt.owners ?? [];
+  let turn = 0;
 
   const existingPhones = new Map(
     (await prisma.phone.findMany({ where: { e164: { in: leads.flatMap((l) => l.phones.map((p) => p.e164)) } } })).map((p) => [p.e164, p.contactId]),
@@ -71,6 +77,10 @@ export async function importLeads(sheet: Sheet, mapping: Mapping, opt: ImportOpt
               email: l.email,
               locale: l.locale,
               notes: l.notes,
+              street: l.street,
+              zip: l.zip,
+              city: l.city,
+              owner: owners.length ? { connect: { id: owners[turn++ % owners.length] } } : undefined,
               isB2C: opt.isB2C ?? true,
               source: opt.source,
               sourceRef: opt.sourceRef,
@@ -83,6 +93,7 @@ export async function importLeads(sheet: Sheet, mapping: Mapping, opt: ImportOpt
           });
           contactId = c.id;
           report.created++;
+          report.assigned[c.ownerId ?? ""] = (report.assigned[c.ownerId ?? ""] ?? 0) + 1;
           if (l.consent) report.consents++;
           l.phones.forEach((p) => existingPhones.set(p.e164, c.id));
         }

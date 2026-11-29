@@ -16,7 +16,7 @@ export function AgentHeader({
   t: Dictionary;
   name: string;
   status: AgentStatus;
-  active: "home" | "leads" | "invoices" | "shipping";
+  active: "home" | "leads" | "invoices" | "shipping" | "pool-operator" | "pool-email" | "pool-website" | "products";
   role: Role;
 }) {
   const lead = role !== "AGENT"; // Supervisor/Admin: Startseite = Team-Dashboard, zusätzlich Reiter „Rechnungen“
@@ -27,6 +27,15 @@ export function AgentHeader({
       ? [
           { key: "invoices", href: "/agent/invoices", label: t.home.tabs.invoices },
           { key: "shipping", href: "/agent/shipping", label: t.home.tabs.shipping },
+        ]
+      : []),
+    // nur Administrator: neue Leads verteilen, Produkte
+    ...(role === "ADMIN"
+      ? [
+          { key: "pool-operator", href: "/agent/pool/operator", label: t.home.tabs.poolOperator },
+          { key: "pool-email", href: "/agent/pool/email", label: t.home.tabs.poolEmail },
+          { key: "pool-website", href: "/agent/pool/website", label: t.home.tabs.poolWebsite },
+          { key: "products", href: "/agent/products", label: t.home.tabs.products },
         ]
       : []),
   ];

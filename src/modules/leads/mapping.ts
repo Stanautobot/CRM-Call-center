@@ -14,6 +14,9 @@ export const LEAD_FIELDS = [
   "consentSource",
   "consentProof",
   "notes",
+  "street",
+  "zip",
+  "city",
 ] as const;
 export type LeadField = (typeof LEAD_FIELDS)[number];
 /** Spaltenindex → Feld (oder "" = ignorieren) */
@@ -43,6 +46,9 @@ const SYNONYMS: Record<LeadField, string[]> = {
   consentSource: ["einwilligungsquelle", "quelleeinwilligung", "consentsource", "источниксогласия"],
   consentProof: ["nachweis", "doiid", "optinid", "proof", "доказательство"],
   notes: ["notiz", "notizen", "bemerkung", "kommentar", "notes", "note", "comment", "примечание", "комментарий"],
+  street: ["strasse", "strassehausnummer", "adresse", "anschrift", "street", "address", "улица", "адрес"],
+  zip: ["plz", "postleitzahl", "zip", "zipcode", "postcode", "индекс"],
+  city: ["ort", "stadt", "wohnort", "city", "town", "город"],
 };
 
 export function guessMapping(headers: string[]): Mapping {
@@ -96,6 +102,9 @@ export type LeadRow = {
   locale: "de" | "ru" | "en";
   consent: { grantedAt: Date; source: string | null; proof: string | null } | null;
   notes: string | null;
+  street: string | null;
+  zip: string | null;
+  city: string | null;
   warnings: RowIssue[];
 };
 export type RowIssue = "NO_VALID_PHONE" | "INVALID_PHONE2" | "INVALID_EMAIL" | "CONSENT_WITHOUT_DATE" | "NO_NAME";
@@ -153,6 +162,9 @@ export function toLead(cells: string[], mapping: Mapping, rowNumber: number): { 
       locale: LOCALES[get("locale").toLowerCase()] ?? "de",
       consent,
       notes: get("notes") || null,
+      street: get("street") || null,
+      zip: get("zip") || null,
+      city: get("city") || null,
       warnings,
     },
   };

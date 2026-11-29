@@ -1,0 +1,295 @@
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { Dictionary } from "@/i18n/de";
+import { assignLeadsAction, createInboundLeadAction, previewLeadImportAction, runLeadImportAction } from "@/modules/leads/pool-actions";
+import { Button } from "@/components/ui/button";
+import { Input, Label } from "@/components/ui/input";
+import { cn } from "@/lib/cn";
+
+type P = Dictionary["pool"];
+type Op = { id: string; name: string };
+type Row = { id: string; customerNo: number; name: string; phone: string | null; email: string | null; source: string; sourceRef: string | null; createdAt: string; owner: string | null; notes: string | null };
+
+/** Operatoren wählen: einer = alle an ihn, mehrere = reihum gleichmäßig. */
+function OwnerPicker({ operators, value, onChange, labels }: { operators: Op[]; value: string[]; onChange: (v: string[]) => void; labels: P }) {
+  return (
+    <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="owner-picker">
+      <legend className="sr-only">{labels.operators}</legend>
+      {operators.map((o) => (
+        <label key={o.id} className="inline-flex items-center gap-1">
+          <input type="checkbox" checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />
+          {o.name}
+        </label>
+      ))}
+      <button type="button" className="text-xs underline" onClick={() => onChange(value.length === operators.length ? [] : operators.map((o) => o.id))}>
+        {value.length === operators.length ? labels.none : labels.all}
+      </button>
+    </fieldset>
+  );
+}
+
+/** Liste neuer Leads mit Auswahl → Operator(en) zuweisen. */
+export function PoolTable({ rows, operators, labels, locale }: { rows: Row[]; operators: Op[]; labels: P; locale: string }) {
+  const router = useRouter();
+  const [sel, setSel] = useState<string[]>([]);
+  const [owners, setOwners] = useState<string[]>([]);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const dt = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" });
+  const all = rows.length > 0 && sel.length === rows.length;
+  const assign = () =>
+    start(async () => {
+      const r = await assignLeadsAction(sel, owners);
+      if (r.ok) {
+        setMsg(labels.assigned.replace("{n}", String(sel.length)));
+        setSel([]);
+      } else setMsg(labels.assignError);
+      router.refresh();
+    });
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white p-2" data-testid="assign-bar">
+        <span className="text-sm font-medium">{labels.selected.replace("{n}", String(sel.length))}</span>
+        <span className="text-sm text-slate-500">→</span>
+        <OwnerPicker operators={operators} value={owners} onChange={setOwners} labels={labels} />
+        <Button type="button" onClick={assign} disabled={pending || sel.length === 0 || owners.length === 0} data-testid="assign">
+          {owners.length > 1 ? labels.distribute : labels.assign}
+        </Button>
+        {msg && (
+          <span role="status" className="text-sm text-green-700" data-testid="assign-result">
+            {msg}
+          </span>
+        )}
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <table className="w-full text-left text-sm" data-testid="pool-table">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
+            <tr>
+              <th className="w-8 px-3 py-2">
+                <input type="checkbox" checked={all} onChange={(e) => setSel(e.target.checked ? rows.map((r) => r.id) : [])} aria-label={labels.selectAll} data-testid="select-all" />
+              </th>
+              <th className="px-2">{labels.lead}</th>
+              <th className="px-2">{labels.contact}</th>
+              <th className="px-2">{labels.source}</th>
+              <th className="px-2">{labels.received}</th>
+              <th className="px-2">{labels.message}</th>
+              <th className="px-2">{labels.owner}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-3 py-6 text-center text-slate-400">
+                  {labels.empty}
+                </td>
+              </tr>
+            )}
+            {rows.map((r) => (
+              <tr key={r.id} data-lead={r.id} className={cn(sel.includes(r.id) && "bg-sky-50")}>
+                <td className="px-3 py-2">
+                  <input type="checkbox" checked={sel.includes(r.id)} onChange={(e) => setSel(e.target.checked ? [...sel, r.id] : sel.filter((x) => x !== r.id))} aria-label={r.name} data-testid="select-lead" />
+                </td>
+                <td className="px-2">
+                  <a href={`/agent/leads?q=${r.customerNo}&open=${r.id}`} className="hover:underline">
+                    <span className="mr-1 font-mono text-xs text-slate-500">#{r.customerNo}</span>
+                    {r.name}
+                  </a>
+                </td>
+                <td className="px-2 text-xs">
+                  {r.phone && <span className="block font-mono">{r.phone}</span>}
+                  {r.email && <span className="block">{r.email}</span>}
+                </td>
+                <td className="px-2 text-xs text-slate-600">
+                  {r.source}
+                  {r.sourceRef && <span className="block text-slate-400">{r.sourceRef}</span>}
+                </td>
+                <td className="whitespace-nowrap px-2 text-xs">{dt.format(new Date(r.createdAt))}</td>
+                <td className="max-w-[16rem] truncate px-2 text-xs text-slate-600" title={r.notes ?? ""}>
+                  {r.notes ?? "—"}
+                </td>
+                <td className="px-2 text-xs">{r.owner ?? <span className="font-medium text-amber-700">{labels.unassigned}</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+type Preview = Extract<Awaited<ReturnType<typeof previewLeadImportAction>>, { ok: true }>;
+
+/** Excel-Import im Einheitsformat: Datei → Vorschau → Operatoren wählen → importieren. */
+export function LeadImport({ operators, labels, fieldNames }: { operators: Op[]; labels: P; fieldNames: Record<string, string> }) {
+  const router = useRouter();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [owners, setOwners] = useState<string[]>([]);
+  const [result, setResult] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const fd = () => {
+    const f = new FormData();
+    const file = fileRef.current?.files?.[0];
+    if (file) f.set("file", file);
+    f.set("owners", JSON.stringify(owners));
+    return f;
+  };
+  return (
+    <details className="mb-4 rounded-lg border border-slate-200 bg-white p-3" data-testid="lead-import" open>
+      <summary className="cursor-pointer text-sm font-medium">📥 {labels.importTitle}</summary>
+      <p className="mt-2 text-xs text-slate-500">
+        {labels.importHint}{" "}
+        <a href="/api/leads/template" className="font-medium underline" data-testid="template-download">
+          ⬇ {labels.template}
+        </a>
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".xlsx,.csv"
+          aria-label={labels.file}
+          className="text-sm"
+          data-testid="import-file"
+          onChange={() => {
+            setPreview(null);
+            setResult(null);
+          }}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          data-testid="import-preview"
+          onClick={() =>
+            start(async () => {
+              setError(null);
+              const r = await previewLeadImportAction(fd());
+              if (!r.ok) return setError(labels.errors[String(r.error) as keyof P["errors"]] ?? String(r.error));
+              setPreview(r);
+            })
+          }
+        >
+          {labels.preview}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-red-600">
+          {error}
+        </p>
+      )}
+      {preview && (
+        <div className="mt-3 space-y-2 text-sm" data-testid="import-summary">
+          <p>
+            {labels.summary.replace("{valid}", String(preview.valid)).replace("{total}", String(preview.total)).replace("{errors}", String(preview.errors.length))}
+          </p>
+          <p className="text-xs text-slate-500">
+            {labels.columns}: {preview.columns.map((c) => `${c.header} → ${c.field ? (fieldNames[c.field] ?? c.field) : "—"}`).join(" · ")}
+          </p>
+          {preview.missingPhone && <p className="text-red-600">{labels.errors.NO_PHONE_COLUMN}</p>}
+          {preview.errors.length > 0 && (
+            <ul className="max-h-32 overflow-y-auto text-xs text-red-700" data-testid="import-errors">
+              {preview.errors.map((e, i) => (
+                <li key={i}>
+                  {labels.row} {e.row}: {labels.reasons[e.reason as keyof P["reasons"]] ?? e.reason} {e.value && `(${e.value})`}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="rounded-md bg-slate-50 p-2">
+            <p className="mb-1 text-xs font-medium text-slate-600">{labels.assignTo}</p>
+            <OwnerPicker operators={operators} value={owners} onChange={setOwners} labels={labels} />
+            <p className="mt-1 text-xs text-slate-500">{owners.length === 0 ? labels.noOwnerHint : owners.length > 1 ? labels.distributeHint : ""}</p>
+          </div>
+          <Button
+            type="button"
+            disabled={pending || preview.valid === 0}
+            data-testid="import-run"
+            onClick={() =>
+              start(async () => {
+                const r = await runLeadImportAction(fd());
+                if (!r.ok) return setError(labels.errors[String(r.error) as keyof P["errors"]] ?? String(r.error));
+                setResult(labels.done.replace("{created}", String(r.report.created)).replace("{existing}", String(r.report.existing)).replace("{errors}", String(r.report.errors.length)));
+                setPreview(null);
+                router.refresh();
+              })
+            }
+          >
+            {labels.importRun.replace("{n}", String(preview.valid))}
+          </Button>
+        </div>
+      )}
+      {result && (
+        <p role="status" className="mt-2 text-sm text-green-700" data-testid="import-result">
+          {result}
+        </p>
+      )}
+    </details>
+  );
+}
+
+/** Lead aus E-Mail / Webformular von Hand erfassen. */
+export function InboundLeadForm({ source, labels }: { source: "EMAIL" | "WEBSITE"; labels: P }) {
+  const router = useRouter();
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <details className="mb-4 rounded-lg border border-slate-200 bg-white p-3" data-testid="inbound-form">
+      <summary className="cursor-pointer text-sm font-medium">+ {source === "EMAIL" ? labels.addEmailLead : labels.addWebsiteLead}</summary>
+      <form
+        className="mt-2 grid gap-2 text-sm sm:grid-cols-3"
+        action={(f) =>
+          start(async () => {
+            const r = await createInboundLeadAction(source, {
+              firstName: String(f.get("firstName") ?? ""),
+              lastName: String(f.get("lastName") ?? ""),
+              email: String(f.get("email") ?? ""),
+              phone: String(f.get("phone") ?? ""),
+              message: String(f.get("message") ?? ""),
+              consent: f.get("consent") === "on",
+            });
+            setMsg(r.ok ? { ok: true, text: (r.existing ? labels.existingLead : labels.createdLead).replace("{no}", String(r.customerNo)) } : { ok: false, text: labels.errors.NO_CONTACT });
+            router.refresh();
+          })
+        }
+      >
+        <div>
+          <Label htmlFor="in-first">{labels.firstName}</Label>
+          <Input id="in-first" name="firstName" />
+        </div>
+        <div>
+          <Label htmlFor="in-last">{labels.lastName}</Label>
+          <Input id="in-last" name="lastName" />
+        </div>
+        <div>
+          <Label htmlFor="in-email">{labels.email}</Label>
+          <Input id="in-email" name="email" type="email" />
+        </div>
+        <div>
+          <Label htmlFor="in-phone">{labels.phone}</Label>
+          <Input id="in-phone" name="phone" inputMode="tel" />
+        </div>
+        <div className="sm:col-span-2">
+          <Label htmlFor="in-msg">{labels.message}</Label>
+          <Input id="in-msg" name="message" />
+        </div>
+        <label className="flex items-center gap-2 text-xs sm:col-span-3">
+          <input type="checkbox" name="consent" /> {labels.consent}
+        </label>
+        <div className="sm:col-span-3">
+          <Button type="submit" disabled={pending} data-testid="inbound-save">
+            {labels.save}
+          </Button>
+          {msg && (
+            <span role="status" className={cn("ml-3 text-sm", msg.ok ? "text-green-700" : "text-red-600")} data-testid="inbound-result">
+              {msg.text}
+            </span>
+          )}
+        </div>
+      </form>
+    </details>
+  );
+}

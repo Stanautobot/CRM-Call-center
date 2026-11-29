@@ -583,6 +583,11 @@ model Product {
   vatRate    Decimal   @default(19) @db.Decimal(5, 2) // USt.-Satz, z. B. 7 für Nahrungsergänzungsmittel
   active     Boolean   @default(true)
   externalId String?   @unique
+  supplierId String?
+  supplier   Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  /// Herkunft: MANUAL, EXCEL, API
+  origin     String    @default("MANUAL")
+  syncedAt   DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   contacts   Contact[]
@@ -607,6 +612,25 @@ model OfferItem {
   createdAt   DateTime @default(now())
 
   @@index([contactId, position])
+}
+
+/// Lieferant der Produkte (Reiter „Produkte“). API: GET apiUrl liefert eine Liste {sku, name, price, vatRate}.
+/// Der API-Schlüssel steht NICHT in der Datenbank, sondern als Umgebungsvariable (Name in apiKeyEnv), z. B. SUPPLIER_VITALPLUS_KEY.
+model Supplier {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  contactName String?
+  email       String?
+  phone       String?
+  website     String?
+  apiUrl      String?
+  apiKeyEnv   String?
+  notes       String?
+  active      Boolean   @default(true)
+  lastSyncAt  DateTime?
+  lastSyncResult String?
+  createdAt   DateTime  @default(now())
+  products    Product[]
 }
 
 model Order {

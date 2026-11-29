@@ -35,6 +35,7 @@ async function wipe() {
     prisma.phone.deleteMany(),
     prisma.contact.deleteMany(),
     prisma.product.deleteMany(),
+    prisma.supplier.deleteMany(),
     prisma.company.deleteMany(),
     prisma.doNotCall.deleteMany(),
     prisma.user.deleteMany(),
@@ -330,6 +331,7 @@ async function main() {
 
   // ── Produktkatalog, Adressen, Bestellungen, Lead-Felder, Kundenhistorie ──
   // Nahrungsergänzungsmittel (gleiche Artikelnummern wie in der Migration), Bruttopreise, USt. 7 %
+  const supplier = await prisma.supplier.create({ data: { name: "VitalPlus Großhandel GmbH", contactName: "Frau Berger", email: "bestellung@vitalplus.example", phone: "+49 30 1234567" } });
   const products = [];
   for (const [sku, name, price] of [
     ["NEM-001", "Vitamin D3 + K2 Tropfen 50 ml", 24.9],
@@ -343,7 +345,7 @@ async function main() {
     ["NEM-009", "Vitamin B12 1000 µg 60 Lutschtabletten", 15.9],
     ["NEM-010", "Multivitamin Komplett 120 Tabletten", 27.9],
   ] as const) {
-    products.push(await prisma.product.create({ data: { sku, name, price, vatRate: 7 } }));
+    products.push(await prisma.product.create({ data: { sku, name, price, vatRate: 7, supplierId: supplier.id } }));
   }
   const cities = [["01067", "Dresden"], ["04109", "Leipzig"], ["09111", "Chemnitz"], ["10115", "Berlin"], ["80331", "München"]] as const;
   const allContacts = await prisma.contact.findMany({ orderBy: { createdAt: "asc" }, include: { phones: true } });
