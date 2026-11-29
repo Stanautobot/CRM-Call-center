@@ -567,7 +567,6 @@ export const de = {
     close: "Schließen",
     notConfigured: "Für {channel} ist noch kein Versanddienst angebunden. Die Nachricht wird NICHT automatisch versendet.",
     emailNotConfigured: "E-Mail-Versand ist für Ihr Konto noch nicht eingerichtet (Postfach des Operators fehlt). Die E-Mail kann erst danach gesendet werden.",
-    viewInvoice: "Rechnung ansehen / drucken",
     openIn: { RECHNUNG: "Im E-Mail-Programm öffnen", EMAIL: "Im E-Mail-Programm öffnen", MAHNUNG: "Im E-Mail-Programm öffnen", SMS: "In SMS-App öffnen", WHATSAPP: "In WhatsApp öffnen" },
     sentQuestion: "Haben Sie die Nachricht dort tatsächlich gesendet?",
     yesSent: "Ja, gesendet",

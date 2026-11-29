@@ -186,7 +186,7 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 
 ## Rechnung → sofort E-Mail; E-Mail nur direkt aus dem CRM (2026-11-29)
 
-- Nach „Rechnung erstellen“ öffnet sich direkt „Rechnung per E-Mail senden“ (keine Zwischenkarte mit Nummer/Drucken). Drucken/PDF über den Link „Rechnung ansehen / drucken“ im E-Mail-Fenster.
+- Nach „Rechnung erstellen“ öffnet sich direkt „Rechnung per E-Mail senden“ (keine Zwischenkarte, kein Druck-Link im E-Mail-Fenster). Die Druckansicht `/invoices/[id]` bleibt als Seite bestehen.
 - E-Mail, Rechnung und Mahnung: nur noch „Senden“ (direkt aus dem CRM per SMTP). „Im E-Mail-Programm öffnen“ entfällt. Ist kein Postfach eingerichtet, ist „Senden“ gesperrt und ein Hinweis erklärt warum — es wird nichts vorgetäuscht.
 - SMS und WhatsApp: unverändert (Übergabe an App + Bestätigung), bis ein Anbieter angebunden ist.
 - E2E-Tests senden echt per SMTP an ein lokales Test-Postfach (`e2e/smtp-sink.ts`), nichts verlässt die Maschine.

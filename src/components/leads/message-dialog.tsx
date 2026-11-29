@@ -118,11 +118,6 @@ export function MessageDialog({
                 ⚠ {isEmail ? labels.emailNotConfigured : labels.notConfigured.replace("{channel}", CHANNEL_NAME[kind])}
               </p>
             )}
-            {kind === "RECHNUNG" && invoiceId && (
-              <a href={`/invoices/${invoiceId}`} target="_blank" rel="noopener" className="inline-block text-xs underline" data-testid="invoice-view">
-                🖨 {labels.viewInvoice}
-              </a>
-            )}
             <p>
               <span className="text-slate-500">{labels.to}: </span>
               <span className="font-mono">{draft.to ?? "—"}</span>

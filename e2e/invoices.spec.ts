@@ -92,7 +92,7 @@ test("Rechnung erstellen → sofort E-Mail mit Bankdaten → „Senden“ geht d
   const number = (await msg.getByLabel("Betreff").inputValue()).replace("Rechnung ", "");
   const body = await msg.getByLabel("Nachricht").inputValue();
   for (const s of ["IBAN: 123456789123456", "BIC/SWIFT: XXXBSCD233", "Autobot Unternehemen", `Verwendungszweck: ${number}`]) expect(body).toContain(s);
-  await expect(msg.getByTestId("invoice-view")).toHaveAttribute("href", /\/invoices\//);
+  await expect(msg.getByTestId("invoice-view")).toHaveCount(0);
   await expect(msg.getByRole("button", { name: /E-Mail-Programm/ })).toHaveCount(0);
   await msg.getByTestId("message-send").click();
   await expect(msg.getByTestId("message-result")).toContainText("Versendet");
