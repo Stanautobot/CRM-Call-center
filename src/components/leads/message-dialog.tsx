@@ -78,7 +78,7 @@ export function MessageDialog({
   function send() {
     start(async () => {
       const r = await sendMessageAction(input());
-      setResult(r.ok ? { ok: true, text: labels.sentOk } : { ok: false, text: err(r.error, "detail" in r ? r.detail : undefined) });
+      setResult(r.ok ? { ok: true, text: draft?.simulated ? labels.simulatedOk : labels.sentOk } : { ok: false, text: err(r.error, "detail" in r ? r.detail : undefined) });
       router.refresh();
     });
   }
@@ -113,6 +113,11 @@ export function MessageDialog({
         {!draft && !result && <p className="text-sm text-slate-500">…</p>}
         {draft && (
           <div className="space-y-3 text-sm">
+            {draft.simulated && (
+              <p role="note" className="rounded-md border border-sky-300 bg-sky-50 p-2 text-sky-900" data-testid="mail-demo">
+                🧪 {labels.mailDemo}
+              </p>
+            )}
             {!draft.configured && (
               <p role="note" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900" data-testid="not-configured">
                 ⚠ {isEmail ? labels.emailNotConfigured : labels.notConfigured.replace("{channel}", CHANNEL_NAME[kind])}

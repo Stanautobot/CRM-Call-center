@@ -211,6 +211,13 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 
 - Vorgabe des Auftraggebers: Änderungen nur noch im Operator-Bereich „Leads“ (Startseite, Reiter Leads, Kundenkarte, Dialoge). Kontakte, Kampagnen-Modus, Kampagnen, Trichter, Tickets, Dashboard und Verwaltung sind alte Architektur — werden später entfernt oder angepasst und nicht mehr erweitert. Details in `CLAUDE.md`.
 
+## Testmodus für E-Mail (simulierter Versand) und Status-Filter in Leads (2026-11-29)
+
+- Auf Wunsch des Auftraggebers: Solange kein Postfach angebunden ist, kann der E-Mail-Versand in der Testumgebung **simuliert** werden (`MAIL_DEMO=1`, auf dem Demo-Stand automatisch mit `DEMO_SEED=1`). „Senden“ ist dann aktiv; die Nachricht verlässt das CRM nicht. Status wechseln wie beim echten Versand („Angebot gesendet“, „Rechnung gesendet“), Rechnungen erscheinen als offen, der Administrator kann die Zahlung bestätigen.
+- Ehrlich gekennzeichnet: Hinweis „🧪 Testmodus“ im E-Mail-Fenster, Ergebnis „Testversand vermerkt (Kunde hat nichts erhalten)“, in der Kundenhistorie Zustellstatus „Testversand (simuliert, nicht zugestellt)“ (`DeliveryStatus.SIMULATED`, nicht `SENT`).
+- Ist SMTP eingerichtet, wird immer echt gesendet; `MAIL_DEMO=0` schaltet den Testmodus ab (für Produktion in `.env.production.example`).
+- Reiter „Leads“: die Status des Verkaufszyklus (Neue Leads, Nicht erreicht, Rückruf, Angebot gesendet, E-Mail gesendet, Rechnung gesendet, Bestellung) stehen immer in der Filterleiste, auch mit 0; übrige Status nur, wenn es Leads darin gibt.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

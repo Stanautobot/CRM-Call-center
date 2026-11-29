@@ -113,6 +113,7 @@ enum DeliveryStatus {
   CONFIRMED_BY_AGENT // Agent bestätigt: manuell versendet
   SENT // über angebundenen Dienst versendet
   FAILED // Dienst meldet Fehler
+  SIMULATED // Testmodus (MAIL_DEMO): wie versendet behandelt (Status ändern sich), Kunde erhält NICHTS
 }
 
 enum ConsentType {

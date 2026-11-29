@@ -4,7 +4,7 @@ import { getDictionary } from "@/i18n";
 import { AppShell } from "@/components/app-shell";
 import { AgentHeader } from "@/components/leads/agent-header";
 import { LeadTable, filterFromParams, isLeadStatus, type LeadParams } from "@/components/leads/lead-table";
-import { STATUS_ORDER, leadCounts, listLeads } from "@/modules/leads/status";
+import { LEAD_BUCKETS, STATUS_ORDER, leadCounts, listLeads } from "@/modules/leads/status";
 import { agentContext } from "@/modules/leads/agent-context";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
@@ -28,7 +28,8 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
         <Link href="/agent/leads" className={cn("rounded-full border px-3 py-1", !status ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50")}>
           {t.home.allStatuses} ({total})
         </Link>
-        {STATUS_ORDER.filter((s) => counts[s]).map((s) => (
+        {/* Verkaufszyklus immer sichtbar (auch mit 0), übrige Status nur wenn vorhanden */}
+        {STATUS_ORDER.filter((s) => LEAD_BUCKETS.includes(s) || counts[s]).map((s) => (
           <Link
             key={s}
             href={`/agent/leads?status=${s}`}
@@ -44,7 +45,7 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
                   : "border-slate-300 bg-white hover:bg-slate-50",
             )}
           >
-            {t.leadStatus[s]} ({counts[s]})
+            {t.leadStatus[s]} ({counts[s] ?? 0})
           </Link>
         ))}
       </nav>

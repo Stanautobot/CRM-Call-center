@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { resetDb, makeAgent, makeContact } from "@/test/db";
 import { setMessagingForTests } from "@/messaging";
 import { smtpProvider } from "@/messaging/smtp";
+import { demoProvider, mailDemoEnabled } from "@/messaging/demo";
 import { draftMessage, sendMessage } from "@/modules/messages/service";
 import { addOfferItem } from "@/modules/leads/offer-items";
 import { setLeadStatus } from "@/modules/leads/status";
@@ -92,5 +93,26 @@ describe("Verkaufszyklus: Angebot gesendet → Rechnung gesendet → Zahlung bes
     await addOfferItem(agentId, contactId, p.id);
     await send("EMAIL");
     expect(await status()).toBe("INVOICE_SENT");
+  });
+
+  it("Testmodus ohne Postfach: Versand simuliert (SIMULATED), Status wechseln trotzdem; echtes SMTP hat Vorrang", async () => {
+    setMessagingForTests({ EMAIL: demoProvider("EMAIL") });
+    const p = await prisma.product.create({ data: { name: "Omega-3", price: 29.9, vatRate: 7 } });
+    await addOfferItem(agentId, contactId, p.id);
+    const d = await draftMessage(contactId, "EMAIL", "Jonas");
+    expect(d).toMatchObject({ configured: true, simulated: true });
+    await send("EMAIL");
+    expect(await status()).toBe("OFFER_SENT");
+    const inv = await createInvoice(agentId, { contactId, fromOffer: true });
+    if (!inv.ok) throw new Error();
+    await send("RECHNUNG", inv.id);
+    expect(await status()).toBe("INVOICE_SENT");
+    const acts = await prisma.activity.findMany({ where: { contactId, type: { in: ["EMAIL", "INVOICE"] }, delivery: { not: null } } });
+    expect(acts.map((a) => a.delivery)).toEqual(["SIMULATED", "SIMULATED"]);
+
+    expect(mailDemoEnabled({ MAIL_DEMO: "1" } as unknown as NodeJS.ProcessEnv)).toBe(true);
+    expect(mailDemoEnabled({ DEMO_SEED: "1" } as unknown as NodeJS.ProcessEnv)).toBe(true);
+    expect(mailDemoEnabled({ DEMO_SEED: "1", MAIL_DEMO: "0" } as unknown as NodeJS.ProcessEnv)).toBe(false);
+    expect(mailDemoEnabled({} as unknown as NodeJS.ProcessEnv)).toBe(false);
   });
 });

@@ -18,6 +18,8 @@ export interface MessagingProvider {
   readonly channel: MessageChannel;
   /** true = Versand direkt aus dem CRM möglich */
   isConfigured(): boolean;
+  /** Testmodus: Versand wird nur simuliert (nichts verlässt das CRM) */
+  readonly simulated?: boolean;
   send(msg: OutgoingMessage): Promise<SendResult>;
 }
 

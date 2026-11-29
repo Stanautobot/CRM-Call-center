@@ -209,6 +209,10 @@ test("Verkaufszyklus in Leads: Angebot per E-Mail → „Angebot gesendet“ →
   await agent.goto(`/agent/leads?q=${lead.customerNo}`);
   const row = agent.locator(`tr[data-lead="${lead.id}"]`);
 
+  // Status des Verkaufszyklus stehen immer in der Filterleiste (auch mit 0)
+  const chips = agent.getByTestId("status-filter");
+  for (const s of ["OFFER_SENT", "INVOICE_SENT", "WON"]) await expect(chips.locator(`[data-status-filter="${s}"]`)).toBeVisible();
+
   // 1) Angebot per E-Mail aus der Karte → „Angebot gesendet“
   await row.getByTestId("lead-name").click();
   await agent.getByTestId("offer-email").click();

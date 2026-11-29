@@ -127,6 +127,7 @@ export async function draftMessage(contactId: string, kind: MessageKind, agentNa
     subject: fill(tpl.subject) ?? null,
     body: fill(tpl.body)!,
     configured: provider.isConfigured(),
+    simulated: !!provider.simulated,
     orders: c.orders.map((o) => ({ id: o.id, number: o.number, status: o.status })),
     orderId: order?.id ?? null,
     needsConsentConfirm: !transactional(kind) && !marketingCallAllowed(c),
@@ -150,7 +151,7 @@ async function record(
   userId: string,
   c: C,
   input: SendInput,
-  delivery: "PREPARED" | "SENT" | "FAILED",
+  delivery: "PREPARED" | "SENT" | "SIMULATED" | "FAILED",
   provider: string,
   extra: Prisma.InputJsonValue = {},
 ) {
@@ -175,7 +176,7 @@ async function record(
       createdAt: now,
     },
   });
-  await tx.contact.update({ where: { id: c.id }, data: { lastActionAt: now, ...(delivery === "SENT" ? { lastContactAt: now } : {}) } });
+  await tx.contact.update({ where: { id: c.id }, data: { lastActionAt: now, ...(delivery === "SENT" || delivery === "SIMULATED" ? { lastContactAt: now } : {}) } });
   return a;
 }
 
@@ -210,11 +211,12 @@ export async function sendMessage(userId: string, input: SendInput): Promise<{ o
   const res = await provider.send({ to: targetFor(c, input.kind)!, subject: input.subject ?? undefined, body: input.body });
   const now = input.now ?? new Date();
   const a = await prisma.$transaction(async (tx) => {
-    const act = await record(tx, userId, c, { ...input, now }, res.ok ? "SENT" : "FAILED", provider.id, res.ok ? { externalId: res.externalId ?? null } : { error: res.error });
+    const delivered = provider.simulated ? "SIMULATED" : "SENT";
+    const act = await record(tx, userId, c, { ...input, now }, res.ok ? delivered : "FAILED", provider.id, res.ok ? { externalId: res.externalId ?? null } : { error: res.error });
     if (res.ok) await afterDelivered(tx, userId, c, input.kind, now, input.invoiceId);
     return act;
   });
-  await audit({ userId, action: `message_${input.kind.toLowerCase()}`, entityType: "Contact", entityId: c.id, meta: { delivery: res.ok ? "SENT" : "FAILED" } });
+  await audit({ userId, action: `message_${input.kind.toLowerCase()}`, entityType: "Contact", entityId: c.id, meta: { delivery: res.ok ? (provider.simulated ? "SIMULATED" : "SENT") : "FAILED" } });
   return res.ok ? { ok: true, activityId: a.id } : { ok: false, error: "SEND_FAILED", detail: res.error };
 }
 
