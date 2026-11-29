@@ -17,11 +17,11 @@ const active: Record<AgentStatus, string> = {
 
 export function StatusSwitcher({
   status,
-  hasActiveCall,
   labels,
 }: {
   status: AgentStatus;
-  hasActiveCall: boolean;
+  /** Anruf läuft im Zoiper: Statuswechsel bleibt möglich, ein offener Anruf wird dabei ohne Ergebnis geschlossen. */
+  hasActiveCall?: boolean;
   labels: { label: string; ready: string; status: Record<AgentStatus, string> };
 }) {
   const router = useRouter();
@@ -31,11 +31,6 @@ export function StatusSwitcher({
       await setStatusAction(s);
       router.refresh();
     });
-
-  // Status ON_CALL ohne laufenden Anruf (z. B. Browser geschlossen) darf zurückgesetzt werden.
-  if (hasActiveCall) {
-    return <span className={cn("rounded px-3 py-1.5 text-sm font-medium", active.ON_CALL)}>{labels.status.ON_CALL}</span>;
-  }
 
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label={labels.label}>

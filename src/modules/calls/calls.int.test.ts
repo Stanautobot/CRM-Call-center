@@ -36,16 +36,27 @@ describe("Anrufablauf (DB)", () => {
     expect(inb.ok).toBe(true);
   });
 
-  it("ungültige Nummer und zweiter paralleler Anruf werden abgelehnt", async () => {
+  it("ungültige Nummer abgelehnt; vergessener offener Anruf wird beim nächsten ohne Ergebnis geschlossen", async () => {
     expect(await startCall({ agentId, number: "123", direction: "OUTBOUND" })).toMatchObject({ error: "INVALID_NUMBER" });
-    await startCall({ agentId, number: "0351 4000137", direction: "OUTBOUND" });
-    expect(await startCall({ agentId, number: "0351 4000138", direction: "OUTBOUND" })).toMatchObject({ error: "ACTIVE_CALL_EXISTS" });
+    const first = await startCall({ agentId, number: "0351 4000137", direction: "OUTBOUND" });
+    const second = await startCall({ agentId, number: "0351 4000138", direction: "OUTBOUND" });
+    if (!first.ok || !second.ok) throw new Error();
+    const old = await prisma.call.findUniqueOrThrow({ where: { id: first.data.callId } });
+    expect(old).toMatchObject({ state: "COMPLETED", disposition: null, durationSec: null });
+    expect(await prisma.call.count({ where: { agentId, state: "IN_PROGRESS" } })).toBe(1);
+  });
+
+  it("Pause während offenem Anruf: Anruf wird ohne Ergebnis geschlossen", async () => {
+    const r = await startCall({ agentId, number: "0351 4000137", direction: "OUTBOUND" });
+    if (!r.ok) throw new Error();
+    expect((await setAgentStatus(agentId, "PAUSE")).ok).toBe(true);
+    expect(await prisma.call.findUniqueOrThrow({ where: { id: r.data.callId } })).toMatchObject({ state: "COMPLETED", disposition: null });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: agentId } })).status).toBe("PAUSE");
   });
 
   it("Abschluss: Ergebnis, Dauer, WRAP_UP, danach verfügbar", async () => {
     const r = await startCall({ agentId, number: "0351 4000137", direction: "OUTBOUND" });
     if (!r.ok) throw new Error();
-    expect(await setAgentStatus(agentId, "AVAILABLE")).toMatchObject({ ok: false, error: "ACTIVE_CALL_EXISTS" });
     const done = await completeCall({ callId: r.data.callId, agentId, disposition: "SUCCESS", note: " Tarif gewechselt " });
     expect(done.ok).toBe(true);
     const call = await prisma.call.findUniqueOrThrow({ where: { id: r.data.callId } });

@@ -31,13 +31,13 @@ test("Zoiper-Einstellung: Variante testen → verwenden → „Anrufen“ öffne
 
   await page.goto(`/contacts?q=${encodeURIComponent(CONTACT_OK.raw)}`);
   await page.getByTestId(`dial-${CONTACT_OK.e164}`).click();
-  await expect(page.getByTestId("active-call")).toBeVisible();
   await expect(page.getByTestId("dial-copied")).toContainText("03514001055");
   const opened = await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened);
   expect(opened).toEqual(["sip:03514001055@sip.beispiel.de"]);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("03514001055");
-  await page.getByTestId("active-call").getByRole("button", { name: "Nicht erreicht" }).click();
-  await expect(page.getByTestId("active-call")).toBeHidden();
+  // offener Anruf wird beim nächsten Statuswechsel ohne Ergebnis geschlossen
+  await page.goto("/agent");
+  await page.getByRole("button", { name: "Verfügbar" }).click();
 });
 
 test("ungültiger SIP-Server wird abgelehnt", async ({ page }) => {

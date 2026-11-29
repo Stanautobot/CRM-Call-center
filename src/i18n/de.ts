@@ -446,6 +446,8 @@ export const de = {
     pageOf: "Seite {page} von {pages}",
     callbackAt: "Rückruf am",
     ok: "OK",
+    callResult: "📞 Ergebnis wählen …",
+    inCall: "Laufender Anruf: Ergebnis hier als Status wählen",
     confirmDnc: "Nummer(n) dieses Kontakts dauerhaft auf die Sperrliste setzen? Es kann dann niemand mehr anrufen oder Nachrichten senden.",
     noConsentMessage: "Keine Einwilligung für Werbung (UWG §7 gilt auch für E-Mail, SMS, WhatsApp). Nur für Servicezwecke oder auf Wunsch des Kunden fortfahren. Fortfahren?",
     noEmail: "Keine E-Mail-Adresse hinterlegt.",

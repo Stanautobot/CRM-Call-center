@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { normalizePhone } from "@/lib/phone";
 import { audit } from "@/lib/audit";
+import { attachOpenCallToContact } from "@/modules/calls/service";
 
 export type CreateContactState = { error?: "INVALID_NUMBER" | "PHONE_EXISTS" | "REQUIRED"; existingId?: string } | undefined;
 
@@ -47,5 +48,7 @@ export async function createContactAction(_prev: CreateContactState, formData: F
     },
   });
   await audit({ userId: session.user.id, action: "create", entityType: "Contact", entityId: contact.id });
+  // Unbekannter Anrufer wurde gerade angelegt → laufender Anruf gehört zu diesem Kontakt
+  if (e164) await attachOpenCallToContact(session.user.id, contact.id, [e164]);
   redirect(`/contacts/${contact.id}`);
 }

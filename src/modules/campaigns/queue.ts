@@ -21,7 +21,6 @@ export async function nextEntry(campaignId: string, agentId: string, now: Date =
   const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
   if (!campaign) return { ok: false, error: "NOT_FOUND" };
   if (!inCallWindow(campaign, now)) return { ok: false, error: "OUTSIDE_WINDOW" };
-  if (await prisma.call.count({ where: { agentId, state: "IN_PROGRESS" } })) return { ok: false, error: "ACTIVE_CALL" };
 
   const staleBefore = new Date(now.getTime() - LOCK_TTL_MS);
   // Bereits reservierten Eintrag fortsetzen (z. B. Seite neu geladen)

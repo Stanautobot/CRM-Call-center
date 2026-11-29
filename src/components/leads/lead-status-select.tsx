@@ -37,11 +37,14 @@ export function LeadStatusSelect({
   status,
   options,
   labels,
+  inCall,
 }: {
   contactId: string;
   status: LeadStatus;
   options: LeadStatus[];
-  labels: { status: string; callbackAt: string; ok: string; confirmDnc: string; names: Record<LeadStatus, string> };
+  labels: { status: string; callbackAt: string; ok: string; confirmDnc: string; callResult?: string; inCall?: string; names: Record<LeadStatus, string> };
+  /** Agent telefoniert gerade (im Zoiper) mit diesem Lead: Auswahl = Ergebnis, auch derselbe Status wie vorher. */
+  inCall?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -57,7 +60,7 @@ export function LeadStatusSelect({
   }
 
   function onChange(next: LeadStatus) {
-    if (next === status) return;
+    if (next === status && !inCall) return;
     if (next === "CALLBACK") return setAskCallback(true);
     if (next === "DO_NOT_CALL" && !window.confirm(labels.confirmDnc)) return;
     save(next);
@@ -65,17 +68,27 @@ export function LeadStatusSelect({
 
   // leere Liste = alle manuell setzbaren Status
   const all = options.length ? options : MANUAL;
-  const list = all.includes(status) ? all : [status, ...all];
+  const list = all.includes(status) || inCall ? all : [status, ...all];
   return (
     <span className="inline-flex flex-col gap-1">
       <select
-        value={askCallback ? "CALLBACK" : status}
+        value={askCallback ? "CALLBACK" : inCall ? "" : status}
         onChange={(e) => onChange(e.target.value as LeadStatus)}
         disabled={pending}
         aria-label={labels.status}
-        className={cn("h-8 w-40 rounded-md border border-slate-300 bg-white px-2 text-sm", tone[status])}
+        className={cn(
+          "h-8 w-40 rounded-md border border-slate-300 bg-white px-2 text-sm",
+          inCall && !askCallback ? "border-sky-600 font-medium text-sky-800 ring-2 ring-sky-500" : tone[status],
+        )}
+        title={inCall ? labels.inCall : undefined}
         data-testid="lead-status"
+        data-in-call={inCall ? "1" : undefined}
       >
+        {inCall && (
+          <option value="" disabled>
+            {labels.callResult ?? "📞"}
+          </option>
+        )}
         {list.map((s) => (
           <option key={s} value={s} className={s === "WON" ? "bg-green-50 font-semibold text-green-800" : undefined}>
             {s === "IN_PROGRESS" ? "★ " : ""}

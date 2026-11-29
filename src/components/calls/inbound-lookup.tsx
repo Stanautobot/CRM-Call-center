@@ -21,7 +21,7 @@ export type InboundLabels = {
 };
 
 /** Eingehender Anruf (Stufe 0): Agent tippt die im Zoiper angezeigte Nummer ein → sofortige Kontaktsuche. */
-export function InboundLookup({ labels, disabled }: { labels: InboundLabels; disabled?: boolean }) {
+export function InboundLookup({ labels }: { labels: InboundLabels }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
@@ -56,9 +56,11 @@ export function InboundLookup({ labels, disabled }: { labels: InboundLabels; dis
         setError(labels.errors[res.error] ?? res.error);
         return;
       }
+      const number = q;
       setQ("");
       setHits(null);
-      router.refresh();
+      // Ergebnis wird über den Lead-Status auf der Kontaktseite gesetzt; unbekannt → Kontakt anlegen
+      router.push(contactId ? `/contacts/${contactId}` : `/contacts/new?phone=${encodeURIComponent(number)}&source=INBOUND_CALL`);
     });
   }
 
@@ -73,7 +75,6 @@ export function InboundLookup({ labels, disabled }: { labels: InboundLabels; dis
         inputMode="tel"
         autoComplete="off"
         className="mt-1"
-        disabled={disabled}
       />
       {hits && (
         <ul className="mt-3 divide-y text-sm" data-testid="inbound-hits">
@@ -88,7 +89,7 @@ export function InboundLookup({ labels, disabled }: { labels: InboundLabels; dis
                   {h.phones.map((p) => p.e164 + (p.dnc ? ` (${labels.dnc})` : "")).join(", ")}
                 </span>
               </span>
-              <Button type="button" disabled={pending || disabled} onClick={() => accept(h.id)}>
+              <Button type="button" disabled={pending} onClick={() => accept(h.id)}>
                 {labels.accept}
               </Button>
             </li>
@@ -100,7 +101,7 @@ export function InboundLookup({ labels, disabled }: { labels: InboundLabels; dis
                 <Link href={`/contacts/new?phone=${encodeURIComponent(q)}&source=INBOUND_CALL`} className="text-sm underline">
                   {labels.createContact}
                 </Link>
-                <Button type="button" variant="outline" disabled={pending || disabled} onClick={() => accept(null)}>
+                <Button type="button" variant="outline" disabled={pending} onClick={() => accept(null)}>
                   {labels.acceptUnknown}
                 </Button>
               </span>

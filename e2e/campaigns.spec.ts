@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { login } from "./helpers";
+import { login, inCallStatus } from "./helpers";
 import { E2E_DB } from "../playwright.config";
 
 test.describe.configure({ mode: "serial" });
@@ -41,10 +41,11 @@ test("Kampagnen-Modus: nur erlaubte Kontakte, Skript mit Namen, Ergebnis → nä
     await expect(page.getByTestId("script")).toContainText("Jonas Wagner");
 
     await card.getByRole("button", { name: /Anrufen/ }).first().click();
-    const panel = page.getByTestId("active-call");
-    await expect(panel).toBeVisible();
-    await panel.getByRole("button", { name: i === 0 ? "Erfolg / Abschluss" : "Nicht erreicht" }).click();
-    await expect(panel).toBeHidden();
+    // Ergebnis = Lead-Status in der Kontaktkarte des Kampagnen-Modus
+    const result = inCallStatus(page);
+    await expect(result).toBeVisible();
+    await result.selectOption(i === 0 ? "WON" : "NO_ANSWER");
+    await expect(result).toHaveCount(0);
     await expect(page.getByTestId("next-contact")).toBeVisible();
   }
   // gesperrte / nicht eingewilligte Einträge wurden mit Grund ausgeschlossen

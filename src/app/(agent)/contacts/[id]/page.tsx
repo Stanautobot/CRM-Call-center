@@ -10,7 +10,8 @@ import { AppShell } from "@/components/app-shell";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CallButton } from "@/components/calls/call-button";
-import { callButtonLabels } from "@/components/calls/labels";
+import { CallTimer } from "@/components/calls/call-timer";
+import { callButtonLabels, leadStatusLabels } from "@/components/calls/labels";
 import { contactName } from "@/modules/contacts/search";
 import { marketingCallAllowed } from "@/modules/contacts/consent";
 import { slaState } from "@/modules/tickets/sla";
@@ -36,6 +37,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
     },
   });
   if (!contact) notFound();
+  const myOpenCall = contact.calls.find((c) => c.state === "IN_PROGRESS" && c.agentId === user.id);
   await audit({ userId: user.id, action: "view", entityType: "Contact", entityId: contact.id });
 
   const dnc = new Set((await prisma.doNotCall.findMany({ where: { e164: { in: contact.phones.map((p) => p.e164) } } })).map((d) => d.e164));
@@ -59,13 +61,16 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
           contactId={contact.id}
           status={contact.leadStatus}
           options={MANUAL_STATUSES}
-          labels={{ status: t.home.status, callbackAt: t.home.callbackAt, ok: t.home.ok, confirmDnc: t.home.confirmDnc, names: t.leadStatus }}
+          labels={leadStatusLabels(t)}
+          inCall={!!myOpenCall}
         />
+        {myOpenCall && <CallTimer startedAt={myOpenCall.startedAt.toISOString()} title={t.home.inCall} />}
         <Link
-          href={`/tickets/new?contactId=${contact.id}`}
+          href={`/tickets/new?contactId=${contact.id}${myOpenCall ? `&callId=${myOpenCall.id}` : ""}`}
+          data-testid={myOpenCall ? "ticket-from-call" : undefined}
           className="ml-auto rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50"
         >
-          + {t.tickets.new}
+          + {myOpenCall ? t.tickets.fromCall : t.tickets.new}
         </Link>
       </div>
 

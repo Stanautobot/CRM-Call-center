@@ -28,7 +28,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
       <details className="mb-5 rounded-lg border border-slate-200 bg-white p-3" open>
         <summary className="cursor-pointer text-sm font-medium text-slate-700">📞 {t.home.inbound}</summary>
         <div className="mt-3">
-          <InboundLookup labels={inboundLabels(t)} disabled={ctx.hasActiveCall} />
+          <InboundLookup labels={inboundLabels(t)} />
         </div>
       </details>
 
@@ -58,7 +58,8 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
       <h2 className="mb-2 text-lg font-semibold" data-testid="lead-table-title">
         {t.leadStatus[status]} ({data.total})
       </h2>
-      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent" params={sp} fixedStatus={status} />
+      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent" params={sp}
+        activeCall={ctx.activeCallContactId && ctx.activeCallStartedAt ? { contactId: ctx.activeCallContactId, startedAt: ctx.activeCallStartedAt } : null} fixedStatus={status} />
     </AppShell>
   );
 }

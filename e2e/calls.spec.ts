@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { CONTACT_DNC, CONTACT_OK, login } from "./helpers";
+import { CONTACT_DNC, CONTACT_OK, inCallStatus, login } from "./helpers";
 import { E2E_DB } from "../playwright.config";
 
 test.describe.configure({ mode: "serial" });
@@ -13,26 +13,25 @@ test("Suche findet Kontakt unabhängig vom Nummernformat", async ({ page }) => {
   }
 });
 
-test("Ausgehend: Anruf → Ergebnis in 2 Klicks → Verlauf → Bereit", async ({ page }) => {
+test("Ausgehend: Anruf → Ergebnis über den Lead-Status (2 Klicks) → Verlauf → verfügbar", async ({ page }) => {
   await login(page, "agent1@demo.local");
   await page.goto(`/contacts?q=${encodeURIComponent(CONTACT_OK.raw)}`);
   await page.getByTestId("contacts-table").getByRole("link").first().click();
   await expect(page.getByTestId("contact-name")).toBeVisible();
 
-  // Klick 1: Anrufen
+  // Klick 1: Anrufen (Zoiper wählt) — keine eigene Anrufleiste, das Status-Dropdown wird zum Ergebnis
   await page.getByTestId(`dial-${CONTACT_OK.e164}`).click();
-  const panel = page.getByTestId("active-call");
-  await expect(panel).toBeVisible();
-  await expect(panel).toContainText("Ausgehend");
+  await expect(page.getByTestId("active-call")).toHaveCount(0);
+  await expect(inCallStatus(page)).toBeVisible();
+  await expect(page.getByTestId("call-timer")).toBeVisible();
 
   // Klick 2: Ergebnis
-  await panel.getByRole("button", { name: "Erfolg / Abschluss" }).click();
-  await expect(panel).toBeHidden();
+  await inCallStatus(page).selectOption("WON");
+  await expect(inCallStatus(page)).toHaveCount(0);
   await expect(page.getByTestId("call-history").getByRole("row").first()).toContainText("Erfolg / Abschluss");
+  await expect(page.getByTestId("lead-status")).toHaveValue("WON");
 
   await page.goto("/agent");
-  await expect(page.getByText("Nachbearbeitung")).toBeVisible();
-  await page.getByRole("button", { name: "Bereit für nächsten Anruf" }).click();
   await expect(page.getByRole("button", { name: "Verfügbar" })).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -43,16 +42,30 @@ test("Sperrliste: Anrufen-Button deaktiviert", async ({ page }) => {
   await expect(page.getByTestId("contacts-table")).toContainText("Sperrliste");
 });
 
-test("Eingehend: Nummer eintippen → Kontakt gefunden → annehmen → gelöst", async ({ page }) => {
+test("Eingehend: Nummer eintippen → Kontakt gefunden → annehmen → Kontaktseite → Status = gelöst", async ({ page }) => {
   await login(page, "agent3@demo.local");
   await page.getByLabel("Nummer des Anrufers").fill("0351/4001055");
   const hits = page.getByTestId("inbound-hits");
   await expect(hits.getByRole("listitem")).toHaveCount(1);
   await hits.getByRole("button", { name: "Anruf annehmen" }).click();
-  const panel = page.getByTestId("active-call");
-  await expect(panel).toContainText("Eingehend");
-  await panel.getByRole("button", { name: "Gelöst" }).click();
-  await expect(panel).toBeHidden();
+  await expect(page).toHaveURL(/\/contacts\/[^/]+$/);
+  await inCallStatus(page).selectOption("IN_PROGRESS");
+  await expect(inCallStatus(page)).toHaveCount(0);
+  await expect(page.getByTestId("call-history").getByRole("row").first()).toContainText("Gelöst");
+});
+
+test("Eingehend unbekannt annehmen → Kontakt anlegen → Anruf gehört zum neuen Kontakt", async ({ page }) => {
+  await login(page, "agent4@demo.local");
+  await page.getByLabel("Nummer des Anrufers").fill("0171 5550123");
+  await page.getByRole("button", { name: "Anruf annehmen (unbekannt)" }).click();
+  await expect(page).toHaveURL(/\/contacts\/new/);
+  await expect(page.getByLabel("Telefon")).toHaveValue("0171 5550123");
+  await page.getByLabel("Nachname").fill("Unbekannt-Neu");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByTestId("contact-name")).toHaveText("Unbekannt-Neu");
+  await expect(inCallStatus(page)).toBeVisible();
+  await inCallStatus(page).selectOption("IN_PROGRESS");
+  await expect(page.getByTestId("call-history").getByRole("row").first()).toContainText("Gelöst");
 });
 
 test("Eingehend unbekannt → Kontakt anlegen mit vorausgefüllter Nummer", async ({ page }) => {
@@ -70,18 +83,18 @@ test("Eingehend unbekannt → Kontakt anlegen mit vorausgefüllter Nummer", asyn
   await expect(page.getByText(/gehört bereits/)).toBeVisible();
 });
 
-test("Rückruf vereinbart → Aufgabe auf dem Arbeitsplatz", async ({ page }) => {
+test("Rückruf vereinbart → Termin → Aufgabe beim Kontakt", async ({ page }) => {
   await login(page, "agent5@demo.local");
   await page.goto(`/contacts?q=${encodeURIComponent(CONTACT_OK.raw)}`);
-  await page.getByTestId(`dial-${CONTACT_OK.e164}`).click();
-  const panel = page.getByTestId("active-call");
-  await panel.getByRole("button", { name: "Rückruf vereinbart" }).click();
-  await expect(panel).toBeHidden();
-  // Rückruf-Aufgabe steht beim Kontakt (und der Lead im Status „Rückruf“)
-  await page.goto(`/contacts?q=${encodeURIComponent(CONTACT_OK.raw)}`);
   await page.getByTestId("contacts-table").getByRole("link").first().click();
-  await expect(page.getByText(/^Rückruf /).first()).toBeVisible();
+  await page.getByTestId(`dial-${CONTACT_OK.e164}`).click();
+  await inCallStatus(page).selectOption("CALLBACK");
+  await page.getByLabel("Rückruf am").fill("2030-01-15T10:30");
+  await page.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(inCallStatus(page)).toHaveCount(0);
   await expect(page.getByTestId("lead-status")).toHaveValue("CALLBACK");
+  await expect(page.getByText(/^Rückruf /).first()).toBeVisible();
+  await expect(page.getByTestId("call-history").getByRole("row").first()).toContainText("Rückruf");
 });
 
 test("Journal: Agent sieht nur eigene Anrufe (ohne Agent-Spalte)", async ({ page }) => {
@@ -113,13 +126,17 @@ test("Hängender Status „Im Gespräch“ ohne Anruf lässt sich zurücksetzen"
   await expect(page.getByRole("button", { name: "Verfügbar" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("Ergebnis-Buttons haben sichtbare Beschriftung", async ({ page }) => {
+test("Vergessener offener Anruf blockiert nichts: Pause schließt ihn ohne Ergebnis", async ({ page }) => {
   await login(page, "agent1@demo.local");
   await page.goto(`/contacts?q=${encodeURIComponent(CONTACT_OK.raw)}`);
   await page.getByTestId(`dial-${CONTACT_OK.e164}`).click();
-  const btn = page.getByTestId("active-call").getByRole("button", { name: "Erfolg / Abschluss" });
-  const [color, bg] = await btn.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor]);
-  expect(color).not.toBe(bg);
-  await btn.click();
-  await expect(page.getByTestId("active-call")).toBeHidden();
+  await page.waitForLoadState("networkidle");
+  await page.goto("/agent");
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.getByRole("button", { name: "Pause" })).toHaveAttribute("aria-pressed", "true");
+  const db = new PrismaClient({ datasources: { db: { url: E2E_DB } } });
+  const last = await db.call.findFirstOrThrow({ where: { agent: { email: "agent1@demo.local" } }, orderBy: { startedAt: "desc" } });
+  expect(last).toMatchObject({ state: "COMPLETED", disposition: null });
+  await db.$disconnect();
+  await page.getByRole("button", { name: "Verfügbar" }).click();
 });

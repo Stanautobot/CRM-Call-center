@@ -48,7 +48,8 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
           </Link>
         ))}
       </nav>
-      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent/leads" params={sp} />
+      <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent/leads" params={sp}
+        activeCall={ctx.activeCallContactId && ctx.activeCallStartedAt ? { contactId: ctx.activeCallContactId, startedAt: ctx.activeCallStartedAt } : null} />
     </AppShell>
   );
 }

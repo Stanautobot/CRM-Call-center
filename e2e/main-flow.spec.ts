@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { login } from "./helpers";
+import { inCallStatus, login } from "./helpers";
 import { E2E_DB } from "../playwright.config";
 
 const db = new PrismaClient({ datasources: { db: { url: E2E_DB } } });
@@ -24,8 +24,12 @@ test("Hauptszenario: Anruf annehmen → Ticket → Ergebnis → erscheint im Ber
   await agent.getByLabel("Nummer des Anrufers").fill("0160 5554433");
   await expect(agent.getByText("Kein Kontakt mit dieser Nummer.")).toBeVisible();
   await agent.getByRole("button", { name: "Anruf annehmen (unbekannt)" }).click();
-  const panel = agent.getByTestId("active-call");
-  await expect(panel).toContainText("Eingehend");
+  // unbekannt → Kontakt anlegen (Nummer vorausgefüllt), Anruf wird dem neuen Kontakt zugeordnet
+  await expect(agent).toHaveURL(/\/contacts\/new/);
+  await agent.getByLabel("Nachname").fill("Hauptszenario");
+  await agent.getByRole("button", { name: "Speichern" }).click();
+  await expect(agent.getByTestId("contact-name")).toHaveText("Hauptszenario");
+  const contactUrl = agent.url();
 
   // Live-Dashboard zeigt den Agenten im Gespräch
   const card = sup.getByTestId("live-agents").getByRole("listitem").filter({ hasText: "Mehmet Yilmaz" });
@@ -36,9 +40,11 @@ test("Hauptszenario: Anruf annehmen → Ticket → Ergebnis → erscheint im Ber
   await agent.getByLabel(/^P2/).check();
   await agent.getByRole("button", { name: "Ticket anlegen" }).click();
   await expect(agent.getByTestId("ticket-title")).toContainText("Hauptszenario");
-  await agent.getByTestId("active-call").getByRole("button", { name: "Eskaliert" }).click();
-  await expect(agent.getByTestId("active-call")).toBeHidden();
-  await expect(card).toHaveAttribute("data-status", "WRAP_UP", { timeout: 10_000 });
+  // zurück zum Kontakt: Status wählen schließt den Anruf (mit Ticket → „Eskaliert“)
+  await agent.goto(contactUrl);
+  await inCallStatus(agent).selectOption("IN_PROGRESS");
+  await expect(inCallStatus(agent)).toHaveCount(0);
+  await expect(card).toHaveAttribute("data-status", "AVAILABLE", { timeout: 10_000 });
 
   // Bericht: +1 eingehender Anruf, +1 offenes Ticket
   await sup.goto("/supervisor?period=today");

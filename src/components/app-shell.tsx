@@ -2,12 +2,7 @@ import Link from "next/link";
 import type { Role } from "@prisma/client";
 import { getDictionary } from "@/i18n";
 import { canAccess } from "@/lib/rbac";
-import { formatPhone } from "@/lib/phone";
 import { logout } from "@/app/actions";
-import { DISPOSITIONS, getActiveCall } from "@/modules/calls/service";
-import { contactName } from "@/modules/contacts/search";
-import { ActiveCallPanel } from "./calls/active-call-panel";
-import { activeCallLabels } from "./calls/labels";
 import { LanguageSwitcher } from "./language-switcher";
 import { Button } from "./ui/button";
 
@@ -21,7 +16,6 @@ export async function AppShell({
   children: React.ReactNode;
 }) {
   const { locale, t } = await getDictionary();
-  const activeCall = await getActiveCall(user.id);
   const links = [
     { href: "/agent", label: t.nav.workspace },
     { href: "/dialer", label: t.nav.dialer },
@@ -65,21 +59,6 @@ export async function AppShell({
           <p role="alert" data-testid="forbidden" className="mb-4 rounded-md bg-red-50 px-4 py-2 text-sm text-red-700">
             {t.common.forbidden}
           </p>
-        )}
-        {activeCall && (
-          <ActiveCallPanel
-            key={activeCall.id}
-            call={{
-              id: activeCall.id,
-              direction: activeCall.direction,
-              display: formatPhone(activeCall.e164),
-              startedAt: activeCall.startedAt.toISOString(),
-              contactId: activeCall.contactId,
-              contactName: activeCall.contact ? contactName(activeCall.contact) : null,
-            }}
-            dispositions={DISPOSITIONS[activeCall.direction]}
-            labels={activeCallLabels(t)}
-          />
         )}
         {children}
       </main>

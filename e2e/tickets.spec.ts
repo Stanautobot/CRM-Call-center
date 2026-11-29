@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { CONTACT_OK, login } from "./helpers";
+import { CONTACT_OK, inCallStatus, login } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -9,6 +9,8 @@ test("Eingehender Anruf → Ticket aus Anruf (P1) → SLA + Verlauf, Anruf verkn
   await login(page, "agent1@demo.local");
   await page.getByLabel("Nummer des Anrufers").fill(CONTACT_OK.raw);
   await page.getByTestId("inbound-hits").getByRole("button", { name: "Anruf annehmen" }).click();
+  await expect(page).toHaveURL(/\/contacts\/[^/]+$/);
+  const contactUrl = page.url();
   await page.getByTestId("ticket-from-call").click();
   await expect(page.getByTestId("ticket-context")).toContainText("+49 351 4001055");
 
@@ -24,9 +26,10 @@ test("Eingehender Anruf → Ticket aus Anruf (P1) → SLA + Verlauf, Anruf verkn
   await expect(page.getByTestId("ticket-history")).toContainText("Ticket angelegt");
   await expect(page.getByText(/Verknüpfter Anruf/)).toBeVisible();
 
-  // Anruf läuft noch → mit „Eskaliert“ abschließen
-  await page.getByTestId("active-call").getByRole("button", { name: "Eskaliert" }).click();
-  await expect(page.getByTestId("active-call")).toBeHidden();
+  // Anruf läuft noch → auf der Kontaktseite Status wählen → „Eskaliert“ (Ticket vorhanden)
+  await page.goto(contactUrl);
+  await inCallStatus(page).selectOption("IN_PROGRESS");
+  await expect(page.getByTestId("call-history").getByRole("row").first()).toContainText("Eskaliert");
 });
 
 test("Status, Priorität und Kommentar landen im Verlauf", async ({ page }) => {

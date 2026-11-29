@@ -46,8 +46,8 @@ export async function startCall(input: {
     return { ok: false, error: "DO_NOT_CALL" };
   }
 
-  const active = await prisma.call.findFirst({ where: { agentId: input.agentId, state: "IN_PROGRESS" } });
-  if (active) return { ok: false, error: "ACTIVE_CALL_EXISTS", callId: active.id };
+  // Der Anruf selbst läuft im Zoiper: ein vergessener offener Anruf blockiert nichts, er wird ohne Ergebnis geschlossen.
+  await autoCloseOpenCalls(input.agentId, input.now ?? new Date());
 
   let contactId = input.contactId ?? null;
   if (!contactId) {
@@ -175,16 +175,44 @@ export async function completeCall(input: {
  * passendem Ergebnis abgeschlossen (Kampagne, Berichte), Agent danach verfügbar. Kein laufender Anruf → nichts.
  */
 export async function closeCallForLead(agentId: string, contactId: string, status: LeadStatus, callbackAt?: Date | null, now: Date = new Date()) {
-  const call = await prisma.call.findFirst({ where: { agentId, contactId, state: "IN_PROGRESS" }, select: { id: true } });
+  const call = await prisma.call.findFirst({ where: { agentId, contactId, state: "IN_PROGRESS" }, select: { id: true, direction: true, ticketId: true } });
   if (!call) return null;
-  return completeCall({ callId: call.id, agentId, disposition: dispositionForLeadStatus(status), callbackAt, now, viaLeadStatus: true, thenAvailable: true });
+  const disposition = call.direction === "INBOUND" ? inboundDisposition(status, !!call.ticketId) : dispositionForLeadStatus(status);
+  return completeCall({ callId: call.id, agentId, disposition, callbackAt, now, viaLeadStatus: true, thenAvailable: true });
 }
 
-/** Status manuell setzen. Während eines laufenden Anrufs nicht möglich. */
+/** Eingehender (Service-)Anruf: Ticket angelegt → eskaliert, sonst gelöst — außer Rückruf/Falsche Nummer/Nicht anrufen. */
+export function inboundDisposition(status: LeadStatus, hasTicket: boolean): Disposition {
+  if (status === "CALLBACK" || status === "WRONG_NUMBER" || status === "DO_NOT_CALL") return status;
+  return hasTicket ? "ESCALATED" : "RESOLVED";
+}
+
+/**
+ * Offene Anrufe des Agenten ohne Ergebnis schließen (Agent hat keinen Lead-Status gewählt).
+ * Kein Ergebnis → zählt in keiner Kennzahl (AHT, Erreichbarkeit, Konversion); Dauer unbekannt.
+ */
+export async function autoCloseOpenCalls(agentId: string, now: Date = new Date()) {
+  const open = await prisma.call.findMany({ where: { agentId, state: "IN_PROGRESS" }, select: { id: true } });
+  if (!open.length) return 0;
+  await prisma.call.updateMany({
+    where: { id: { in: open.map((c) => c.id) }, state: "IN_PROGRESS" },
+    data: { state: "COMPLETED", endedAt: now, durationSec: null, disposition: null },
+  });
+  for (const c of open) await audit({ userId: agentId, action: "call_auto_closed", entityType: "Call", entityId: c.id });
+  return open.length;
+}
+
+/** Anruf eines unbekannten Anrufers dem neu angelegten Kontakt zuordnen (gleiche Nummer, noch offen). */
+export async function attachOpenCallToContact(agentId: string, contactId: string, numbers: string[]) {
+  if (!numbers.length) return 0;
+  const r = await prisma.call.updateMany({ where: { agentId, state: "IN_PROGRESS", contactId: null, e164: { in: numbers } }, data: { contactId } });
+  return r.count;
+}
+
+/** Agentenstatus manuell setzen. Ein offener Anruf wird dabei ohne Ergebnis geschlossen. */
 export async function setAgentStatus(agentId: string, status: AgentStatus, now: Date = new Date()): Promise<Result<{ status: AgentStatus }>> {
   if (status === "ON_CALL") return { ok: false, error: "NOT_ACTIVE" }; // ON_CALL nur über startCall
-  const active = await prisma.call.findFirst({ where: { agentId, state: "IN_PROGRESS" }, select: { id: true } });
-  if (active) return { ok: false, error: "ACTIVE_CALL_EXISTS", callId: active.id };
+  await autoCloseOpenCalls(agentId, now);
   await prisma.$transaction((tx) => changeStatus(tx, agentId, status, now));
   return { ok: true, data: { status } };
 }

@@ -9,7 +9,10 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CallButton } from "@/components/calls/call-button";
-import { callButtonLabels } from "@/components/calls/labels";
+import { callButtonLabels, leadStatusLabels } from "@/components/calls/labels";
+import { CallTimer } from "@/components/calls/call-timer";
+import { LeadStatusSelect } from "@/components/leads/lead-status-select";
+import { MANUAL_STATUSES } from "@/modules/leads/status";
 import { contactName } from "@/modules/contacts/search";
 import { fillScript } from "@/modules/campaigns/script";
 import { LOCK_TTL_MS } from "@/modules/campaigns/eligibility";
@@ -87,7 +90,7 @@ export default async function DialerPage({ searchParams }: { searchParams: Promi
                 {t.dialer.errors[error]}
               </p>
             )}
-            {!entry && !activeCall && (
+            {!entry && (
               <Card className="flex flex-col items-start gap-3">
                 <p className="text-sm text-slate-600">{campaign.goal}</p>
                 <form action={nextContactAction}>
@@ -109,6 +112,16 @@ export default async function DialerPage({ searchParams }: { searchParams: Promi
                   <Badge className="bg-slate-100 text-slate-700">{fmt(t.dialer.attempts, { n: entry.attempts + 1, max: campaign.maxAttempts })}</Badge>
                   {entry.status === "CALLBACK" && <Badge className="bg-amber-100 text-amber-800">{t.dialer.callbackDue}</Badge>}
                   <Badge className="bg-slate-100 text-slate-700">{entry.contact.locale.toUpperCase()}</Badge>
+                </div>
+                <div className="mb-3 flex flex-wrap items-start gap-3" data-testid="dialer-result">
+                  <LeadStatusSelect
+                    contactId={entry.contact.id}
+                    status={entry.contact.leadStatus}
+                    options={MANUAL_STATUSES}
+                    labels={leadStatusLabels(t)}
+                    inCall={activeCall?.contactId === entry.contact.id}
+                  />
+                  {activeCall?.contactId === entry.contact.id && <CallTimer startedAt={activeCall.startedAt.toISOString()} title={t.home.inCall} />}
                 </div>
                 <div className="mb-3 flex flex-wrap items-center gap-4">
                   {entry.contact.phones.map((p) => (

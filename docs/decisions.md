@@ -27,7 +27,7 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
 
 ## Phase 2 — Kontakte und Anrufe (2026-11-27)
 
-- **Ablauf ausgehend:** Klick „Anrufen“ → Server prüft Sperrliste, legt `Call` (IN_PROGRESS) an, Agent → `ON_CALL` → Browser öffnet `tel:`-Link → Zoiper wählt. Ergebnis-Button schließt den Anruf (Agent → `WRAP_UP`), „Bereit“ → `AVAILABLE`. Damit 2 Klicks: Anrufen + Ergebnis.
+- **Ablauf ausgehend:** Klick „Anrufen“ → Server prüft Sperrliste, legt `Call` (IN_PROGRESS) an, Agent → `ON_CALL` → Browser öffnet `tel:`-Link → Zoiper wählt. Ergebnis = Lead-Status (seit 2026-11-29, siehe unten): Statuswahl schließt den Anruf, Agent → `AVAILABLE`. Damit 2 Klicks: Anrufen + Status.
 - **Reihenfolge:** erst Datensatz, dann `tel:`-Link — so ist jeder Wählversuch im CRM protokolliert, und die Sperrliste kann nicht über die Oberfläche umgangen werden.
 - **Ein laufender Anruf je Agent.** Status kann während eines Anrufs nicht manuell geändert werden.
 - **Anrufpanel** liegt im gemeinsamen Seitenrahmen → sichtbar auf jeder Seite (z. B. in der Kontaktkarte während des Gesprächs).
@@ -158,9 +158,17 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
 ## Lead-Tabelle schließt den Anruf, kompakte Anrufleiste (2026-11-29)
 
 - **Status in der Lead-Tabelle = Anrufergebnis:** Telefoniert der Agent gerade mit diesem Lead, schließt die Statuswahl in der Zeile den Anruf ab (Zuordnung: Nicht erreicht → keine Antwort, Rückruf → Rückruf mit Termin, Bestellung → Erfolg, Kein Interesse / Falsche Nummer / Nicht anrufen → gleichnamig, alle übrigen → Gespräch geführt). Der Agent ist danach sofort „verfügbar“ (Nachbearbeitung = 0). Kampagne, Berichte und Sperrliste werden wie beim Ergebnis-Knopf fortgeschrieben; Status, Rückruf-Aufgabe und Sperrliste setzt der Status-Weg (keine Doppelungen).
-- **Anrufleiste** statt großem Panel: eine Zeile mit Kontakt, Timer und Ergebnis-Knöpfen; Notiz und Rückruftermin klappen nur bei Bedarf auf. Bleibt für eingehende Anrufe und den Kampagnen-Modus nötig (dort gibt es keine Lead-Tabelle).
+- ~~Kompakte Anrufleiste~~ — am selben Tag entfernt, siehe nächster Abschnitt.
 - **Rückruf-Erinnerungen** sind nur für Leads im Status „Rückruf“ offen: jeder andere Status erledigt sie, ein neuer Termin ersetzt den alten. Migration bereinigt bestehende veraltete Erinnerungen.
 - Ohne Fonial-Anbindung weiß das CRM nicht selbst, ob ein Anruf angenommen wurde — das Ergebnis kommt weiterhin vom Agenten (ein Klick). Mit Fonial-Journal/Webhooks (Phase 6) können unbeantwortete Anrufe automatisch als „nicht erreicht“ geschlossen werden.
+
+## Keine Anrufleiste mehr — das Gespräch läuft im Zoiper (2026-11-29)
+
+- **Entscheidung:** Das CRM zeigt keine eigene Anrufleiste/kein Anruf-Panel. Telefoniert wird ausschließlich im Zoiper; das CRM erfasst nur „Klick auf Anrufen“ und das Ergebnis — und das Ergebnis ist **immer der Lead-Status**.
+- **Wo der Status gewählt wird:** Lead-Tabelle (Start, Leads), Kontaktseite, Kampagnen-Modus (Kontaktkarte). Während eines Anrufs ist das Status-Dropdown des Leads blau hervorgehoben („📞 Ergebnis wählen …“) mit Timer, die Zeile in der Tabelle hat einen blauen Rahmen. Derselbe Status wie vorher (z. B. wieder „Nicht erreicht“) ist dann ebenfalls wählbar.
+- **Eingehend:** „Anruf annehmen“ öffnet die Kontaktseite (Status = Ergebnis; mit Ticket aus diesem Anruf → „Eskaliert“, sonst „Gelöst“; Rückruf / Falsche Nummer / Nicht anrufen gleichnamig). Unbekannte Nummer → Formular „Neuer Kontakt“ mit vorausgefüllter Nummer; nach dem Speichern wird der offene Anruf dem neuen Kontakt zugeordnet.
+- **Vergessener Status blockiert nichts:** Der nächste Anruf, „Nächster Kontakt“ oder ein Statuswechsel (Pause usw.) schließt einen noch offenen Anruf **ohne Ergebnis** (Dauer unbekannt, Audit `call_auto_closed`). Solche Anrufe zählen in keiner Kennzahl (AHT, Erreichbarkeit, Konversion, FCR) — lieber keine als falsche Zahlen. Genaue Dauer und „angenommen/nicht angenommen“ kommen später aus dem Fonial-Journal (Phase 6).
+- Fehler `ACTIVE_CALL_EXISTS` tritt dadurch nicht mehr auf; Anrufe von der Kontaktliste ohne Statuswahl werden ebenso beim nächsten Schritt geschlossen.
 
 ## Testzugang (offen)
 

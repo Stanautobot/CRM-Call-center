@@ -448,6 +448,8 @@ export const en: Dictionary = {
     pageOf: "Page {page} of {pages}",
     callbackAt: "Call back at",
     ok: "OK",
+    callResult: "📞 Choose result …",
+    inCall: "Call in progress: choose the result as status",
     confirmDnc: "Permanently put this contact's number(s) on the do-not-call list? Nobody will be able to call or message them.",
     noConsentMessage: "No marketing consent (UWG §7 also covers email, SMS, WhatsApp). Only continue for service or at the customer's request. Continue?",
     noEmail: "No email address.",
