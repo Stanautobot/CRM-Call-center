@@ -66,3 +66,55 @@ export async function confirmPayment(adminId: string, invoiceId: string, now: Da
   await audit({ userId: adminId, action: "payment_confirmed", entityType: "Invoice", entityId: inv.id, meta: { number: inv.number, gross: Number(inv.grossAmount) } });
   return { ok: true, orderId };
 }
+
+export type InvoiceListFilter = { status?: "open" | "paid" | "all"; userId?: string | null; q?: string | null; from?: Date | null; to?: Date | null };
+
+/** Administrator (Reiter „Rechnungen“): alle erstellten Rechnungen mit Versand- und Zahlungsstand. */
+export async function listInvoicesForAdmin(f: InvoiceListFilter = {}) {
+  const term = f.q?.trim();
+  const where = {
+    ...(f.status === "open" ? { paidAt: null } : f.status === "paid" ? { paidAt: { not: null } } : {}),
+    ...(f.userId ? { userId: f.userId } : {}),
+    ...(f.from || f.to ? { issuedAt: { ...(f.from ? { gte: f.from } : {}), ...(f.to ? { lt: f.to } : {}) } } : {}),
+    ...(term
+      ? {
+          OR: [
+            { number: { contains: term } },
+            { description: { contains: term, mode: "insensitive" as const } },
+            { contact: { OR: [{ lastName: { contains: term, mode: "insensitive" as const } }, { firstName: { contains: term, mode: "insensitive" as const } }, { email: { contains: term, mode: "insensitive" as const } }] } },
+            ...(/^#?\d{5}$/.test(term) ? [{ contact: { customerNo: Number(term.replace("#", "")) } }] : []),
+          ],
+        }
+      : {}),
+  };
+  const [rows, sums, sentActs] = await Promise.all([
+    prisma.invoice.findMany({
+      where,
+      orderBy: [{ issuedAt: "desc" }],
+      take: 300,
+      include: {
+        contact: { select: { id: true, customerNo: true, firstName: true, lastName: true, leadStatus: true, deletedAt: true } },
+        user: { select: { name: true } },
+        paidBy: { select: { name: true } },
+      },
+    }),
+    prisma.invoice.groupBy({ by: ["paidAt"], where, _sum: { grossAmount: true }, _count: true }).then((g) => {
+      const open = g.filter((x) => !x.paidAt);
+      const paid = g.filter((x) => x.paidAt);
+      const s = (xs: typeof g) => ({ count: xs.reduce((a, x) => a + x._count, 0), amount: Math.round(xs.reduce((a, x) => a + Number(x._sum.grossAmount ?? 0), 0) * 100) / 100 });
+      return { open: s(open), paid: s(paid) };
+    }),
+    prisma.activity.findMany({
+      where: { type: "INVOICE", delivery: { in: ["SENT", "SIMULATED", "CONFIRMED_BY_AGENT"] } },
+      select: { data: true, delivery: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+  // Versandstand je Rechnung (letzter Versand)
+  const sent = new Map<string, { at: Date; delivery: string }>();
+  for (const a of sentActs) {
+    const id = (a.data as { invoiceId?: string } | null)?.invoiceId;
+    if (id && !sent.has(id)) sent.set(id, { at: a.createdAt, delivery: a.delivery! });
+  }
+  return { rows: rows.map((r) => ({ ...r, sent: sent.get(r.id) ?? null })), sums };
+}

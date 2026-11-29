@@ -119,6 +119,18 @@ test("Produkt, Rabatt, Kommentar in der Zeile: gespeichert, „letzte Aktion“ 
   await expect(hist).toContainText("Rabatt geändert");
   await expect(hist).toContainText("Will Angebot bis Freitag");
   await expect(hist).toContainText("Anna Becker");
+  // Kommentar in der Karte mit Datum, Uhrzeit und Autor
+  const card = page.getByTestId("lead-card");
+  await expect(card.getByTestId("card-comment-text")).toHaveText("Will Angebot bis Freitag");
+  await expect(card.getByTestId("card-comment-meta")).toContainText(today);
+  await expect(card.getByTestId("card-comment-meta")).toContainText(/\d{2}:\d{2}/);
+  await expect(card.getByTestId("card-comment-meta")).toContainText("Anna Becker");
+  // neuer Kommentar bei offener Karte → Karte aktualisiert sich, alter steht unter „früher“
+  await row(page, id).getByTestId("comment-view").click();
+  await row(page, id).getByTestId("comment-input").fill("Zahlt nach Lieferung");
+  await row(page, id).getByTestId("comment-input").press("Enter");
+  await expect(card.getByTestId("card-comment-text")).toHaveText("Zahlt nach Lieferung");
+  await expect(card.getByTestId("card-comment-previous")).toContainText("Will Angebot bis Freitag");
 });
 
 test("Kundenkarte klappt unter der Zeile auf, nur eine offen, zweiter Klick schließt, Seite bleibt", async ({ page }) => {

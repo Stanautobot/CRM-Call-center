@@ -32,7 +32,9 @@ describe("homeFor / isPublicPath", () => {
   it("Startseiten", () => {
     expect(homeFor("AGENT")).toBe("/agent");
     expect(homeFor("SUPERVISOR")).toBe("/supervisor");
-    expect(homeFor("ADMIN")).toBe("/admin");
+    expect(homeFor("ADMIN")).toBe("/agent");
+    expect(canAccess("AGENT", "/agent/invoices")).toBe(false);
+    expect(canAccess("SUPERVISOR", "/agent/invoices")).toBe(true);
   });
   it("öffentliche Pfade", () => {
     expect(isPublicPath("/login")).toBe(true);

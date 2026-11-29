@@ -10,6 +10,8 @@ import { AgentHeader } from "@/components/leads/agent-header";
 import { LEAD_BUCKETS, leadCounts } from "@/modules/leads/status";
 import { agentContext } from "@/modules/leads/agent-context";
 import { agentStats } from "@/modules/leads/agent-stats";
+import { teamStats } from "@/modules/leads/team-stats";
+import { TeamDashboard } from "@/components/leads/team-dashboard";
 import { resolvePeriod } from "@/modules/reports/period";
 import { contactName } from "@/modules/contacts/search";
 import { cn } from "@/lib/cn";
@@ -23,6 +25,17 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const ctx = await agentContext(user);
   const period = resolvePeriod({ period: sp.period === "7d" || sp.period === "30d" ? sp.period : "today" });
+
+  // Supervisor/Administrator: Startseite = Team-Dashboard (alle Operatoren)
+  if (user.role !== "AGENT") {
+    const team = await teamStats(period);
+    return (
+      <AppShell user={user} forbidden={sp.forbidden === "1"}>
+        <AgentHeader t={t} role={user.role} name={ctx.me.name} status={ctx.me.status} active="home" />
+        <TeamDashboard t={t} locale={locale} periodKey={period.key} team={team} />
+      </AppShell>
+    );
+  }
   // Kacheln: eigene Leads (auch für Supervisor/Admin — die Startseite zeigt immer die eigene Arbeit)
   const [counts, s] = await Promise.all([leadCounts({ ownerId: user.id }), agentStats(user.id, period)]);
   const D = t.dash;
@@ -34,7 +47,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
 
   return (
     <AppShell user={user} forbidden={sp.forbidden === "1"}>
-      <AgentHeader t={t} name={ctx.me.name} status={ctx.me.status} active="home" />
+      <AgentHeader t={t} name={ctx.me.name} role={user.role} status={ctx.me.status} active="home" />
 
       <details className="mb-5 rounded-lg border border-slate-200 bg-white p-3" open>
         <summary className="cursor-pointer text-sm font-medium text-slate-700">📞 {t.home.inbound}</summary>

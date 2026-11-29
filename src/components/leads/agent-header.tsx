@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { AgentStatus } from "@prisma/client";
+import type { AgentStatus, Role } from "@prisma/client";
 import type { Dictionary } from "@/i18n/de";
 import { fmt } from "@/i18n";
 import { StatusSwitcher } from "@/components/calls/status-switcher";
@@ -11,23 +11,27 @@ export function AgentHeader({
   name,
   status,
   active,
+  role,
 }: {
   t: Dictionary;
   name: string;
   status: AgentStatus;
-  active: "home" | "leads";
+  active: "home" | "leads" | "invoices";
+  role: Role;
 }) {
+  const lead = role !== "AGENT"; // Supervisor/Admin: Startseite = Team-Dashboard, zusätzlich Reiter „Rechnungen“
   const tabs = [
-    { key: "home", href: "/agent", label: t.home.tabs.home },
+    { key: "home", href: "/agent", label: lead ? t.home.tabs.team : t.home.tabs.home },
     { key: "leads", href: "/agent/leads", label: t.home.tabs.leads },
-  ] as const;
+    ...(lead ? [{ key: "invoices", href: "/agent/invoices", label: t.home.tabs.invoices }] : []),
+  ];
   return (
     <div className="mb-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold" data-testid="operator-name">
-          {fmt(t.home.operator, { name: name.split(" ")[0] })}
+          {role === "AGENT" ? fmt(t.home.operator, { name: name.split(" ")[0] }) : `${t.roles[role]} · ${name}`}
         </h1>
-        <StatusSwitcher status={status} labels={{ ...t.statusSwitch, status: t.status }} />
+        {role === "AGENT" && <StatusSwitcher status={status} labels={{ ...t.statusSwitch, status: t.status }} />}
       </div>
       <nav className="flex items-end gap-6 border-b border-slate-200" aria-label={t.home.tabs.home}>
         {tabs.map((tab) => (

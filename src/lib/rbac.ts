@@ -8,6 +8,7 @@ const RULES: { prefix: string; roles: Role[] }[] = [
   { prefix: "/import", roles: ["SUPERVISOR", "ADMIN"] },
   { prefix: "/account", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
   { prefix: "/invoices", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
+  { prefix: "/agent/invoices", roles: ["SUPERVISOR", "ADMIN"] },
   { prefix: "/agent", roles: ["AGENT", "SUPERVISOR", "ADMIN"] },
 ];
 
@@ -29,7 +30,7 @@ export function canAccess(role: Role | undefined | null, pathname: string): bool
 export function homeFor(role: Role): string {
   switch (role) {
     case "ADMIN":
-      return "/admin";
+      return "/agent"; // Team-Dashboard, Rechnungen, Leads
     case "SUPERVISOR":
       return "/supervisor";
     default:

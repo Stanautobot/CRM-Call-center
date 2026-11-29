@@ -55,7 +55,10 @@ export function LeadDetailsPanel({
   canEmail,
   canConfirmPayment,
   privacy,
+  reloadKey,
 }: {
+  /** ändert sich, wenn in der Tabellenzeile etwas gespeichert wurde (Kommentar, Status …) → Karte neu laden */
+  reloadKey?: string;
   canConfirmPayment?: boolean;
   privacy?: { canExport: boolean; canErase: boolean };
   contactId: string;
@@ -74,7 +77,7 @@ export function LeadDetailsPanel({
     return () => {
       alive = false;
     };
-  }, [contactId, version]);
+  }, [contactId, version, reloadKey]);
 
   const L = labels.card;
   const dt = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" });
@@ -150,6 +153,34 @@ export function LeadDetailsPanel({
               }
             />
           </dl>
+        </section>
+        <section className="rounded-md border border-slate-200 bg-white p-3" data-testid="card-comment">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">✎ {L.comment}</h3>
+          {d.comment ? (
+            <div className="rounded-md bg-amber-50 p-2">
+              <p className="whitespace-pre-wrap break-words text-slate-800" data-testid="card-comment-text">
+                {d.comment.text}
+              </p>
+              <p className="mt-1 text-xs text-slate-500" data-testid="card-comment-meta">
+                {[d.comment.at ? dt.format(new Date(d.comment.at)) : null, d.comment.by].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+          ) : (
+            <p className="text-slate-400">{L.noComment}</p>
+          )}
+          {d.previousComments.length > 0 && (
+            <ul className="mt-2 space-y-1 border-t border-slate-100 pt-2 text-xs text-slate-600" data-testid="card-comment-previous">
+              {d.previousComments.map((c) => (
+                <li key={c.id}>
+                  <span className="text-slate-400">
+                    {dt.format(new Date(c.at))}
+                    {c.by ? ` · ${c.by}` : ""}:
+                  </span>{" "}
+                  {c.text}
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
         <section className="rounded-md border border-slate-200 bg-white p-3">
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">C · {L.orders}</h3>

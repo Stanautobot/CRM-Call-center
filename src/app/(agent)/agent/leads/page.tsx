@@ -24,7 +24,7 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
 
   return (
     <AppShell user={user}>
-      <AgentHeader t={t} name={ctx.me.name} status={ctx.me.status} active="leads" />
+      <AgentHeader t={t} name={ctx.me.name} role={user.role} status={ctx.me.status} active="leads" />
       <div className="mb-2 flex items-center justify-end gap-3">
         {sp.erased === "1" && (
           <p role="status" className="mr-auto rounded-md bg-green-50 px-3 py-1.5 text-sm text-green-800" data-testid="erased">

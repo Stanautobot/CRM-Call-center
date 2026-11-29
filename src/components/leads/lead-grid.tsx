@@ -352,6 +352,7 @@ export function LeadGrid({
                         onInvoice={() => setInvoiceFor(r.id)}
                         canConfirmPayment={canConfirmPayment}
                         privacy={privacy}
+                        reloadKey={`${r.commentAt}|${r.status}|${r.lastActionAt}`}
                       />
                     </td>
                   </tr>

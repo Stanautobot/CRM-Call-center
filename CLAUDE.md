@@ -9,7 +9,7 @@
   Nicht wieder einführen; was davon gebraucht wird (neuer Lead, Kundenkarte, DSGVO), gehört in „Leads“.
 - **Nicht erweitern** (alte Architektur, wird später entfernt oder angepasst): Kampagnen, Lead-Import, Supervisor-Dashboard und
   Verwaltung (`/admin`) — dort nur das Nötigste, damit nichts kaputtgeht. Keine neuen Seiten oder Menüpunkte dort.
-- Rollenabhängige Funktionen (z. B. Zahlung bestätigen = nur Administrator) ebenfalls in „Leads“ einblenden, nicht als eigene Admin-Seite.
+- Rollenabhängige Funktionen (z. B. Zahlung bestätigen = nur Administrator) im Arbeitsplatz umsetzen: in „Leads“ einblenden oder als eigener Reiter des Arbeitsplatzes nur für diese Rolle (Team-Dashboard, Rechnungen) — nicht in der alten Verwaltung (`/admin`).
 
 ## Sonstiges
 

@@ -20,7 +20,8 @@ test("Supervisor landet auf dem Dashboard mit Live-Agenten", async ({ page }) =>
 
 test("Admin sieht Benutzerliste", async ({ page }) => {
   await login(page, "admin@demo.local");
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL(/\/agent$/); // Admin startet im Team-Dashboard
+  await page.goto("/admin");
   await expect(page.getByRole("cell", { name: "agent5@demo.local" })).toBeVisible();
 });
 

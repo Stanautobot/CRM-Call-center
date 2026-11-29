@@ -286,3 +286,48 @@ test("Verkaufszyklus in Leads: Angebot per E-Mail → „Angebot gesendet“ →
   await admin.close();
   await agent.close();
 });
+
+test("Administrator: Team-Dashboard je Operator und Reiter „Rechnungen“ → „Als bezahlt markieren“ → Lead „Bestellung“", async ({ browser }) => {
+  // Operator erstellt eine Rechnung aus dem Angebot (offen)
+  const lead = await db.contact.findFirstOrThrow({
+    where: { owner: { email: "agent5@demo.local" }, offerItems: { some: {} }, leadStatus: { notIn: ["WON", "DO_NOT_CALL"] }, deletedAt: null },
+  });
+  const agent = await browser.newPage();
+  await login(agent, "agent5@demo.local");
+  await expect(agent.getByRole("link", { name: "Rechnungen", exact: true })).toHaveCount(0); // Operator sieht den Reiter nicht
+  expect((await agent.goto("/agent/invoices"))?.url()).toMatch(/forbidden=1/);
+  await agent.goto(`/agent/leads?q=${lead.customerNo}`);
+  await agent.locator(`tr[data-lead="${lead.id}"]`).getByRole("button", { name: "Rechnung", exact: true }).click();
+  await agent.getByTestId("invoice-dialog").getByRole("button", { name: "Rechnung erstellen" }).click();
+  const subj = agent.getByTestId("message-dialog").getByLabel("Betreff");
+  await expect(subj).toHaveValue(/\d{10}$/);
+  const number = (await subj.inputValue()).split(" ").pop()!;
+  await agent.getByTestId("message-dialog").getByTestId("message-send").click();
+  await expect(agent.getByTestId("message-dialog").getByTestId("message-result")).toBeVisible();
+
+  const admin = await browser.newPage();
+  await login(admin, "admin@demo.local");
+  await expect(admin).toHaveURL(/\/agent$/);
+  // Team-Dashboard: Zeile je Operator, Summe
+  const laura = admin.getByTestId("team-table").locator('tr[data-user="Laura Schmidt"]');
+  await expect(laura).toBeVisible();
+  expect(Number(await laura.locator('[data-col="invoicesCreated"]').textContent())).toBeGreaterThanOrEqual(1);
+  await expect(admin.getByTestId("team-total")).toBeVisible();
+
+  // Reiter „Rechnungen“: offene Rechnung → als bezahlt markieren
+  await admin.getByRole("link", { name: "Rechnungen", exact: true }).click();
+  const inv = admin.locator(`tr[data-invoice="${number}"]`);
+  await expect(inv).toHaveAttribute("data-paid", "0");
+  await expect(inv.getByTestId("sent-info")).toBeVisible();
+  admin.once("dialog", (d) => void d.accept());
+  await inv.getByRole("button", { name: /Als bezahlt markieren/ }).click();
+  await expect(inv).toHaveCount(0); // verlässt den Filter „Offen“
+  await admin.getByTestId("inv-filter-paid").click();
+  await expect(admin.locator(`tr[data-invoice="${number}"]`).getByTestId("paid-info")).toContainText("Admin");
+
+  // beim Operator: Lead ist „Bestellung“
+  await agent.goto(`/agent/leads?q=${lead.customerNo}`);
+  await expect(agent.locator(`tr[data-lead="${lead.id}"]`).getByTestId("lead-status")).toHaveValue("WON");
+  await admin.close();
+  await agent.close();
+});

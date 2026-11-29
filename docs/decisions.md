@@ -245,6 +245,15 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Die Lead-Tabelle steht nur noch im Reiter „Leads“ (keine doppelte Tabelle auf der Startseite).
 - Gesprächsdauer/AHT gibt es ohne Fonial-Journal nicht und werden deshalb nicht angezeigt.
 
+## Administrator im Arbeitsplatz: Team-Dashboard und Reiter „Rechnungen“; Kommentar in der Kundenkarte (2026-11-29)
+
+- **Kommentar in der Kundenkarte** (zwischen B und C): aktueller Kurzkommentar mit Datum, Uhrzeit und Autor, darunter bis zu 5 frühere Kommentare aus der Historie. Eingetragen wird weiter in der Tabellenspalte „Kommentar“; die offene Karte lädt nach jeder Änderung in der Zeile neu.
+- **Admin-Bereich im Arbeitsplatz** (nicht in der alten Verwaltung, siehe `CLAUDE.md`). Supervisor und Administrator sehen die Reiter **Team-Dashboard · Leads · Rechnungen**; der Administrator landet nach dem Login im Team-Dashboard (`/agent`).
+  - **Team-Dashboard:** Zeitraum Heute/7/30 Tage; Summen (Anrufe gestartet, E-Mails, Angebote, Rechnungen gesendet/erstellt, Bestellungen, Umsatz, offene Rechnungen) und Tabelle **je Operator** mit allen Kennzahlen wie im Operator-Dashboard (zusätzlich Mahnungen, SMS/WhatsApp, neue Leads, Statusänderungen, Kommentare), Live-Status als Punkt, Summenzeile. Klick auf den Namen → seine Rechnungen. Gleiche Definitionen wie `agent-stats.ts` (Modul `team-stats.ts`).
+  - **Rechnungen:** alle erstellten Rechnungen; Summen offen/bezahlt; Filter offen/bezahlt/alle, Operator, Suche (Nr., Kunde, E-Mail, Kundennr., Produkt); Spalten Nr. (→ Druckansicht), Datum, Kunde mit Lead-Status (→ Karte in Leads), Positionen, Betrag, Operator, Versand (✉ gesendet / 🧪 Testversand / nicht versendet), Zahlung. **„Als bezahlt markieren“** (nur Administrator, mit Rückfrage) = gleiche Logik wie bisher: Rechnung bezahlt, Bestellung in der Historie, Lead des Operators → „Bestellung“. Supervisor sieht nur.
+  - Die Bestätigung direkt in der Lead-Zeile/Karte bleibt zusätzlich erhalten.
+- Operatoren sehen weder den Reiter noch die Seite (`/agent/invoices` → kein Zugriff).
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

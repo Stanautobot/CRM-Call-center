@@ -80,6 +80,7 @@ test("Supervisor sieht Export, aber keine Löschung; Agent sieht keinen Datensch
 test("Benutzerverwaltung: anlegen → erster Login → Passwort ändern → deaktivieren", async ({ browser }) => {
   const admin = await browser.newPage();
   await login(admin, "admin@demo.local");
+  await admin.goto("/admin");
   await admin.getByLabel("Name", { exact: true }).fill("Neue Kollegin");
   await admin.getByLabel("E-Mail", { exact: true }).fill("kollegin@demo.local");
   await admin.getByLabel("Durchwahl").fill("120");
