@@ -31,6 +31,7 @@ export const ru: Dictionary = {
     createContact: "Создать контакт",
   },
   call: {
+    more: "Заметка / время перезвона", tableHint: "… или просто выберите статус в таблице лидов.",
     dial: "Позвонить",
     active: "Текущий звонок",
     inbound: "Входящий",

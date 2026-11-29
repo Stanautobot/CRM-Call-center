@@ -33,7 +33,7 @@ test("„Rechnung“-Symbol steht vor E-Mail und hat Tooltip", async ({ page }) 
 });
 
 test("Rechnung erstellen: Bankdaten, Hinweis auf fehlende Pflichtangaben, Nummer TTMMJJJJ01, nächste …02", async ({ page }) => {
-  const c = await db.contact.findFirstOrThrow({ where: { owner: { email: "agent1@demo.local" }, orders: { some: {} }, email: { not: null }, productId: { not: null } } });
+  const c = await db.contact.findFirstOrThrow({ where: { owner: { email: "agent1@demo.local" }, orders: { some: {} }, email: { not: null }, productId: { not: null }, discountPct: null } });
   contactId = c.id;
   const before = await db.invoice.count({ where: { number: { startsWith: today() } } });
   await login(page, "agent1@demo.local");

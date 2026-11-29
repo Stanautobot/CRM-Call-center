@@ -326,6 +326,9 @@ async function main() {
       },
     });
   }
+  // Rückruf-Erinnerungen nur für Leads im Status „Rückruf“ (gleiche Regel wie im Betrieb)
+  await prisma.$executeRawUnsafe(`UPDATE "Task" t SET status = 'DONE', "doneAt" = NOW() FROM "Contact" c WHERE t."contactId" = c.id AND t.type = 'CALLBACK' AND t.status = 'OPEN' AND c."leadStatus" <> 'CALLBACK'`);
+
   // einige Leads haben bereits eine E-Mail bekommen
   const inProgress = await prisma.contact.findMany({ where: { leadStatus: "IN_PROGRESS" }, take: 4, select: { id: true } });
   await prisma.contact.updateMany({ where: { id: { in: inProgress.map((c) => c.id) } }, data: { leadStatus: "EMAIL_SENT", leadStatusAt: new Date(), lastContactAt: new Date() } });

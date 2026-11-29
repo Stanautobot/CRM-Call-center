@@ -272,3 +272,18 @@ test("Fünfstellige Kundennummer: in Tabelle, Karte und Suche", async ({ page })
   const all = await db.contact.findMany({ select: { customerNo: true } });
   expect(new Set(all.map((x) => x.customerNo)).size).toBe(all.length);
 });
+
+test("Anrufen aus der Tabelle → Status „Bestellung“ in derselben Zeile schließt den Anruf, Agent verfügbar", async ({ page }) => {
+  await recordLinks(page);
+  await login(page, "agent2@demo.local");
+  await page.getByRole("button", { name: "Verfügbar" }).click();
+  const lead = await db.contact.findFirstOrThrow({ where: { ownerId: await agentId("agent2@demo.local"), leadStatus: "NEW", consents: { some: {} } } });
+  await page.goto(`/agent/leads?q=${lead.customerNo}`);
+  await row(page, lead.id).getByRole("button", { name: /^Anrufen/ }).click();
+  await expect(page.getByTestId("active-call")).toBeVisible();
+  await row(page, lead.id).getByTestId("lead-status").selectOption("WON");
+  await expect(page.getByTestId("active-call")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Verfügbar" })).toHaveAttribute("aria-pressed", "true");
+  const call = await db.call.findFirstOrThrow({ where: { contactId: lead.id }, orderBy: { startedAt: "desc" } });
+  expect(call).toMatchObject({ state: "COMPLETED", disposition: "SUCCESS" });
+});

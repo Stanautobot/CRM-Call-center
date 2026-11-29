@@ -31,6 +31,7 @@ export const en: Dictionary = {
     createContact: "Create contact",
   },
   call: {
+    more: "Note / callback time", tableHint: "… or simply pick the status in the lead table.",
     dial: "Call",
     active: "Active call",
     inbound: "Inbound",

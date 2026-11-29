@@ -49,6 +49,31 @@ export function leadStatusForDisposition(d: Disposition): LeadStatus | null {
   }
 }
 
+/** Lead-Status aus der Tabelle → Anrufergebnis (wenn der Agent gerade mit diesem Lead telefoniert). */
+export function dispositionForLeadStatus(s: LeadStatus): Disposition {
+  switch (s) {
+    case "NO_ANSWER":
+      return "NO_ANSWER";
+    case "CALLBACK":
+      return "CALLBACK";
+    case "WON":
+      return "SUCCESS";
+    case "NOT_INTERESTED":
+      return "NOT_INTERESTED";
+    case "WRONG_NUMBER":
+      return "WRONG_NUMBER";
+    case "DO_NOT_CALL":
+      return "DO_NOT_CALL";
+    default:
+      return "CONNECTED"; // Interessiert, Termin, Angebot, E-Mail, In Bearbeitung
+  }
+}
+
+/** Offene Rückruf-Erinnerungen eines Kontakts erledigen (veraltet, sobald sich der Status ändert oder ein neuer Rückruf kommt). */
+export async function closeOpenCallbacks(tx: Tx, contactId: string, now: Date) {
+  await tx.task.updateMany({ where: { contactId, type: "CALLBACK", status: "OPEN" }, data: { status: "DONE", doneAt: now } });
+}
+
 /** Statuswechsel mit Eintrag in der Kundenhistorie (eine Stelle für alle Wege: manuell, Anruf, E-Mail). */
 export async function changeLeadStatusTx(
   tx: Tx,
@@ -59,6 +84,8 @@ export async function changeLeadStatusTx(
   via: "manual" | "call" | "email",
 ) {
   await tx.contact.update({ where: { id: c.id }, data: { leadStatus: to, leadStatusAt: now, lastActionAt: now } });
+  // Rückruf-Erinnerung ist erledigt, sobald der Lead einen anderen Status bekommt
+  if (to !== "CALLBACK") await closeOpenCallbacks(tx, c.id, now);
   if (c.leadStatus !== to) {
     await tx.activity.create({ data: { contactId: c.id, userId, type: "STATUS_CHANGE", data: { from: c.leadStatus, to, via }, createdAt: now } });
   }
@@ -96,6 +123,7 @@ export async function setLeadStatus(
       }
     }
     if (status === "CALLBACK") {
+      await closeOpenCallbacks(tx, c.id, now); // neuer Termin ersetzt den alten
       await tx.task.create({
         data: {
           type: "CALLBACK",

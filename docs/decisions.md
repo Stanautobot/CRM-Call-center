@@ -155,6 +155,13 @@ Format: Datum — Entscheidung — Begründung. Neue Einträge unten anhängen.
   - Rechnung: Dialog mit Menge und Einzelpreis, Betrag wird **auf dem Server** berechnet; Druckansicht mit Spalten Menge, Einzelpreis, Rabatt, Betrag; Rechnungs-E-Mail mit der Position.
 - Ältere Rechnungen/Bestellungen ohne Einzelpreis werden als Einzelposten (Menge 1, Betrag = Gesamt) angezeigt.
 
+## Lead-Tabelle schließt den Anruf, kompakte Anrufleiste (2026-11-29)
+
+- **Status in der Lead-Tabelle = Anrufergebnis:** Telefoniert der Agent gerade mit diesem Lead, schließt die Statuswahl in der Zeile den Anruf ab (Zuordnung: Nicht erreicht → keine Antwort, Rückruf → Rückruf mit Termin, Bestellung → Erfolg, Kein Interesse / Falsche Nummer / Nicht anrufen → gleichnamig, alle übrigen → Gespräch geführt). Der Agent ist danach sofort „verfügbar“ (Nachbearbeitung = 0). Kampagne, Berichte und Sperrliste werden wie beim Ergebnis-Knopf fortgeschrieben; Status, Rückruf-Aufgabe und Sperrliste setzt der Status-Weg (keine Doppelungen).
+- **Anrufleiste** statt großem Panel: eine Zeile mit Kontakt, Timer und Ergebnis-Knöpfen; Notiz und Rückruftermin klappen nur bei Bedarf auf. Bleibt für eingehende Anrufe und den Kampagnen-Modus nötig (dort gibt es keine Lead-Tabelle).
+- **Rückruf-Erinnerungen** sind nur für Leads im Status „Rückruf“ offen: jeder andere Status erledigt sie, ein neuer Termin ersetzt den alten. Migration bereinigt bestehende veraltete Erinnerungen.
+- Ohne Fonial-Anbindung weiß das CRM nicht selbst, ob ein Anruf angenommen wurde — das Ergebnis kommt weiterhin vom Agenten (ein Klick). Mit Fonial-Journal/Webhooks (Phase 6) können unbeantwortete Anrufe automatisch als „nicht erreicht“ geschlossen werden.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

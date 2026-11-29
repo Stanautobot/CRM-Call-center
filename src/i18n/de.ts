@@ -29,6 +29,7 @@ export const de = {
     createContact: "Neuen Kontakt anlegen",
   },
   call: {
+    more: "Notiz / Rückruftermin", tableHint: "… oder einfach den Status in der Lead-Tabelle wählen.",
     dial: "Anrufen",
     active: "Laufender Anruf",
     inbound: "Eingehend",

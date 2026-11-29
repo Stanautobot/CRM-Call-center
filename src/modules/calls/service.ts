@@ -4,7 +4,8 @@ import { normalizePhone } from "@/lib/phone";
 import { audit } from "@/lib/audit";
 import { getTelephony } from "@/telephony";
 import { formatDialNumber } from "@/telephony/dial";
-import { applyCallToLead } from "@/modules/leads/status";
+import { applyCallToLead, closeOpenCallbacks, dispositionForLeadStatus } from "@/modules/leads/status";
+import type { LeadStatus } from "@prisma/client";
 import { marketingCallAllowed } from "@/modules/contacts/consent";
 import { applyCallToCampaign } from "@/modules/campaigns/queue";
 import { changeStatus } from "@/modules/agents/status";
@@ -109,6 +110,10 @@ export async function completeCall(input: {
   note?: string | null;
   callbackAt?: Date | null;
   now?: Date;
+  /** Abschluss über den Lead-Status in der Tabelle: Status, Rückruf-Aufgabe und Sperrliste setzt dann setLeadStatus. */
+  viaLeadStatus?: boolean;
+  /** danach direkt „verfügbar“ statt Nachbearbeitung */
+  thenAvailable?: boolean;
 }): Promise<Result<{ callId: string; taskId?: string }>> {
   const call = await prisma.call.findUnique({ where: { id: input.callId }, include: { contact: true } });
   if (!call || call.agentId !== input.agentId) return { ok: false, error: "NOT_FOUND" };
@@ -127,7 +132,11 @@ export async function completeCall(input: {
     await changeStatus(tx, input.agentId, "WRAP_UP", now);
 
     await applyCallToCampaign(tx, call, input.disposition, now, input.callbackAt);
-    await applyCallToLead(tx, call.contactId, input.disposition, now, input.agentId);
+    if (input.viaLeadStatus) {
+      if (call.contactId) await tx.contact.update({ where: { id: call.contactId }, data: { lastContactAt: now, lastActionAt: now } });
+    } else {
+      await applyCallToLead(tx, call.contactId, input.disposition, now, input.agentId);
+    }
 
     if (input.disposition === "DO_NOT_CALL") {
       await tx.doNotCall.upsert({
@@ -137,7 +146,8 @@ export async function completeCall(input: {
       });
     }
 
-    if (input.disposition === "CALLBACK") {
+    if (input.disposition === "CALLBACK" && !input.viaLeadStatus) {
+      if (call.contactId) await closeOpenCallbacks(tx, call.contactId, now); // neuer Termin ersetzt den alten
       const dueAt = input.callbackAt ?? new Date(now.getTime() + 24 * 3600_000);
       const name = call.contact ? [call.contact.firstName, call.contact.lastName].filter(Boolean).join(" ") : call.e164;
       const task = await tx.task.create({
@@ -155,8 +165,19 @@ export async function completeCall(input: {
     return undefined;
   });
 
-  await audit({ userId: input.agentId, action: "call_completed", entityType: "Call", entityId: call.id, meta: { disposition: input.disposition } });
+  await audit({ userId: input.agentId, action: "call_completed", entityType: "Call", entityId: call.id, meta: { disposition: input.disposition, viaLeadStatus: !!input.viaLeadStatus } });
+  if (input.thenAvailable) await prisma.$transaction((tx) => changeStatus(tx, input.agentId, "AVAILABLE", now));
   return { ok: true, data: { callId: call.id, taskId } };
+}
+
+/**
+ * Lead-Tabelle: Agent setzt den Status eines Leads, mit dem er gerade telefoniert → laufender Anruf wird mit
+ * passendem Ergebnis abgeschlossen (Kampagne, Berichte), Agent danach verfügbar. Kein laufender Anruf → nichts.
+ */
+export async function closeCallForLead(agentId: string, contactId: string, status: LeadStatus, callbackAt?: Date | null, now: Date = new Date()) {
+  const call = await prisma.call.findFirst({ where: { agentId, contactId, state: "IN_PROGRESS" }, select: { id: true } });
+  if (!call) return null;
+  return completeCall({ callId: call.id, agentId, disposition: dispositionForLeadStatus(status), callbackAt, now, viaLeadStatus: true, thenAvailable: true });
 }
 
 /** Status manuell setzen. Während eines laufenden Anrufs nicht möglich. */
