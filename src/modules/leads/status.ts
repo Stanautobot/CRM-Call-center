@@ -156,6 +156,8 @@ export type LeadFilter = {
   discount?: number | null;
   sort?: LeadSort | null;
   dir?: "asc" | "desc" | null;
+  /** nur in „Bestellung“: Bezahlt / Versandt / Zugestellt */
+  stage?: "PAID" | "SHIPPED" | "DELIVERED" | null;
 };
 
 function orderBy(f: LeadFilter): Prisma.ContactOrderByWithRelationInput[] {
@@ -186,6 +188,7 @@ export async function listLeads(scope: LeadScope, filter: LeadFilter) {
     ...(filter.status ? { leadStatus: filter.status } : {}),
     ...(filter.productId ? { productId: filter.productId === "none" ? null : filter.productId } : {}),
     ...(filter.discount != null ? { discountPct: filter.discount === 0 ? null : filter.discount } : {}),
+    ...(filter.stage ? { orderStage: filter.stage } : {}),
     ...(q
       ? {
           OR: [
@@ -216,10 +219,17 @@ export async function listLeads(scope: LeadScope, filter: LeadFilter) {
         leadCommentBy: { select: { name: true } },
         _count: { select: { offerItems: true } },
         invoices: { where: { paidAt: null }, orderBy: { issuedAt: "desc" }, select: { id: true, number: true, grossAmount: true } },
+        orders: { where: { trackingNumber: { not: null } }, orderBy: { orderedAt: "desc" }, take: 1, select: { id: true, number: true, trackingNumber: true, carrier: true } },
         // nächster offener Rückruf (Anzeige „wann zurückrufen“)
         tasks: { where: { status: "OPEN", type: "CALLBACK" }, orderBy: { dueAt: "asc" }, take: 1, select: { dueAt: true } },
       },
     }),
   ]);
   return { total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), rows };
+}
+
+/** „Bestellung“ unterteilt nach Versandstand (Bezahlt / Versandt / Zugestellt). */
+export async function orderStageCounts(scope: LeadScope) {
+  const rows = await prisma.contact.groupBy({ by: ["orderStage"], where: { ...scope, deletedAt: null, leadStatus: "WON" }, _count: true });
+  return Object.fromEntries(rows.filter((r) => r.orderStage).map((r) => [r.orderStage, r._count])) as Partial<Record<"PAID" | "SHIPPED" | "DELIVERED", number>>;
 }

@@ -14,6 +14,7 @@ import { MessageDialog, type MessageKind } from "./message-dialog";
 import { ChatIcon, InvoiceIcon, MailIcon, SmsIcon } from "./icons";
 import { InvoiceDialog } from "./invoice-dialog";
 import { ConfirmPaymentButton } from "./confirm-payment-button";
+import { reassignLeadAction } from "@/modules/leads/status-actions";
 import { cn } from "@/lib/cn";
 
 export type LeadRow = {
@@ -29,6 +30,13 @@ export type LeadRow = {
   productQty: number;
   /** Positionen im Angebot (Kundenkarte); Tabelle zeigt Position 1 und „+N“ */
   offerCount: number;
+  /** nur „Bestellung“: Bezahlt → Versandt → Zugestellt */
+  orderStage: "PAID" | "SHIPPED" | "DELIVERED" | null;
+  /** Stammkunde (hat schon bestellt) */
+  isRegular: boolean;
+  /** neueste Sendungsnummer */
+  tracking: { orderId: string; number: string; carrier: string | null } | null;
+  ownerId: string | null;
   /** unbezahlte Rechnungen (neueste zuerst) — Administrator bestätigt hier den Zahlungseingang */
   openInvoices: { id: string; number: string; gross: number }[];
   discountPct: number | null;
@@ -64,7 +72,9 @@ function CommentCell({
   value,
   meta,
   labels,
+  readOnly,
 }: {
+  readOnly?: boolean;
   contactId: string;
   value: string | null;
   meta: string | null; // „28.11.26, 14:05 · Anna Becker“
@@ -85,6 +95,7 @@ function CommentCell({
       <span className="block">
       <button
         type="button"
+        disabled={readOnly}
         onClick={() => {
           setText(value ?? "");
           setEdit(true);
@@ -139,7 +150,10 @@ export function LeadGrid({
   canConfirmPayment,
   initialOpen,
   privacy,
+  operators,
 }: {
+  /** nur Administrator: Lead einem anderen Operator zuweisen */
+  operators: { id: string; name: string }[];
   privacy: { canExport: boolean; canErase: boolean };
   canConfirmPayment: boolean;
   /** Karte dieses Leads beim Laden aufklappen (z. B. nach „Kundenkarte öffnen“ / „Neuer Lead“) */
@@ -174,6 +188,8 @@ export function LeadGrid({
     });
 
   const iconBtn = "inline-flex h-8 w-7 items-center justify-center rounded-md hover:bg-slate-100 disabled:opacity-30";
+  // „Bestellung“: Operator kann nur noch die Sendungsnummer schicken (Administrator darf alles)
+  const isLocked = (r: LeadRow) => r.status === "WON" && !canConfirmPayment;
   const statusLabels = { status: labels.home.status, callbackAt: labels.home.callbackAt, ok: labels.home.ok, confirmDnc: labels.home.confirmDnc, names: labels.leadStatus };
 
   return (
@@ -213,6 +229,11 @@ export function LeadGrid({
                       <span className="mr-1 inline-block w-3 text-slate-400">{open === r.id ? "▾" : "▸"}</span>
                       {r.name}
                     </button>
+                    {r.isRegular && (
+                      <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800" title={L.regularHint} data-testid="regular-badge">
+                        ★ {L.regular}
+                      </span>
+                    )}
                     <span className="block pl-4 text-xs text-slate-500">
                       <span className="font-mono text-slate-600" title={L.customerNo} data-testid="customer-no">
                         #{r.customerNo}
@@ -223,7 +244,26 @@ export function LeadGrid({
                     {/* Supervisor/Admin: Betreuer unter dem Namen statt eigener Spalte (Tabelle passt auf 1280 px) */}
                     {showOwner && (
                       <span className="block pl-4 text-xs text-slate-500" title={labels.home.owner} data-testid="lead-owner">
-                        👤 {r.owner ?? "—"}
+                        👤{" "}
+                        {operators.length > 0 ? (
+                          <select
+                            value={r.ownerId ?? ""}
+                            onChange={(e) => e.target.value && save(() => reassignLeadAction(r.id, e.target.value))}
+                            aria-label={labels.home.owner}
+                            className="h-6 max-w-[9rem] rounded border border-slate-200 bg-white px-1 text-xs"
+                            data-testid="lead-owner-select"
+                          >
+                            {!r.ownerId && <option value="">—</option>}
+                            {r.ownerId && !operators.some((o) => o.id === r.ownerId) && <option value={r.ownerId}>{r.owner}</option>}
+                            {operators.map((o) => (
+                              <option key={o.id} value={o.id}>
+                                {o.name}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          (r.owner ?? "—")
+                        )}
                       </span>
                     )}
                   </td>
@@ -233,7 +273,7 @@ export function LeadGrid({
                       onChange={(e) => save(() => setLeadQuantityAction(r.id, Number(e.target.value)))}
                       aria-label={L.quantity}
                       title={L.quantity}
-                      disabled={!r.productId}
+                      disabled={!r.productId || isLocked(r)}
                       className="mr-1 h-8 w-12 rounded-md border border-slate-300 bg-white px-1 text-sm disabled:opacity-40"
                       data-testid="lead-qty"
                     >
@@ -248,7 +288,8 @@ export function LeadGrid({
                       onChange={(e) => save(() => setLeadProductAction(r.id, e.target.value || null))}
                       aria-label={L.product}
                       title={products.find((p) => p.id === r.productId)?.name ?? L.noProduct}
-                      className="h-8 w-40 rounded-md border border-slate-300 bg-white px-1 text-sm"
+                      disabled={isLocked(r)}
+                      className="h-8 w-40 rounded-md border border-slate-300 bg-white px-1 text-sm disabled:bg-slate-50 disabled:text-slate-500"
                       data-testid="lead-product"
                     >
                       <option value="">{L.noProduct}</option>
@@ -275,7 +316,8 @@ export function LeadGrid({
                       value={r.discountPct ?? ""}
                       onChange={(e) => save(() => setLeadDiscountAction(r.id, e.target.value ? Number(e.target.value) : null))}
                       aria-label={L.discount}
-                      className="h-8 w-16 rounded-md border border-slate-300 bg-white px-1 text-sm"
+                      disabled={isLocked(r)}
+                      className="h-8 w-16 rounded-md border border-slate-300 bg-white px-1 text-sm disabled:bg-slate-50 disabled:text-slate-500"
                       data-testid="lead-discount"
                     >
                       <option value="">{L.noDiscount}</option>
@@ -292,10 +334,29 @@ export function LeadGrid({
                       value={r.comment}
                       meta={r.commentAt ? [dt.format(new Date(r.commentAt)), r.commentBy].filter(Boolean).join(" · ") : null}
                       labels={L}
+                      readOnly={isLocked(r)}
                     />
                   </td>
                   <td className="px-2 py-2">
-                    <LeadStatusSelect contactId={r.id} status={r.status} options={[]} labels={statusLabels} />
+                    <LeadStatusSelect contactId={r.id} status={r.status} options={[]} labels={statusLabels} disabled={isLocked(r)} />
+                    {r.status === "WON" && r.orderStage && (
+                      <span
+                        className={cn(
+                          "mt-0.5 block text-xs font-medium",
+                          r.orderStage === "DELIVERED" ? "text-green-700" : r.orderStage === "SHIPPED" ? "text-sky-700" : "text-slate-600",
+                        )}
+                        data-testid="order-stage"
+                        data-stage={r.orderStage}
+                      >
+                        {r.orderStage === "DELIVERED" ? "✓" : r.orderStage === "SHIPPED" ? "📦" : "💶"} {L.stage[r.orderStage]}
+                        {r.tracking && r.orderStage !== "PAID" && (
+                          <span className="block font-mono font-normal text-slate-500" data-testid="tracking-no">
+                            {r.tracking.carrier ? `${r.tracking.carrier} ` : ""}
+                            {r.tracking.number}
+                          </span>
+                        )}
+                      </span>
+                    )}
                     {r.callbackDue && (
                       <span className={`mt-0.5 block text-xs ${new Date(r.callbackDue).getTime() < now ? "font-medium text-red-600" : "text-slate-500"}`} data-testid="callback-due">
                         ⏰ {dt.format(new Date(r.callbackDue))}
@@ -319,6 +380,30 @@ export function LeadGrid({
                     {r.lastActionAt ? dt.format(new Date(r.lastActionAt)) : "—"}
                   </td>
                   <td className="whitespace-nowrap px-1 py-1" data-noexpand>
+                    {isLocked(r) ? (
+                      <span className="inline-flex items-center gap-0.5" data-testid="tracking-actions">
+                        {r.tracking ? (
+                          <>
+                            <span className="mr-1 text-xs text-slate-500">📦</span>
+                            <button type="button" className={`${iconBtn} text-slate-700`} disabled={!r.hasEmail} onClick={() => setDialog({ contactId: r.id, kind: "TRACKING" })} title={L.act.TRACKING} aria-label={L.act.TRACKING}>
+                              <MailIcon />
+                            </button>
+                            <button type="button" className={`${iconBtn} text-green-600`} disabled={!r.hasWhatsapp || r.blocked} onClick={() => setDialog({ contactId: r.id, kind: "TRACKING_WHATSAPP" })} title={L.act.TRACKING_WHATSAPP} aria-label={L.act.TRACKING_WHATSAPP}>
+                              <ChatIcon />
+                            </button>
+                            <button type="button" className={`${iconBtn} text-sky-700`} disabled={!r.phone || r.blocked} onClick={() => setDialog({ contactId: r.id, kind: "TRACKING_SMS" })} title={L.act.TRACKING_SMS} aria-label={L.act.TRACKING_SMS}>
+                              <SmsIcon />
+                            </button>
+                          </>
+                        ) : r.orderStage === "PAID" || !r.orderStage ? (
+                          <span className="text-xs text-slate-400" title={L.trackingPendingHint}>
+                            {L.trackingPending}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-300">—</span>
+                        )}
+                      </span>
+                    ) : (
                     <span className="inline-flex items-center gap-0.5" data-testid="lead-actions">
                       <button type="button" className={`${iconBtn} text-indigo-700`} onClick={() => setInvoiceFor(r.id)} title={L.act.RECHNUNG} aria-label={L.act.RECHNUNG}>
                         <InvoiceIcon />
@@ -337,6 +422,7 @@ export function LeadGrid({
                         <SmsIcon />
                       </button>
                     </span>
+                    )}
                   </td>
                 </tr>
                 {open === r.id && (
@@ -353,6 +439,7 @@ export function LeadGrid({
                         canConfirmPayment={canConfirmPayment}
                         privacy={privacy}
                         reloadKey={`${r.commentAt}|${r.status}|${r.lastActionAt}`}
+                        readOnly={isLocked(r)}
                       />
                     </td>
                   </tr>

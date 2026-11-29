@@ -10,6 +10,7 @@ import { ConfirmPaymentButton } from "./confirm-payment-button";
 import { EraseForm } from "@/components/privacy/erase-form";
 
 export type CardLabels = {
+  stage: Dictionary["lead"]["stage"];
   payments: Dictionary["payments"];
   privacy: Dictionary["privacy"];
   card: Dictionary["card"];
@@ -24,6 +25,9 @@ export type CardLabels = {
 const KIND_ICON: Record<HistoryItem["kind"], string> = {
   CALL_STARTED: "📞",
   PAYMENT: "💶",
+  SHIPMENT: "📦",
+  TRACKING: "🔎",
+  OWNER_CHANGE: "👤",
   EMAIL: "✉",
   MAHNUNG: "✉",
   SMS: "💬",
@@ -56,7 +60,10 @@ export function LeadDetailsPanel({
   canConfirmPayment,
   privacy,
   reloadKey,
+  readOnly,
 }: {
+  /** „Bestellung“ beim Operator: Angebot nur ansehen */
+  readOnly?: boolean;
   /** ändert sich, wenn in der Tabellenzeile etwas gespeichert wurde (Kommentar, Status …) → Karte neu laden */
   reloadKey?: string;
   canConfirmPayment?: boolean;
@@ -102,6 +109,12 @@ export function LeadDetailsPanel({
         return `${x.from != null ? `${x.from} %` : "—"} → ${x.to != null ? `${x.to} %` : "—"}`;
       case "COMMENT":
         return h.text ?? "—";
+      case "SHIPMENT":
+        return [x.orderNumber, x.carrier, x.trackingNumber, x.stage === "DELIVERED" ? labels.stage.DELIVERED : labels.stage.SHIPPED].filter(Boolean).join(" · ");
+      case "TRACKING":
+        return [x.channel, x.carrier, x.trackingNumber, x.delivery ? labels.delivery[x.delivery as keyof typeof labels.delivery] : null].filter(Boolean).join(" · ");
+      case "OWNER_CHANGE":
+        return `${x.from ?? "—"} → ${x.to ?? "—"}`;
       case "PAYMENT":
         return [x.invoiceNumber ? `Nr. ${x.invoiceNumber}` : null, x.gross != null ? eur.format(Number(x.gross)) : null, x.orderNumber ? `→ ${x.orderNumber}` : null]
           .filter(Boolean)
@@ -130,6 +143,7 @@ export function LeadDetailsPanel({
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">A · {L.personal}</h3>
           <dl>
             <Field label={L.customerNo} value={`#${d.personal.customerNo}`} />
+            {d.personal.regularSince && <Field label={L.regularSince} value={`★ ${day.format(new Date(d.personal.regularSince))}`} />}
             <Field label={L.name} value={[d.personal.firstName, d.personal.lastName].filter(Boolean).join(" ")} />
             <Field label={L.street} value={d.personal.street} />
             <Field label={L.zip} value={d.personal.zip} />
@@ -261,6 +275,7 @@ export function LeadDetailsPanel({
           onSendEmail={onSendEmail}
           onInvoice={onInvoice}
           canEmail={canEmail}
+          readOnly={readOnly}
         />
       </div>
       <section className="rounded-md border border-slate-200 bg-white p-3 lg:col-span-2">

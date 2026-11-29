@@ -42,7 +42,9 @@ export function OfferBuilder({
   onSendEmail,
   onInvoice,
   canEmail,
+  readOnly,
 }: {
+  readOnly?: boolean;
   contactId: string;
   initial: OfferSummary;
   products: OfferProduct[];
@@ -74,6 +76,7 @@ export function OfferBuilder({
     <section className="flex h-full flex-col rounded-md border border-sky-200 bg-white p-3" data-testid="offer-builder">
       <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-sky-800">🛒 {labels.title}</h3>
 
+      {!readOnly && (
       <div className="mb-3 flex gap-2">
         <select
           value={pick}
@@ -101,6 +104,7 @@ export function OfferBuilder({
           +
         </button>
       </div>
+      )}
 
       {offer.items.length === 0 ? (
         <p className="flex-1 text-slate-400" data-testid="offer-empty">
@@ -130,7 +134,7 @@ export function OfferBuilder({
                   <td className="pr-2">
                     <select
                       value={it.quantity}
-                      disabled={pending}
+                      disabled={pending || readOnly}
                       onChange={(e) => run(() => updateOfferItemAction(contactId, it.id, { quantity: Number(e.target.value) }))}
                       aria-label={`${labels.qty} ${it.productName}`}
                       className="h-8 w-14 rounded-md border border-slate-300 bg-white px-1"
@@ -146,7 +150,7 @@ export function OfferBuilder({
                   <td className="pr-2">
                     <select
                       value={it.discountPct ?? ""}
-                      disabled={pending}
+                      disabled={pending || readOnly}
                       onChange={(e) => run(() => updateOfferItemAction(contactId, it.id, { discountPct: e.target.value ? Number(e.target.value) : null }))}
                       aria-label={`${labels.discount} ${it.productName}`}
                       className="h-8 w-16 rounded-md border border-slate-300 bg-white px-1"
@@ -165,6 +169,7 @@ export function OfferBuilder({
                     <span data-testid="offer-line-total">{eur.format(it.total)}</span>
                   </td>
                   <td>
+                    {!readOnly && (
                     <button
                       type="button"
                       disabled={pending}
@@ -176,6 +181,7 @@ export function OfferBuilder({
                     >
                       ×
                     </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -217,7 +223,7 @@ export function OfferBuilder({
         </p>
       )}
 
-      <div className={cn("mt-3 flex flex-wrap gap-2", offer.items.length === 0 && "hidden")}>
+      <div className={cn("mt-3 flex flex-wrap gap-2", (offer.items.length === 0 || readOnly) && "hidden")}>
         {onSendEmail && (
           <button
             type="button"

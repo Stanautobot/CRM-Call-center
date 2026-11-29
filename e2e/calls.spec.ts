@@ -16,7 +16,7 @@ const row = (page: import("@playwright/test").Page, id: string) => page.locator(
 test("„Anrufen“ in der Lead-Zeile öffnet nur Zoiper: kein Anruf im CRM, Status bleibt, „Anruf gestartet“ in der Karte", async ({ page }) => {
   await recordLinks(page);
   const lead = await db.contact.findFirstOrThrow({
-    where: { owner: { email: "agent1@demo.local" }, deletedAt: null, leadStatus: { not: "DO_NOT_CALL" }, phones: { some: {} } },
+    where: { owner: { email: "agent1@demo.local" }, deletedAt: null, leadStatus: { notIn: ["DO_NOT_CALL", "WON"] }, phones: { some: {} } },
     include: { phones: { orderBy: { isPrimary: "desc" } } },
   });
   await login(page, "agent1@demo.local");

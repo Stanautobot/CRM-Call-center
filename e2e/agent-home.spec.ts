@@ -288,7 +288,7 @@ test("Startseite = Dashboard: Kennzahlen aus der Kundenhistorie, Zeitraum, kein 
   const calls = Number(await page.getByTestId("dash-calls").textContent());
   // ein Anruf in Leads → Zähler „Anrufe gestartet“ +1, erscheint unter „Letzte Aktionen“
   const lead = await db.contact.findFirstOrThrow({
-    where: { owner: { email: "agent5@demo.local" }, deletedAt: null, leadStatus: { not: "DO_NOT_CALL" }, phones: { some: {} }, consents: { some: { status: "GRANTED" } } },
+    where: { owner: { email: "agent5@demo.local" }, deletedAt: null, leadStatus: { notIn: ["DO_NOT_CALL", "WON"] }, phones: { some: {} }, consents: { some: { status: "GRANTED" } } },
     include: { phones: { orderBy: { isPrimary: "desc" } } },
   });
   await page.goto(`/agent/leads?q=${lead.customerNo}`);

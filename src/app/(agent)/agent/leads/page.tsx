@@ -4,7 +4,7 @@ import { getDictionary } from "@/i18n";
 import { AppShell } from "@/components/app-shell";
 import { AgentHeader } from "@/components/leads/agent-header";
 import { LeadTable, filterFromParams, isLeadStatus, type LeadParams } from "@/components/leads/lead-table";
-import { STATUS_ORDER, leadCounts, listLeads } from "@/modules/leads/status";
+import { orderStageCounts, STATUS_ORDER, leadCounts, listLeads } from "@/modules/leads/status";
 import { agentContext } from "@/modules/leads/agent-context";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
@@ -19,7 +19,8 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const ctx = await agentContext(user);
   const status = isLeadStatus(sp.status, ALL) ? sp.status : null;
-  const [counts, data] = await Promise.all([leadCounts(ctx.scope), listLeads(ctx.scope, { ...filterFromParams(sp), status })]);
+  const [counts, data, stages] = await Promise.all([leadCounts(ctx.scope), listLeads(ctx.scope, { ...filterFromParams(sp), status }), orderStageCounts(ctx.scope)]);
+  const stage = filterFromParams(sp).stage;
   const total = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
 
   return (
@@ -63,6 +64,22 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
           </Link>
         ))}
       </nav>
+      {status === "WON" && (
+        <nav className="-mt-2 mb-4 flex flex-wrap items-center gap-1 text-xs" aria-label={t.leadStatus.WON} data-testid="stage-filter">
+          <span className="mr-1 text-slate-500">{t.leadStatus.WON}:</span>
+          {([null, "PAID", "SHIPPED", "DELIVERED"] as const).map((st) => (
+            <Link
+              key={st ?? "all"}
+              href={`/agent/leads?status=WON${st ? `&stage=${st}` : ""}`}
+              data-stage-filter={st ?? "all"}
+              aria-current={stage === st ? "page" : undefined}
+              className={cn("rounded-full border px-2 py-0.5", stage === st ? "border-green-700 bg-green-600 text-white" : "border-green-300 bg-white text-green-800 hover:bg-green-50")}
+            >
+              {st ? t.lead.stage[st] : t.home.allShort} <span className="tabular-nums opacity-70">{st ? (stages[st] ?? 0) : (counts.WON ?? 0)}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
       <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent/leads" params={sp} viewerRole={user.role} />
     </AppShell>
   );

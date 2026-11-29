@@ -297,6 +297,8 @@ async function main() {
   }
   // Deals und Sperrliste (wie die Migration für Bestandsdaten)
   for (const stmt of LEAD_BACKFILL_SQL.split(";").map((x) => x.trim()).filter(Boolean)) await prisma.$executeRawUnsafe(stmt);
+  // Demo-„Bestellungen“ gelten als bereits zugestellt (ohne bestätigte Rechnung erscheinen sie nicht im Reiter „Versand“)
+  await prisma.contact.updateMany({ where: { leadStatus: "WON" }, data: { orderStage: "DELIVERED" } });
 
   // ── 60 frische Leads ohne Anruf (Excel-Import), gleichmäßig auf Agenten verteilt ──
   const companies = ["TechCorp GmbH", "Muster Bau AG", "Elbe Handel KG", "Sachsen Logistik", "Nordlicht Energie", null];

@@ -57,6 +57,7 @@ export async function confirmPayment(adminId: string, invoiceId: string, now: Da
           createdAt: now,
         },
       });
+      await tx.contact.update({ where: { id: contact.id }, data: { orderStage: "PAID" } }); // Bestellung: bezahlt → Versand folgt
       if (contact.leadStatus !== "WON") await changeLeadStatusTx(tx, adminId, contact, "WON", now, "payment");
       else await tx.contact.update({ where: { id: contact.id }, data: { lastActionAt: now } });
     }

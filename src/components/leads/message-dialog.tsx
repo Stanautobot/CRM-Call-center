@@ -7,11 +7,11 @@ import { confirmHandoffAction, draftMessageAction, prepareHandoffAction, sendMes
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 
-export type MessageKind = "RECHNUNG" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP";
+export type MessageKind = "RECHNUNG" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP" | "TRACKING" | "TRACKING_SMS" | "TRACKING_WHATSAPP";
 type Draft = NonNullable<Awaited<ReturnType<typeof draftMessageAction>>>;
 type Labels = Dictionary["dialog"] & { orderStatus: Dictionary["orderStatus"] };
 
-const CHANNEL_NAME: Record<MessageKind, string> = { RECHNUNG: "E-Mail", EMAIL: "E-Mail", MAHNUNG: "E-Mail", SMS: "SMS", WHATSAPP: "WhatsApp" };
+const CHANNEL_NAME: Record<MessageKind, string> = { RECHNUNG: "E-Mail", EMAIL: "E-Mail", MAHNUNG: "E-Mail", SMS: "SMS", WHATSAPP: "WhatsApp", TRACKING: "E-Mail", TRACKING_SMS: "SMS", TRACKING_WHATSAPP: "WhatsApp" };
 
 function openLink(href: string) {
   const a = document.createElement("a");
@@ -70,7 +70,7 @@ export function MessageDialog({
   }, [onClose]);
 
   const err = (e: string, detail?: string) => (labels.errors[e as keyof typeof labels.errors] ?? e).replace("{detail}", detail ?? "");
-  const hasSubject = kind === "EMAIL" || kind === "MAHNUNG" || kind === "RECHNUNG";
+  const hasSubject = kind === "EMAIL" || kind === "MAHNUNG" || kind === "RECHNUNG" || kind === "TRACKING";
   // E-Mail geht nur direkt aus dem CRM (Postfach des Operators) — keine Übergabe an ein E-Mail-Programm
   const isEmail = hasSubject;
   const input = () => ({ contactId, kind, subject: hasSubject ? subject : null, body, orderId, invoiceId: invoiceId ?? null, confirmedWithoutConsent: consent });

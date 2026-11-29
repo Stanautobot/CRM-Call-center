@@ -39,7 +39,9 @@ export function LeadStatusSelect({
   options,
   labels,
   pickResult,
+  disabled,
 }: {
+  disabled?: boolean;
   /** Kampagnen-Modus: Auswahl = Ergebnis des Gesprächs; jeder Status wählbar, auch der bisherige */
   pickResult?: boolean;
   contactId: string;
@@ -75,7 +77,7 @@ export function LeadStatusSelect({
       <select
         value={askCallback ? "CALLBACK" : pickResult ? "" : status}
         onChange={(e) => onChange(e.target.value as LeadStatus)}
-        disabled={pending}
+        disabled={pending || disabled}
         aria-label={labels.status}
         className={cn("h-8 w-40 rounded-md border border-slate-300 bg-white px-2 text-sm", tone[status])}
         data-testid="lead-status"

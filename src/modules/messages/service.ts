@@ -1,7 +1,7 @@
 import type { Locale, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { MESSAGE_TEMPLATES, type MessageKind } from "@/config/messages";
+import { CARRIER_TRACKING_URL, MESSAGE_TEMPLATES, TRACKING_KINDS, type MessageKind } from "@/config/messages";
 import { getMessaging } from "@/messaging";
 import type { MessageChannel } from "@/messaging/provider";
 import { marketingCallAllowed } from "@/modules/contacts/consent";
@@ -13,10 +13,12 @@ import { invoiceLines } from "@/modules/invoices/lines";
 
 export type MessageError = "NOT_FOUND" | "NO_TARGET" | "DO_NOT_CALL" | "NO_CONSENT" | "NOT_CONFIGURED" | "SEND_FAILED" | "INVALID";
 
-export const channelOf = (k: MessageKind): MessageChannel => (k === "MAHNUNG" || k === "RECHNUNG" ? "EMAIL" : k);
-const activityType = (k: MessageKind) => (k === "RECHNUNG" ? ("INVOICE" as const) : k);
+export const channelOf = (k: MessageKind): MessageChannel =>
+  k === "MAHNUNG" || k === "RECHNUNG" || k === "TRACKING" ? "EMAIL" : k === "TRACKING_SMS" ? "SMS" : k === "TRACKING_WHATSAPP" ? "WHATSAPP" : k;
+const isTracking = (k: MessageKind) => (TRACKING_KINDS as readonly string[]).includes(k);
+const activityType = (k: MessageKind) => (k === "RECHNUNG" ? ("INVOICE" as const) : isTracking(k) ? ("TRACKING" as const) : (k as "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP"));
 /** Vertragsabwicklung (Rechnung, Mahnung) braucht keine Werbe-Einwilligung. */
-const transactional = (k: MessageKind) => k === "MAHNUNG" || k === "RECHNUNG";
+const transactional = (k: MessageKind) => k === "MAHNUNG" || k === "RECHNUNG" || isTracking(k); // Vertragsabwicklung, keine Werbung
 const EARLY = ["NEW", "NO_ANSWER", "CALLBACK", "INTERESTED", "MEETING_SCHEDULED"] as const;
 /** Status, aus denen eine E-Mail/Rechnung den Lead nicht zurückstuft. */
 const KEEP_ON_EMAIL = ["INVOICE_SENT", "WON", "DO_NOT_CALL", "NOT_INTERESTED", "WRONG_NUMBER"] as const;
@@ -31,14 +33,14 @@ type C = NonNullable<Awaited<ReturnType<typeof loadContact>>>;
 
 function targetFor(c: C, kind: MessageKind) {
   if (channelOf(kind) === "EMAIL") return c.email ?? null;
-  if (kind === "WHATSAPP") return c.whatsapp ?? c.phones[0]?.e164 ?? null;
+  if (channelOf(kind) === "WHATSAPP") return c.whatsapp ?? c.phones[0]?.e164 ?? null;
   return c.phones[0]?.e164 ?? null;
 }
 
 /** Prüfungen vor jedem Versand/jeder Übergabe. Mahnung = Vertragsabwicklung, braucht keine Werbe-Einwilligung. */
 async function check(c: C, kind: MessageKind, confirmedWithoutConsent?: boolean): Promise<MessageError | null> {
   if (!targetFor(c, kind)) return "NO_TARGET";
-  if (kind === "SMS" || kind === "WHATSAPP") {
+  if (channelOf(kind) !== "EMAIL") {
     const nums = [...c.phones.map((p) => p.e164), ...(c.whatsapp ? [c.whatsapp] : [])];
     if (await prisma.doNotCall.count({ where: { e164: { in: nums } } })) return "DO_NOT_CALL";
   }
@@ -50,7 +52,13 @@ async function check(c: C, kind: MessageKind, confirmedWithoutConsent?: boolean)
 export async function draftMessage(contactId: string, kind: MessageKind, agentName: string, orderId?: string | null, invoiceId?: string | null) {
   const c = await loadContact(contactId);
   if (!c) return null;
-  const order = kind === "MAHNUNG" ? (c.orders.find((o) => o.id === orderId) ?? c.orders.find((o) => o.status === "OVERDUE") ?? c.orders[0]) : null;
+  const order =
+    kind === "MAHNUNG"
+      ? (c.orders.find((o) => o.id === orderId) ?? c.orders.find((o) => o.status === "OVERDUE") ?? c.orders[0])
+      : isTracking(kind)
+        ? (c.orders.find((o) => o.id === orderId) ?? c.orders.find((o) => o.trackingNumber)) // neueste Bestellung mit Sendungsnummer
+        : null;
+  if (isTracking(kind) && !order?.trackingNumber) return null;
   const locale: Locale = c.locale;
   const tpl = MESSAGE_TEMPLATES[locale][kind];
   const money = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
@@ -69,6 +77,9 @@ export async function draftMessage(contactId: string, kind: MessageKind, agentNa
       : "",
     offer: "",
     offerShort: "",
+    trackingNumber: order?.trackingNumber ?? "",
+    carrier: order?.carrier ?? "",
+    trackingUrl: order?.trackingNumber && order.carrier && CARRIER_TRACKING_URL[order.carrier] ? CARRIER_TRACKING_URL[order.carrier].replace("{n}", encodeURIComponent(order.trackingNumber)) : "",
   };
   // Angebot des Leads (alle Positionen mit Menge, Preis, Rabatt und Gesamtsumme — gleiche Berechnung wie Rechnung)
   const items = await listOfferItems(c.id);
@@ -156,7 +167,11 @@ async function record(
   extra: Prisma.InputJsonValue = {},
 ) {
   const now = input.now ?? new Date();
-  const order = input.orderId ? c.orders.find((o) => o.id === input.orderId) : null;
+  const order = input.orderId
+    ? c.orders.find((o) => o.id === input.orderId)
+    : isTracking(input.kind)
+      ? c.orders.find((o) => o.trackingNumber) // neueste Bestellung mit Sendungsnummer
+      : null;
   const inv = input.invoiceId ? await tx.invoice.findFirst({ where: { id: input.invoiceId, contactId: c.id }, select: { number: true, id: true } }) : null;
   const a = await tx.activity.create({
     data: {
@@ -169,7 +184,7 @@ async function record(
       body: input.body,
       data: {
         to: targetFor(c, input.kind),
-        ...(order ? { orderNumber: order.number } : {}),
+        ...(order ? { orderNumber: order.number, ...(isTracking(input.kind) ? { trackingNumber: order.trackingNumber, carrier: order.carrier, channel: channelOf(input.kind) } : {}) } : {}),
         ...(inv ? { invoiceNumber: inv.number, invoiceId: inv.id, action: "sent" } : {}),
         ...(extra as object),
       },
@@ -230,12 +245,12 @@ export async function prepareHandoff(userId: string, input: SendInput): Promise<
   const to = targetFor(c, input.kind)!;
   const enc = encodeURIComponent;
   const link =
-    input.kind === "SMS"
+    channelOf(input.kind) === "SMS"
       ? `sms:${to}?body=${enc(input.body)}`
-      : input.kind === "WHATSAPP"
+      : channelOf(input.kind) === "WHATSAPP"
         ? `https://wa.me/${to.replace(/\D/g, "")}?text=${enc(input.body)}`
         : `mailto:${enc(to)}?subject=${enc(input.subject ?? "")}&body=${enc(input.body)}`;
-  const provider = input.kind === "SMS" ? "manual-sms" : input.kind === "WHATSAPP" ? "manual-whatsapp" : "manual-mailto";
+  const provider = channelOf(input.kind) === "SMS" ? "manual-sms" : channelOf(input.kind) === "WHATSAPP" ? "manual-whatsapp" : "manual-mailto";
   const a = await prisma.$transaction((tx) => record(tx, userId, c, input, "PREPARED", provider));
   await audit({ userId, action: `message_${input.kind.toLowerCase()}`, entityType: "Contact", entityId: c.id, meta: { delivery: "PREPARED" } });
   return { ok: true, activityId: a.id, link };
@@ -249,7 +264,7 @@ export async function confirmHandoff(userId: string, activityId: string, now: Da
   if (!c) return { ok: false as const, error: "NOT_FOUND" as const };
   await prisma.$transaction(async (tx) => {
     await tx.activity.update({ where: { id: a.id }, data: { delivery: "CONFIRMED_BY_AGENT" } });
-    await afterDelivered(tx, userId, c, (a.type === "INVOICE" ? "RECHNUNG" : a.type) as MessageKind, now, (a.data as { invoiceId?: string } | null)?.invoiceId);
+    await afterDelivered(tx, userId, c, (a.type === "INVOICE" ? "RECHNUNG" : a.type === "TRACKING" ? "TRACKING" : a.type) as MessageKind, now, (a.data as { invoiceId?: string } | null)?.invoiceId);
   });
   return { ok: true as const };
 }

@@ -36,7 +36,7 @@ test("Zoiper-Einstellung: Variante testen → verwenden → „Anrufen“ öffne
 
   // „Anrufen“ in der Lead-Zeile (eigener Lead mit Nummer, nicht gesperrt)
   const lead = await db.contact.findFirstOrThrow({
-    where: { owner: { email: "agent2@demo.local" }, deletedAt: null, leadStatus: { not: "DO_NOT_CALL" }, phones: { some: { e164: { startsWith: "+49" } } } },
+    where: { owner: { email: "agent2@demo.local" }, deletedAt: null, leadStatus: { notIn: ["DO_NOT_CALL", "WON"] }, phones: { some: { e164: { startsWith: "+49" } } } },
     include: { phones: { orderBy: { isPrimary: "desc" } } },
   });
   const e164 = lead.phones[0].e164;

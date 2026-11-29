@@ -16,14 +16,19 @@ export function AgentHeader({
   t: Dictionary;
   name: string;
   status: AgentStatus;
-  active: "home" | "leads" | "invoices";
+  active: "home" | "leads" | "invoices" | "shipping";
   role: Role;
 }) {
   const lead = role !== "AGENT"; // Supervisor/Admin: Startseite = Team-Dashboard, zusätzlich Reiter „Rechnungen“
   const tabs = [
     { key: "home", href: "/agent", label: lead ? t.home.tabs.team : t.home.tabs.home },
     { key: "leads", href: "/agent/leads", label: t.home.tabs.leads },
-    ...(lead ? [{ key: "invoices", href: "/agent/invoices", label: t.home.tabs.invoices }] : []),
+    ...(lead
+      ? [
+          { key: "invoices", href: "/agent/invoices", label: t.home.tabs.invoices },
+          { key: "shipping", href: "/agent/shipping", label: t.home.tabs.shipping },
+        ]
+      : []),
   ];
   return (
     <div className="mb-5">

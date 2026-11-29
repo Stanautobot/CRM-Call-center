@@ -16,7 +16,7 @@ import { LeadGrid, type LeadRow, type SortHeader } from "./lead-grid";
 type Data = Awaited<ReturnType<typeof listLeads>>;
 
 /** URL-Parameter der Lead-Tabelle ↔ Filter (Kontext bleibt beim Blättern, Sortieren, Aufklappen erhalten). */
-export type LeadParams = { status?: string; q?: string; product?: string; discount?: string; sort?: string; dir?: string; page?: string; open?: string; erased?: string };
+export type LeadParams = { status?: string; q?: string; product?: string; discount?: string; sort?: string; dir?: string; page?: string; open?: string; erased?: string; stage?: string };
 
 export function filterFromParams(sp: LeadParams): Omit<LeadFilter, "status"> {
   const discount = sp.discount === "none" ? 0 : sp.discount && /^[1-5]$/.test(sp.discount) ? Number(sp.discount) : null;
@@ -27,6 +27,7 @@ export function filterFromParams(sp: LeadParams): Omit<LeadFilter, "status"> {
     sort: (SORTS as readonly string[]).includes(sp.sort ?? "") ? (sp.sort as LeadSort) : null,
     dir: sp.dir === "desc" ? "desc" : sp.dir === "asc" ? "asc" : null,
     page: Number(sp.page) || 1,
+    stage: sp.stage === "PAID" || sp.stage === "SHIPPED" || sp.stage === "DELIVERED" ? sp.stage : null,
   };
 }
 
@@ -56,9 +57,10 @@ export async function LeadTable({
   params: LeadParams;
   fixedStatus?: LeadStatus | null; // Startseite: Status kommt aus der Kachel
 }) {
-  const [products, dnc] = await Promise.all([
+  const [products, dnc, operators] = await Promise.all([
     prisma.product.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, price: true, vatRate: true } }),
     prisma.doNotCall.findMany({ where: { e164: { in: data.rows.flatMap((r) => r.phones.map((p) => p.e164)) } } }),
+    viewerRole === "ADMIN" ? prisma.user.findMany({ where: { active: true, role: "AGENT" }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
   ]);
   const blocked = new Set(dnc.map((d) => d.e164));
   const offset = (data.page - 1) * 50;
@@ -76,6 +78,9 @@ export async function LeadTable({
       productId: c.productId,
       productQty: c.productQty,
       offerCount: c._count.offerItems,
+      orderStage: c.orderStage === "PAID" || c.orderStage === "SHIPPED" || c.orderStage === "DELIVERED" ? c.orderStage : null,
+      isRegular: c.isRegular,
+      tracking: c.orders[0]?.trackingNumber ? { orderId: c.orders[0].id, number: c.orders[0].trackingNumber, carrier: c.orders[0].carrier } : null,
       openInvoices: c.invoices.map((i) => ({ id: i.id, number: i.number, gross: Number(i.grossAmount) })),
       discountPct: c.discountPct,
       comment: c.leadComment,
@@ -88,6 +93,7 @@ export async function LeadTable({
       blocked: c.phones.some((p) => blocked.has(p.e164)),
       noConsent: !marketingCallAllowed(c),
       owner: c.owner?.name ?? null,
+      ownerId: c.ownerId ?? null,
     };
   });
 
@@ -147,6 +153,7 @@ export async function LeadTable({
 
       <LeadGrid
         canConfirmPayment={viewerRole === "ADMIN"}
+        operators={operators}
         privacy={{ canExport: viewerRole !== "AGENT", canErase: viewerRole === "ADMIN" }}
         initialOpen={params.open && data.rows.some((r) => r.id === params.open) ? params.open : null}
         rows={rows}
@@ -162,7 +169,7 @@ export async function LeadTable({
           invoice: t.invoice,
           call: callButtonLabels(t),
           payment: t.payments,
-          card: { payments: t.payments, privacy: t.privacy, card: t.card, historyKind: t.historyKind, delivery: t.delivery, orderStatus: t.orderStatus, payment: t.payment, leadStatus: t.leadStatus, disposition: t.disposition },
+          card: { stage: t.lead.stage, payments: t.payments, privacy: t.privacy, card: t.card, historyKind: t.historyKind, delivery: t.delivery, orderStatus: t.orderStatus, payment: t.payment, leadStatus: t.leadStatus, disposition: t.disposition },
         }}
       />
 

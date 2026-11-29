@@ -6,7 +6,19 @@ import type { Locale } from "@prisma/client";
  * Rechnung zusätzlich: {invoiceLine} (Position mit Menge × Einzelpreis, Rabatt, Gesamt) {customerNo} {invoiceNumber} {invoiceDate} {description} {net} {vatRate} {vat} {gross} {company} {iban} {bic} {bank}.
  * Entwürfe — vor Livegang mit eigenem Wording, Bankverbindung und Impressum ersetzen.
  */
-export type MessageKind = "RECHNUNG" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP";
+export type MessageKind = "RECHNUNG" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP" | "TRACKING" | "TRACKING_SMS" | "TRACKING_WHATSAPP";
+/** Sendungsnummer an den Kunden: je Kanal eine Vorlage */
+export const TRACKING_KINDS = ["TRACKING", "TRACKING_SMS", "TRACKING_WHATSAPP"] as const;
+
+/** Sendungsverfolgung je Versanddienst ({n} = Sendungsnummer). Unbekannter Dienst → kein Link. */
+export const CARRIER_TRACKING_URL: Record<string, string> = {
+  DHL: "https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode={n}",
+  DPD: "https://tracking.dpd.de/status/de_DE/parcel/{n}",
+  Hermes: "https://www.myhermes.de/empfangen/sendungsverfolgung/sendungsinformation#{n}",
+  GLS: "https://www.gls-pakete.de/sendungsverfolgung?match={n}",
+  UPS: "https://www.ups.com/track?tracknum={n}",
+};
+export const CARRIERS = Object.keys(CARRIER_TRACKING_URL);
 type Tpl = { subject?: string; body: string };
 
 export const MESSAGE_TEMPLATES: Record<Locale, Record<MessageKind, Tpl>> = {
@@ -19,6 +31,9 @@ export const MESSAGE_TEMPLATES: Record<Locale, Record<MessageKind, Tpl>> = {
     MAHNUNG: { subject: "Zahlungserinnerung zu Bestellung {orderNumber}", body: "Guten Tag {name},\n\nfür Ihre Bestellung {orderNumber} vom {orderDate} ({orderLine}) über {amount} konnten wir noch keinen Zahlungseingang feststellen. Bitte überweisen Sie den Betrag innerhalb von 7 Tagen.\n\nSollte sich Ihre Zahlung mit diesem Schreiben überschnitten haben, betrachten Sie es bitte als gegenstandslos.\n\nMit freundlichen Grüßen\n{agent}" },
     SMS: { body: "Guten Tag {name}, hier ist {agent}. {offerShort} Bitte rufen Sie mich kurz zurück. Danke!" },
     WHATSAPP: { body: "Guten Tag {name}, hier ist {agent}. Wie besprochen Ihr Angebot:\n\n{offer}" },
+    TRACKING: { subject: "Ihre Bestellung {orderNumber} ist unterwegs", body: "Guten Tag {name},\n\nIhre Bestellung {orderNumber} wurde versendet.\n\nVersanddienst: {carrier}\nSendungsnummer: {trackingNumber}\n{trackingUrl}\n\nMit freundlichen Grüßen\n{agent}" },
+    TRACKING_SMS: { body: "Guten Tag {name}, Ihre Bestellung {orderNumber} ist unterwegs. {carrier} Sendungsnr.: {trackingNumber} {trackingUrl}" },
+    TRACKING_WHATSAPP: { body: "Guten Tag {name}, Ihre Bestellung {orderNumber} wurde versendet.\n{carrier} Sendungsnummer: {trackingNumber}\n{trackingUrl}" },
   },
   ru: {
     RECHNUNG: {
@@ -29,6 +44,9 @@ export const MESSAGE_TEMPLATES: Record<Locale, Record<MessageKind, Tpl>> = {
     MAHNUNG: { subject: "Напоминание об оплате заказа {orderNumber}", body: "Здравствуйте, {name}!\n\nМы пока не получили оплату по заказу {orderNumber} от {orderDate} ({orderLine}) на сумму {amount}. Пожалуйста, оплатите в течение 7 дней.\n\nЕсли вы уже оплатили, просто не обращайте внимания на это письмо.\n\nС уважением,\n{agent}" },
     SMS: { body: "Здравствуйте, {name}! Это {agent}. {offerShort} Пожалуйста, перезвоните мне. Спасибо!" },
     WHATSAPP: { body: "Здравствуйте, {name}! Это {agent}. Как договорились, ваше предложение:\n\n{offer}" },
+    TRACKING: { subject: "Ваш заказ {orderNumber} отправлен", body: "Здравствуйте, {name}!\n\nВаш заказ {orderNumber} отправлен.\n\nСлужба доставки: {carrier}\nТрек-номер: {trackingNumber}\n{trackingUrl}\n\nС уважением,\n{agent}" },
+    TRACKING_SMS: { body: "Здравствуйте, {name}! Заказ {orderNumber} отправлен. {carrier} трек: {trackingNumber} {trackingUrl}" },
+    TRACKING_WHATSAPP: { body: "Здравствуйте, {name}! Ваш заказ {orderNumber} отправлен.\n{carrier} трек-номер: {trackingNumber}\n{trackingUrl}" },
   },
   en: {
     RECHNUNG: {
@@ -39,6 +57,9 @@ export const MESSAGE_TEMPLATES: Record<Locale, Record<MessageKind, Tpl>> = {
     MAHNUNG: { subject: "Payment reminder for order {orderNumber}", body: "Hello {name},\n\nwe have not yet received payment for order {orderNumber} of {orderDate} ({orderLine}) amounting to {amount}. Please transfer the amount within 7 days.\n\nIf your payment has crossed with this message, please disregard it.\n\nKind regards\n{agent}" },
     SMS: { body: "Hello {name}, this is {agent}. {offerShort} Please call me back. Thank you!" },
     WHATSAPP: { body: "Hello {name}, this is {agent}. As discussed, here is your offer:\n\n{offer}" },
+    TRACKING: { subject: "Your order {orderNumber} is on its way", body: "Hello {name},\n\nyour order {orderNumber} has been shipped.\n\nCarrier: {carrier}\nTracking number: {trackingNumber}\n{trackingUrl}\n\nKind regards\n{agent}" },
+    TRACKING_SMS: { body: "Hello {name}, your order {orderNumber} is on its way. {carrier} tracking no.: {trackingNumber} {trackingUrl}" },
+    TRACKING_WHATSAPP: { body: "Hello {name}, your order {orderNumber} has been shipped.\n{carrier} tracking number: {trackingNumber}\n{trackingUrl}" },
   },
 };
 

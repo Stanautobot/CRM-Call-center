@@ -104,6 +104,9 @@ enum ActivityType {
   DISCOUNT_CHANGE
   INVOICE // Rechnung erstellt / versendet
   PAYMENT // Zahlungseingang zu einer Rechnung vom Administrator bestätigt
+  SHIPMENT // Versand (Sendungsnummer) bzw. Zustellung einer Bestellung
+  TRACKING // Sendungsnummer an den Kunden geschickt (E-Mail/SMS/WhatsApp)
+  OWNER_CHANGE // Administrator hat den Lead einem anderen Operator zugewiesen
   CALL_STARTED // Agent hat „Anrufen“ geklickt → Zoiper (das Gespräch selbst erfasst das CRM nicht)
 }
 
@@ -295,6 +298,11 @@ model Contact {
   updatedAt       DateTime      @updatedAt
   deletedAt       DateTime? // DSGVO: Soft-Delete vor endgültiger Löschung
   leadStatus      LeadStatus    @default(NEW)
+  /// Stand der letzten Bestellung im Status „Bestellung“: PAID → SHIPPED (Versandt) → DELIVERED (Zugestellt); null sonst
+  orderStage      OrderStatus?
+  /// Stammkunde: hat bereits bestellt; nach 30 Tagen „Bestellung“ wieder „Neue Leads“ beim selben Operator
+  isRegular       Boolean       @default(false)
+  regularSince    DateTime?
   leadStatusAt    DateTime?
   lastContactAt   DateTime? // letzter Anruf / E-Mail / SMS / WhatsApp
   lastActionAt    DateTime? // letzte Aktion jeder Art (Anruf, Nachricht, Status, Kommentar, Produkt, Rabatt)
@@ -617,6 +625,10 @@ model Order {
   status        OrderStatus   @default(NEW)
   paymentMethod PaymentMethod @default(INVOICE)
   externalId    String?       @unique // Bestell-ID im Shop
+  trackingNumber String? // Sendungsnummer (Liste des Lieferanten oder manuell)
+  carrier       String? // DHL, DPD, Hermes, GLS, UPS …
+  shippedAt     DateTime?
+  deliveredAt   DateTime?
   createdAt     DateTime      @default(now())
   invoices      Invoice[]
 

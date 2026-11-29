@@ -5,7 +5,7 @@ import { offerSummary } from "./offer-items";
 export type HistoryItem = {
   id: string;
   at: string;
-  kind: "CALL_STARTED" | "PAYMENT" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP" | "STATUS_CHANGE" | "COMMENT" | "PRODUCT_CHANGE" | "DISCOUNT_CHANGE" | "INVOICE";
+  kind: "CALL_STARTED" | "PAYMENT" | "SHIPMENT" | "TRACKING" | "OWNER_CHANGE" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP" | "STATUS_CHANGE" | "COMMENT" | "PRODUCT_CHANGE" | "DISCOUNT_CHANGE" | "INVOICE";
   user: string | null;
   text: string | null; // Notiz, Betreff, Kommentar
   data: Record<string, unknown>;
@@ -49,7 +49,7 @@ export async function leadDetails(contactId: string, viewerId: string) {
       .map((a) => ({ id: a.id, text: a.body!, at: a.createdAt.toISOString(), by: a.user?.name ?? null })),
     consents: c.consents.map((x) => ({ type: x.type, status: x.status, source: x.source, at: (x.grantedAt ?? x.createdAt).toISOString() })),
     openInvoices: c.invoices.map((i) => ({ id: i.id, number: i.number, issuedAt: i.issuedAt.toISOString(), gross: Number(i.grossAmount) })),
-    personal: { customerNo: c.customerNo, firstName: c.firstName, lastName: c.lastName, street: c.street, zip: c.zip, city: c.city, country: c.country },
+    personal: { regularSince: c.isRegular ? (c.regularSince ?? c.createdAt).toISOString() : null, customerNo: c.customerNo, firstName: c.firstName, lastName: c.lastName, street: c.street, zip: c.zip, city: c.city, country: c.country },
     contact: {
       phone: c.phones[0]?.e164 ?? null,
       phone2: c.phones[1]?.e164 ?? null,

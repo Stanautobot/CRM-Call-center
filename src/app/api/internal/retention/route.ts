@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { applyRetention } from "@/modules/privacy/service";
+import { recycleRegulars } from "@/modules/leads/regulars";
 
 export const dynamic = "force-dynamic";
 
@@ -14,5 +15,6 @@ export async function POST(req: Request) {
   const ok = secret.length >= 16 && given.length === secret.length && timingSafeEqual(Buffer.from(given), Buffer.from(secret));
   if (!ok) return new Response("unauthorized", { status: 401 });
   const result = await applyRetention();
-  return Response.json(result);
+  const regulars = await recycleRegulars(); // Stammkunden nach 30 Tagen zurück in „Neue Leads“
+  return Response.json({ ...result, regulars });
 }

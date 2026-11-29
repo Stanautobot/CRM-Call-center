@@ -254,6 +254,16 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
   - Die Bestätigung direkt in der Lead-Zeile/Karte bleibt zusätzlich erhalten.
 - Operatoren sehen weder den Reiter noch die Seite (`/agent/invoices` → kein Zugriff).
 
+## Nach der Bestellung: Sperre, Versand, Sendungsnummer, Stammkunden, Zuweisung (2026-11-30)
+
+- **„Bestellung“ ist für den Operator gesperrt** (nach bestätigter Zahlung): Status, Produkt/Menge/Rabatt, Kommentar, Angebot, Rechnung, E-Mail/Mahnung/SMS/WhatsApp und Anrufen sind deaktiviert — in der Oberfläche und serverseitig (`src/modules/leads/lock.ts`, geprüft in den Server-Actions). Erlaubt bleibt nur: **Sendungsnummer an den Kunden** (E-Mail, WhatsApp, SMS; Vorlagen DE/RU/EN mit Link zur Sendungsverfolgung von DHL/DPD/Hermes/GLS/UPS). Der Administrator darf alles.
+- **Stand der Bestellung** am Lead (`Contact.orderStage`): 💶 Bezahlt → 📦 Versandt (mit Versanddienst und Sendungsnummer) → ✓ Zugestellt. In „Leads“ unter dem Status sichtbar; im Filter „Bestellung“ zusätzlich Unterfilter Bezahlt / Versandt / Zugestellt.
+- **Reiter „Versand“** (Administrator; Supervisor sieht nur): alle vom Administrator bezahlt markierten Bestellungen, Filter Zu versenden / Versandt / Zugestellt / Alle, Suche. Je Zeile Versanddienst + Sendungsnummer eintragen („Versandt“), „Zugestellt“, Sendungsnummer an den Kunden (E-Mail/WhatsApp/SMS).
+  **Liste des Lieferanten:** CSV/Excel hochladen oder Text einfügen (Spalten Bestellnr. oder Rechnungsnr. oder Kundennr. · Sendungsnummer · Versanddienst · Status „zugestellt“, mit oder ohne Kopfzeile) → Vorschau mit Zuordnung und Fehlern je Zeile → übernehmen. Bezahlte Kunden wechseln dabei zu „Versandt“ (bzw. „Zugestellt“).
+  Versand und Zustellung stehen in der Kundenhistorie (📦 Versand), versendete Sendungsnummern als 🔎.
+- **Stammkunden:** 30 Tage nach dem Wechsel in „Bestellung“ kommt der Lead beim **selben Operator** zurück in **„Neue Leads“**, markiert **★ Stammkunde** (Badge in der Tabelle, „Stammkunde seit“ in der Karte) und ist wieder normal bearbeitbar. Läuft beim Öffnen des Arbeitsplatzes und im täglichen Job (`/api/internal/retention`). Frist: `REORDER_DAYS` in `src/modules/leads/regulars.ts`.
+- **Zuweisung:** Der Administrator wählt in „Leads“ unter dem Namen den Operator aus (Auswahl statt Text). Offene Rückrufe gehen an den neuen Operator; Eintrag „Betreuer geändert“ in der Historie.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

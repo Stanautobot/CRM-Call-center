@@ -8,6 +8,9 @@ import { setLeadStatus } from "./status";
 import { setLeadComment, setLeadDiscount, setLeadProduct, setLeadQuantity } from "./fields";
 import { leadDetails } from "./details";
 import { createLead } from "./create";
+import { isLockedFor, LOCKED } from "./lock";
+import { reassignLead } from "./assign";
+import { TRACKING_KINDS } from "@/config/messages";
 import { addOfferItem, offerSummary, removeOfferItem, updateOfferItem } from "./offer-items";
 import { confirmHandoff, draftMessage, prepareHandoff, sendMessage } from "@/modules/messages/service";
 import { createInvoice, invoiceDraft } from "@/modules/invoices/service";
@@ -18,11 +21,12 @@ async function me() {
   return s.user;
 }
 const id = z.string().min(1);
-const kind = z.enum(["RECHNUNG", "EMAIL", "MAHNUNG", "SMS", "WHATSAPP"]);
+const kind = z.enum(["RECHNUNG", "EMAIL", "MAHNUNG", "SMS", "WHATSAPP", "TRACKING", "TRACKING_SMS", "TRACKING_WHATSAPP"]);
 const refresh = () => revalidatePath("/agent", "layout");
 
 export async function setLeadStatusAction(input: { contactId: string; status: LeadStatus; callbackAt?: string | null }) {
   const u = await me();
+  if (await isLockedFor(u.role, String(input.contactId))) return LOCKED;
   const at = input.callbackAt ? new Date(input.callbackAt) : null;
   const callbackAt = at && !isNaN(at.getTime()) ? at : null;
   const status = z.nativeEnum(LeadStatus).parse(input.status);
@@ -34,6 +38,7 @@ export async function setLeadStatusAction(input: { contactId: string; status: Le
 
 export async function setLeadProductAction(contactId: string, productId: string | null) {
   const u = await me();
+  if (await isLockedFor(u.role, String(contactId))) return LOCKED;
   const r = await setLeadProduct(u.id, id.parse(contactId), productId ? id.parse(productId) : null);
   refresh();
   return r;
@@ -41,6 +46,7 @@ export async function setLeadProductAction(contactId: string, productId: string 
 
 export async function setLeadDiscountAction(contactId: string, pct: number | null) {
   const u = await me();
+  if (await isLockedFor(u.role, String(contactId))) return LOCKED;
   const r = await setLeadDiscount(u.id, id.parse(contactId), pct === null ? null : z.number().int().parse(pct));
   refresh();
   return r;
@@ -48,6 +54,7 @@ export async function setLeadDiscountAction(contactId: string, pct: number | nul
 
 export async function setLeadQuantityAction(contactId: string, qty: number) {
   const u = await me();
+  if (await isLockedFor(u.role, String(contactId))) return LOCKED;
   const r = await setLeadQuantity(u.id, id.parse(contactId), z.number().int().parse(qty));
   refresh();
   return r;
@@ -55,6 +62,7 @@ export async function setLeadQuantityAction(contactId: string, qty: number) {
 
 export async function setLeadCommentAction(contactId: string, text: string) {
   const u = await me();
+  if (await isLockedFor(u.role, String(contactId))) return LOCKED;
   const r = await setLeadComment(u.id, id.parse(contactId), z.string().parse(text));
   refresh();
   return r;
@@ -82,6 +90,7 @@ const msg = z.object({
 
 export async function sendMessageAction(input: z.infer<typeof msg>) {
   const u = await me();
+  if (!(TRACKING_KINDS as readonly string[]).includes(String(input.kind)) && (await isLockedFor(u.role, String(input.contactId)))) return LOCKED;
   const r = await sendMessage(u.id, msg.parse(input));
   refresh();
   return r;
@@ -89,6 +98,7 @@ export async function sendMessageAction(input: z.infer<typeof msg>) {
 
 export async function prepareHandoffAction(input: z.infer<typeof msg>) {
   const u = await me();
+  if (!(TRACKING_KINDS as readonly string[]).includes(String(input.kind)) && (await isLockedFor(u.role, String(input.contactId)))) return LOCKED;
   const r = await prepareHandoff(u.id, msg.parse(input));
   refresh();
   return r;
@@ -110,6 +120,7 @@ export async function createInvoiceAction(
   input: { contactId: string; fromOffer: true } | { contactId: string; orderId?: string | null; description: string; quantity: number; unitPrice: number; discountPct?: number | null },
 ) {
   const u = await me();
+  if (await isLockedFor(u.role, String(input.contactId))) return LOCKED;
   if ("fromOffer" in input) {
     const r = await createInvoice(u.id, { contactId: id.parse(input.contactId), fromOffer: true });
     refresh();
@@ -132,6 +143,7 @@ const discountZ = z.number().int().min(1).max(5).nullable();
 
 export async function addOfferItemAction(contactId: string, productId: string) {
   const u = await me();
+  if (await isLockedFor(u.role, String(contactId))) return { ...LOCKED, offer: await offerSummary(String(contactId)) };
   const cid = id.parse(contactId);
   const r = await addOfferItem(u.id, cid, id.parse(productId));
   refresh();
@@ -140,6 +152,7 @@ export async function addOfferItemAction(contactId: string, productId: string) {
 
 export async function updateOfferItemAction(contactId: string, itemId: string, change: { quantity?: number; discountPct?: number | null }) {
   const u = await me();
+  if (await isLockedFor(u.role, String(contactId))) return { ...LOCKED, offer: await offerSummary(String(contactId)) };
   const r = await updateOfferItem(u.id, id.parse(itemId), {
     ...(change.quantity !== undefined ? { quantity: z.number().int().parse(change.quantity) } : {}),
     ...(change.discountPct !== undefined ? { discountPct: discountZ.parse(change.discountPct) } : {}),
@@ -150,6 +163,7 @@ export async function updateOfferItemAction(contactId: string, itemId: string, c
 
 export async function removeOfferItemAction(contactId: string, itemId: string) {
   const u = await me();
+  if (await isLockedFor(u.role, String(contactId))) return { ...LOCKED, offer: await offerSummary(String(contactId)) };
   const r = await removeOfferItem(u.id, id.parse(itemId));
   refresh();
   return { ...r, offer: await offerSummary(id.parse(contactId)) };
@@ -168,6 +182,15 @@ const newLead = z.object({
 export async function createLeadAction(input: z.infer<typeof newLead>) {
   const u = await me();
   const r = await createLead(u.id, newLead.parse(input));
+  refresh();
+  return r;
+}
+
+/** Nur Administrator: Lead einem anderen Operator zuweisen. */
+export async function reassignLeadAction(contactId: string, ownerId: string) {
+  const u = await me();
+  if (u.role !== "ADMIN") return { ok: false as const, error: "FORBIDDEN" as const };
+  const r = await reassignLead(u.id, id.parse(contactId), id.parse(ownerId));
   refresh();
   return r;
 }
