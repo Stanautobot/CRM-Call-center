@@ -37,8 +37,8 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
             ? "border-green-700 bg-green-600 font-semibold text-white"
             : "border-green-500 bg-green-50 font-semibold text-green-800 hover:bg-green-100"
           : status === s
-            ? "border-slate-900 bg-slate-900 text-white"
-            : cn(muted ? "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100" : "border-slate-300 bg-white hover:bg-slate-50", !counts[s] && "text-slate-400"),
+            ? "border-stone-900 bg-stone-900 text-white"
+            : cn(muted ? "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100" : "border-stone-300 bg-white hover:bg-stone-50", !counts[s] && "text-stone-400"),
       )}
     >
       {t.leadStatusShort[s]} <span className="tabular-nums opacity-70">{counts[s] ?? 0}</span>
@@ -61,14 +61,14 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
         <Link
           href="/agent/leads"
           aria-current={!status ? "page" : undefined}
-          className={cn("mr-1 shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1", !status ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50")}
+          className={cn("mr-1 shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1", !status ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 bg-white hover:bg-stone-50")}
         >
           {t.home.allShort} <span className="tabular-nums opacity-70">{total}</span>
         </Link>
         {LEAD_PIPELINE.map((s, i) => (
           <span key={s} className="inline-flex shrink-0 items-center gap-1">
             {i > 0 && (
-              <span aria-hidden="true" className="text-slate-300">
+              <span aria-hidden="true" className="text-stone-300">
                 ›
               </span>
             )}
@@ -79,11 +79,11 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
       {/* Zeile 2: links Ausgeschieden, rechts Versandstand der Bestellungen */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
         <nav className="flex flex-wrap items-center gap-1" aria-label={t.home.closedLabel} data-testid="closed-filter">
-          <span className="mr-1 text-slate-500">{t.home.closedLabel}:</span>
+          <span className="mr-1 text-stone-500">{t.home.closedLabel}:</span>
           {LEAD_CLOSED.map((s) => chip(s, true))}
         </nav>
         <nav className="flex flex-wrap items-center gap-1" aria-label={t.leadStatus.WON} data-testid="stage-filter">
-          <span className="mr-1 text-slate-500">{t.leadStatus.WON}:</span>
+          <span className="mr-1 text-stone-500">{t.leadStatus.WON}:</span>
           {([null, "PAID", "SHIPPED", "DELIVERED"] as const).map((st) => (
             <Link
               key={st ?? "all"}

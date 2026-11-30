@@ -113,7 +113,7 @@ export async function LeadTable({
     { key: "actions", label: L.actions },
   ];
 
-  const select = "h-9 rounded-md border border-slate-300 bg-white px-2 text-sm";
+  const select = "h-9 rounded-md border border-stone-300 bg-white px-2 text-sm";
   return (
     <div>
       <form className="mb-3 flex flex-wrap items-end gap-2" role="search" action={base}>
@@ -146,7 +146,7 @@ export async function LeadTable({
             {L.reset}
           </Link>
         )}
-        <span className="ml-auto self-center text-sm text-slate-500" data-testid="lead-total">
+        <span className="ml-auto self-center text-sm text-stone-500" data-testid="lead-total">
           {fmt(L.total, { count: data.total })}
         </span>
       </form>
@@ -179,9 +179,9 @@ export async function LeadTable({
             {t.home.prev}
           </Link>
         ) : (
-          <span className="text-slate-300">{t.home.prev}</span>
+          <span className="text-stone-300">{t.home.prev}</span>
         )}
-        <span className="text-slate-500" data-testid="page-info">
+        <span className="text-stone-500" data-testid="page-info">
           {fmt(t.home.pageOf, { page: data.page, pages: data.pages })} · {fmt(L.total, { count: data.total })}
         </span>
         {data.page < data.pages ? (
@@ -189,7 +189,7 @@ export async function LeadTable({
             {t.home.next}
           </Link>
         ) : (
-          <span className="text-slate-300">{t.home.next}</span>
+          <span className="text-stone-300">{t.home.next}</span>
         )}
       </nav>
     </div>

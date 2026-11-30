@@ -11,7 +11,7 @@ import { Input, Label } from "@/components/ui/input";
 import type { Dictionary } from "@/i18n/de";
 
 type L = Dictionary["import"] & { sources: Dictionary["source"]; fmtRows: string };
-const select = "h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm";
+const select = "h-9 w-full rounded-md border border-stone-300 bg-white px-2 text-sm";
 
 export function ImportWizard({
   labels,
@@ -103,17 +103,17 @@ export function ImportWizard({
           </select>
         </div>
       </form>
-      <p className="text-xs text-slate-500">{labels.consentHint}</p>
+      <p className="text-xs text-stone-500">{labels.consentHint}</p>
 
       {preview && !report && (
         <section data-testid="import-preview">
           <h2 className="mb-2 font-semibold">
-            {labels.mapping} · <span className="font-normal text-slate-500">{labels.fmtRows.replace("{count}", String(preview.rowCount))}</span>
+            {labels.mapping} · <span className="font-normal text-stone-500">{labels.fmtRows.replace("{count}", String(preview.rowCount))}</span>
           </h2>
-          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+          <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="bg-slate-50">
+                <tr className="bg-stone-50">
                   {preview.headers.map((h, i) => (
                     <th key={i} className="min-w-40 px-2 py-2 align-top">
                       <span className="mb-1 block font-medium">{h}</span>
@@ -121,7 +121,7 @@ export function ImportWizard({
                         aria-label={`${labels.mapping}: ${h}`}
                         value={mapping[i] ?? ""}
                         onChange={(e) => setMapping((m) => m.map((v, j) => (j === i ? (e.target.value as Mapping[number]) : v)))}
-                        className="h-8 w-full rounded border border-slate-300 bg-white text-xs"
+                        className="h-8 w-full rounded border border-stone-300 bg-white text-xs"
                       >
                         <option value="">{labels.ignore}</option>
                         {LEAD_FIELDS.map((f) => (
@@ -138,7 +138,7 @@ export function ImportWizard({
                 {preview.sample.map((r, i) => (
                   <tr key={i}>
                     {r.map((c, j) => (
-                      <td key={j} className="px-2 py-1 text-slate-600">
+                      <td key={j} className="px-2 py-1 text-stone-600">
                         {c}
                       </td>
                     ))}
@@ -172,8 +172,8 @@ export function ImportWizard({
                 ["errors", report.errors.length, report.errors.length ? "text-red-700" : ""],
               ] as const
             ).map(([k, v, cls]) => (
-              <div key={k} className="rounded-lg border border-slate-200 bg-white p-3">
-                <dt className="text-xs text-slate-500">{labels[k]}</dt>
+              <div key={k} className="rounded-lg border border-stone-200 bg-white p-3">
+                <dt className="text-xs text-stone-500">{labels[k]}</dt>
                 <dd className={`text-2xl font-semibold ${cls}`} data-testid={`report-${k}`}>
                   {v}
                 </dd>
@@ -182,9 +182,9 @@ export function ImportWizard({
           </dl>
           {report.errors.length + report.warnings.length > 0 && (
             <>
-              <div className="max-h-80 overflow-auto rounded-lg border border-slate-200 bg-white">
+              <div className="max-h-80 overflow-auto rounded-lg border border-stone-200 bg-white">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50 text-slate-500">
+                  <thead className="bg-stone-50 text-stone-500">
                     <tr>
                       <th className="px-2 py-1">{labels.row}</th>
                       <th className="px-2 py-1">{labels.reason}</th>

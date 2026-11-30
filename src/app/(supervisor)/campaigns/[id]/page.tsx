@@ -34,23 +34,23 @@ export default async function CampaignPage({ params, searchParams }: { params: P
 
   return (
     <AppShell user={user}>
-      <Link href="/campaigns" className="text-sm text-slate-500 hover:underline">
+      <Link href="/campaigns" className="text-sm text-stone-500 hover:underline">
         ← {t.common.back}
       </Link>
       <h1 className="mb-4 mt-2 text-2xl font-semibold">{campaign.name}</h1>
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7" data-testid="campaign-stats">
-        <Link href={`/campaigns/${id}`} className="rounded-lg border border-slate-200 bg-white p-3 hover:bg-slate-50">
-          <p className="text-xs uppercase text-slate-500">{t.campaigns.total}</p>
+        <Link href={`/campaigns/${id}`} className="rounded-lg border border-stone-200 bg-white p-3 hover:bg-stone-50">
+          <p className="text-xs uppercase text-stone-500">{t.campaigns.total}</p>
           <p className="text-2xl font-semibold">{stats.total}</p>
         </Link>
         {Object.values(CampaignEntryStatus).map((s) => (
           <Link
             key={s}
             href={`/campaigns/${id}?status=${s}`}
-            className={`rounded-lg border bg-white p-3 hover:bg-slate-50 ${status === s ? "border-slate-900" : "border-slate-200"}`}
+            className={`rounded-lg border bg-white p-3 hover:bg-stone-50 ${status === s ? "border-stone-900" : "border-stone-200"}`}
           >
-            <p className="text-xs uppercase text-slate-500">{t.entryStatus[s]}</p>
+            <p className="text-xs uppercase text-stone-500">{t.entryStatus[s]}</p>
             <p className="text-2xl font-semibold" data-testid={`stat-${s}`}>
               {stats.byStatus[s] ?? 0}
             </p>
@@ -62,10 +62,10 @@ export default async function CampaignPage({ params, searchParams }: { params: P
         <Card className="overflow-x-auto p-0 lg:col-span-3">
           <div className="flex items-center justify-between px-4 pt-4">
             <CardTitle>{t.campaigns.entries}</CardTitle>
-            <span className="text-sm text-slate-500">{fmt(t.campaigns.count, { count: entries.length })}</span>
+            <span className="text-sm text-stone-500">{fmt(t.campaigns.count, { count: entries.length })}</span>
           </div>
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-slate-500">
+            <thead className="bg-stone-50 text-stone-500">
               <tr>
                 <th className="px-3 py-2">{t.contacts.name}</th>
                 <th className="px-3 py-2">{t.campaigns.status}</th>
@@ -81,7 +81,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                     <Link href={`/agent/leads?q=${e.contact.customerNo}&open=${e.contactId}`} className="hover:underline">
                       {contactName(e.contact)}
                     </Link>
-                    <span className="block font-mono text-xs text-slate-500">{e.contact.phones[0] ? formatPhone(e.contact.phones[0].e164) : "—"}</span>
+                    <span className="block font-mono text-xs text-stone-500">{e.contact.phones[0] ? formatPhone(e.contact.phones[0].e164) : "—"}</span>
                   </td>
                   <td className="px-3 py-2">
                     {t.entryStatus[e.status]}
@@ -90,7 +90,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                         {t.excludedReason[e.excludedReason as keyof typeof t.excludedReason] ?? e.excludedReason}
                       </span>
                     )}
-                    {e.lockedBy && <span className="block text-xs text-blue-700">🔒 {e.lockedBy.name}</span>}
+                    {e.lockedBy && <span className="block text-xs text-orange-700">🔒 {e.lockedBy.name}</span>}
                   </td>
                   <td className="px-3 py-2">
                     {e.attempts}/{campaign.maxAttempts}

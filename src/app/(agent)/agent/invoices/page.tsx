@@ -62,7 +62,7 @@ export default async function InvoicesTab({ searchParams }: { searchParams: Prom
             key={f}
             href={href(f)}
             aria-current={status === f ? "page" : undefined}
-            className={cn("rounded-full border px-3 py-1 text-sm", status === f ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50")}
+            className={cn("rounded-full border px-3 py-1 text-sm", status === f ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 bg-white hover:bg-stone-50")}
             data-testid={`inv-filter-${f}`}
           >
             {I.filter[f]}
@@ -70,7 +70,7 @@ export default async function InvoicesTab({ searchParams }: { searchParams: Prom
         ))}
         <form className="ml-auto flex shrink-0 items-center gap-2">
           <input type="hidden" name="f" value={status} />
-          <select name="user" defaultValue={sp.user ?? ""} aria-label={I.operator} className="h-9 rounded-md border border-slate-300 bg-white px-2 text-sm">
+          <select name="user" defaultValue={sp.user ?? ""} aria-label={I.operator} className="h-9 rounded-md border border-stone-300 bg-white px-2 text-sm">
             <option value="">{I.allOperators}</option>
             {operators.map((o) => (
               <option key={o.id} value={o.id}>
@@ -85,9 +85,9 @@ export default async function InvoicesTab({ searchParams }: { searchParams: Prom
         </form>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
         <table className="w-full text-left text-sm" data-testid="admin-invoices">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
+          <thead className="border-b border-stone-200 bg-stone-50 text-xs text-stone-500">
             <tr>
               <th className="px-3 py-2">{I.number}</th>
               <th className="px-2">{I.date}</th>
@@ -102,7 +102,7 @@ export default async function InvoicesTab({ searchParams }: { searchParams: Prom
           <tbody className="divide-y">
             {rows.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-3 py-6 text-center text-slate-400">
+                <td colSpan={8} className="px-3 py-6 text-center text-stone-400">
                   {I.empty}
                 </td>
               </tr>
@@ -118,13 +118,13 @@ export default async function InvoicesTab({ searchParams }: { searchParams: Prom
                 <td className="px-2">
                   {r.contact && !r.contact.deletedAt ? (
                     <Link href={`/agent/leads?q=${r.contact.customerNo}&open=${r.contact.id}`} className="hover:underline">
-                      <span className="mr-1 font-mono text-xs text-slate-500">#{r.contact.customerNo}</span>
+                      <span className="mr-1 font-mono text-xs text-stone-500">#{r.contact.customerNo}</span>
                       {contactName(r.contact)}
                     </Link>
                   ) : (
-                    <span className="text-slate-400">{I.deleted}</span>
+                    <span className="text-stone-400">{I.deleted}</span>
                   )}
-                  {r.contact && <span className="block text-xs text-slate-500">{t.leadStatus[r.contact.leadStatus]}</span>}
+                  {r.contact && <span className="block text-xs text-stone-500">{t.leadStatus[r.contact.leadStatus]}</span>}
                 </td>
                 <td className="max-w-[16rem] truncate px-2" title={r.description}>
                   {r.description}
@@ -133,12 +133,12 @@ export default async function InvoicesTab({ searchParams }: { searchParams: Prom
                 <td className="whitespace-nowrap px-2">{r.user?.name ?? "—"}</td>
                 <td className="px-2 text-xs">
                   {r.sent ? (
-                    <span className={r.sent.delivery === "SIMULATED" ? "text-sky-700" : "text-slate-700"} data-testid="sent-info">
+                    <span className={r.sent.delivery === "SIMULATED" ? "text-orange-700" : "text-stone-700"} data-testid="sent-info">
                       {r.sent.delivery === "SIMULATED" ? "🧪 " : "✉ "}
                       {dt.format(r.sent.at)}
                     </span>
                   ) : (
-                    <span className="text-slate-400">{I.notSent}</span>
+                    <span className="text-stone-400">{I.notSent}</span>
                   )}
                 </td>
                 <td className="px-2 py-1.5">

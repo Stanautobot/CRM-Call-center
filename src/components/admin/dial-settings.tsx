@@ -52,14 +52,14 @@ export function DialSettings({ current, copyOnDial, labels }: { current: DialPre
     setTimeout(() => formRef.current?.requestSubmit(), 0); // direkt speichern
   }
 
-  const select = "h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm";
+  const select = "h-9 w-full rounded-md border border-stone-300 bg-white px-2 text-sm";
   return (
     <div className="space-y-4 text-sm">
-      <p className="text-slate-600">{labels.intro}</p>
+      <p className="text-stone-600">{labels.intro}</p>
       <form ref={formRef} action={action} className="space-y-3" data-testid="dial-form">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1">
-            <span className="font-medium text-slate-700">{labels.scheme}</span>
+            <span className="font-medium text-stone-700">{labels.scheme}</span>
             <select name="dialScheme" value={prefs.scheme} onChange={(e) => setPrefs({ ...prefs, scheme: e.target.value as DialScheme })} className={select}>
               {(["SIP", "TEL", "CALLTO"] as const).map((s) => (
                 <option key={s} value={s}>
@@ -69,7 +69,7 @@ export function DialSettings({ current, copyOnDial, labels }: { current: DialPre
             </select>
           </label>
           <label className="space-y-1">
-            <span className="font-medium text-slate-700">{labels.format}</span>
+            <span className="font-medium text-stone-700">{labels.format}</span>
             <select name="dialFormat" value={prefs.format} onChange={(e) => setPrefs({ ...prefs, format: e.target.value as DialNumberFormat })} className={select}>
               {(["NATIONAL", "INTL00", "E164"] as const).map((f) => (
                 <option key={f} value={f}>
@@ -89,7 +89,7 @@ export function DialSettings({ current, copyOnDial, labels }: { current: DialPre
             placeholder="sip.example.de"
             autoComplete="off"
           />
-          <p className="text-xs text-slate-500">{labels.sipDomainHint}</p>
+          <p className="text-xs text-stone-500">{labels.sipDomainHint}</p>
         </div>
         <label className="flex items-start gap-2">
           <input type="checkbox" name="copyOnDial" checked={copy} onChange={(e) => setCopy(e.target.checked)} className="mt-1" />
@@ -110,9 +110,9 @@ export function DialSettings({ current, copyOnDial, labels }: { current: DialPre
         )}
       </form>
 
-      <div className="rounded-md border border-slate-200 p-3">
+      <div className="rounded-md border border-stone-200 p-3">
         <p className="mb-1 font-medium">{labels.testTitle}</p>
-        <p className="mb-2 text-xs text-slate-500">{labels.testHint}</p>
+        <p className="mb-2 text-xs text-stone-500">{labels.testHint}</p>
         <div className="mb-3 space-y-1">
           <Label htmlFor="dial-test">{labels.testNumber}</Label>
           <Input id="dial-test" value={number} onChange={(e) => setNumber(e.target.value)} inputMode="tel" className="w-56" />
@@ -123,7 +123,7 @@ export function DialSettings({ current, copyOnDial, labels }: { current: DialPre
           )}
         </div>
         {variants.length > 0 && (
-          <ul className="divide-y rounded border border-slate-200" data-testid="dial-variants">
+          <ul className="divide-y rounded border border-stone-200" data-testid="dial-variants">
             {variants.map((v) => (
               <li key={v.link} className={cn("flex flex-wrap items-center gap-2 px-2 py-1.5", same(v) && "bg-green-50")}>
                 <code className="flex-1 break-all text-xs">{v.link}</code>

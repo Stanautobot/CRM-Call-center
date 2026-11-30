@@ -19,8 +19,8 @@ export default async function ProductsTab() {
   const eur = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
   const dt = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" });
   const sups = suppliers.map((s) => ({ id: s.id, name: s.name }));
-  const card = "mb-4 rounded-lg border border-slate-200 bg-white p-3";
-  const h2 = "mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500";
+  const card = "mb-4 rounded-lg border border-stone-200 bg-white p-3";
+  const h2 = "mb-2 text-sm font-semibold uppercase tracking-wide text-stone-500";
 
   return (
     <AppShell user={user}>
@@ -28,18 +28,18 @@ export default async function ProductsTab() {
 
       <section className={card} data-testid="suppliers">
         <h2 className={h2}>🏭 {C.suppliers}</h2>
-        {suppliers.length === 0 && <p className="mb-2 text-sm text-slate-400">{C.noSuppliers}</p>}
+        {suppliers.length === 0 && <p className="mb-2 text-sm text-stone-400">{C.noSuppliers}</p>}
         <ul className="mb-3 divide-y text-sm">
           {suppliers.map((s) => (
             <li key={s.id} className="py-2" data-supplier={s.name}>
               <details>
                 <summary className="flex cursor-pointer flex-wrap items-center gap-3">
                   <strong>{s.name}</strong>
-                  <span className="text-xs text-slate-500">{C.productCount.replace("{n}", String(s._count.products))}</span>
+                  <span className="text-xs text-stone-500">{C.productCount.replace("{n}", String(s._count.products))}</span>
                   {s.apiUrl ? (
-                    <span className="text-xs text-sky-700">API ✓{s.lastSyncAt ? ` · ${dt.format(s.lastSyncAt)}: ${s.lastSyncResult ?? ""}` : ""}</span>
+                    <span className="text-xs text-orange-700">API ✓{s.lastSyncAt ? ` · ${dt.format(s.lastSyncAt)}: ${s.lastSyncResult ?? ""}` : ""}</span>
                   ) : (
-                    <span className="text-xs text-slate-400">{C.noApi}</span>
+                    <span className="text-xs text-stone-400">{C.noApi}</span>
                   )}
                   {s.apiUrl && <SyncButton supplierId={s.id} labels={C} />}
                 </summary>
@@ -54,7 +54,7 @@ export default async function ProductsTab() {
           <summary className="cursor-pointer text-sm font-medium">+ {C.addSupplier}</summary>
           <div className="mt-2">
             <SupplierForm labels={C} />
-            <p className="mt-2 text-xs text-slate-500">{C.apiHint}</p>
+            <p className="mt-2 text-xs text-stone-500">{C.apiHint}</p>
           </div>
         </details>
       </section>
@@ -69,9 +69,9 @@ export default async function ProductsTab() {
         <ProductImport labels={C} suppliers={sups} />
       </section>
 
-      <section className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <section className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
         <table className="w-full text-left text-sm" data-testid="catalog-table">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
+          <thead className="border-b border-stone-200 bg-stone-50 text-xs text-stone-500">
             <tr>
               <th className="px-3 py-2">{C.productName}</th>
               <th className="px-2">{C.sku}</th>
@@ -84,7 +84,7 @@ export default async function ProductsTab() {
           </thead>
           <tbody className="divide-y">
             {products.map((p) => (
-              <tr key={p.id} data-product={p.name} className={p.active ? "" : "text-slate-400"}>
+              <tr key={p.id} data-product={p.name} className={p.active ? "" : "text-stone-400"}>
                 <td className="px-3 py-1.5">{p.name}</td>
                 <td className="px-2 font-mono text-xs">{p.sku ?? "—"}</td>
                 <td className="px-2 text-right tabular-nums">{p.price ? eur.format(Number(p.price)) : "—"}</td>

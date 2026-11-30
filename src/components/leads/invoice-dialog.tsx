@@ -83,15 +83,15 @@ export function InvoiceDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-stone-900/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={labels.title} className="mt-8 w-full max-w-2xl rounded-lg bg-white p-5 shadow-xl" data-testid="invoice-dialog">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-semibold">🧾 {labels.title}</h2>
-          <button type="button" onClick={onClose} aria-label={labels.close} className="text-xl text-slate-400 hover:text-slate-700">
+          <button type="button" onClick={onClose} aria-label={labels.close} className="text-xl text-stone-400 hover:text-stone-700">
             ×
           </button>
         </div>
-        {!draft && <p className="text-sm text-slate-500">…</p>}
+        {!draft && <p className="text-sm text-stone-500">…</p>}
         {draft && (
           <div className="space-y-3 text-sm">
             {draft.problems.length > 0 && (
@@ -105,16 +105,16 @@ export function InvoiceDialog({
               </div>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-md border border-slate-200 p-2">
-                <p className="text-xs uppercase text-slate-500">{labels.recipient}</p>
+              <div className="rounded-md border border-stone-200 p-2">
+                <p className="text-xs uppercase text-stone-500">{labels.recipient}</p>
                 <p className="font-medium">{draft.recipient.name}</p>
                 <p>{draft.recipient.street ?? "—"}</p>
                 <p>
                   {draft.recipient.zip} {draft.recipient.city}
                 </p>
               </div>
-              <div className="rounded-md border border-slate-200 p-2" data-testid="invoice-bank">
-                <p className="text-xs uppercase text-slate-500">{labels.bank}</p>
+              <div className="rounded-md border border-stone-200 p-2" data-testid="invoice-bank">
+                <p className="text-xs uppercase text-stone-500">{labels.bank}</p>
                 <p>
                   {labels.holder}: <strong>{draft.seller.name}</strong>
                 </p>
@@ -126,7 +126,7 @@ export function InvoiceDialog({
             <>
               <div className="space-y-1">
                 <Label htmlFor="inv-source">{labels.source}</Label>
-                <select id="inv-source" value={freeLine ? FREE : orderId} onChange={(e) => load(e.target.value)} className="h-9 w-full rounded-md border border-slate-300 bg-white px-2">
+                <select id="inv-source" value={freeLine ? FREE : orderId} onChange={(e) => load(e.target.value)} className="h-9 w-full rounded-md border border-stone-300 bg-white px-2">
                   <option value="">{labels.fromProduct}</option>
                   <option value={FREE}>{labels.freeLine}</option>
                   {draft.orders.map((o) => (
@@ -146,7 +146,7 @@ export function InvoiceDialog({
                   {offer.items.length > 0 && (
                     <>
                       <table className="w-full text-left tabular-nums" data-testid="invoice-lines">
-                        <thead className="text-xs text-slate-500">
+                        <thead className="text-xs text-stone-500">
                           <tr>
                             <th className="py-1 pr-2">{labels.description}</th>
                             <th className="pr-2 text-right">{labels.quantity}</th>
@@ -167,13 +167,13 @@ export function InvoiceDialog({
                           ))}
                         </tbody>
                       </table>
-                      <dl className="grid grid-cols-3 gap-2 rounded-md bg-slate-50 p-2 tabular-nums" data-testid="invoice-sums">
+                      <dl className="grid grid-cols-3 gap-2 rounded-md bg-stone-50 p-2 tabular-nums" data-testid="invoice-sums">
                         <div>
-                          <dt className="text-xs text-slate-500">{labels.net}</dt>
+                          <dt className="text-xs text-stone-500">{labels.net}</dt>
                           <dd>{eur.format(offer.vat.reduce((s, v) => s + v.net, 0))}</dd>
                         </div>
                         <div>
-                          <dt className="text-xs text-slate-500">{labels.vat}</dt>
+                          <dt className="text-xs text-stone-500">{labels.vat}</dt>
                           <dd>
                             {offer.vat.map((v) => (
                               <span key={v.rate} className="block">
@@ -183,7 +183,7 @@ export function InvoiceDialog({
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-xs text-slate-500">{labels.total}</dt>
+                          <dt className="text-xs text-stone-500">{labels.total}</dt>
                           <dd className="font-semibold" data-testid="invoice-total">
                             {eur.format(offer.total)}
                           </dd>
@@ -208,34 +208,34 @@ export function InvoiceDialog({
                       <Input id="inv-unit" value={unit} onChange={(e) => setUnit(e.target.value)} inputMode="decimal" />
                     </div>
                   </div>
-                  <p className="text-xs text-slate-600" data-testid="invoice-line">
+                  <p className="text-xs text-stone-600" data-testid="invoice-line">
                     {quantity} × {description || "—"} · {eur.format(unitPrice)} = {eur.format(subtotal)}
                     {discount ? ` − ${discount} % (${eur.format(discountAmount)})` : ""} = <strong>{eur.format(amount)}</strong>
                   </p>
-                  <dl className="grid grid-cols-3 gap-2 rounded-md bg-slate-50 p-2 tabular-nums" data-testid="invoice-sums">
+                  <dl className="grid grid-cols-3 gap-2 rounded-md bg-stone-50 p-2 tabular-nums" data-testid="invoice-sums">
                     <div>
-                      <dt className="text-xs text-slate-500">{labels.net}</dt>
+                      <dt className="text-xs text-stone-500">{labels.net}</dt>
                       <dd>{eur.format(net)}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-slate-500">
+                      <dt className="text-xs text-stone-500">
                         {labels.vat} {rate} %
                       </dt>
                       <dd>{eur.format(Math.round((amount - net) * 100) / 100)}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-slate-500">{labels.total}</dt>
+                      <dt className="text-xs text-stone-500">{labels.total}</dt>
                       <dd className="font-semibold">{eur.format(amount)}</dd>
                     </div>
                   </dl>
                   {!freeLine && draft.discountPct ? (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-stone-500">
                       {labels.discount}: {draft.discountPct} %
                     </p>
                   ) : null}
                 </>
               )}
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-stone-500">
                 {labels.number}: {labels.numberAuto}
               </p>
               {error && (

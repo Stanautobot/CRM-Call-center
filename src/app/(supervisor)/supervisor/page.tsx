@@ -32,7 +32,7 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
     <AppShell user={user} forbidden={sp.forbidden === "1"}>
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <h1 className="mr-auto text-2xl font-semibold">{r.title}</h1>
-        <nav className="flex rounded-md border border-slate-300 bg-white text-sm" aria-label={r.period}>
+        <nav className="flex rounded-md border border-stone-300 bg-white text-sm" aria-label={r.period}>
           {(
             [
               ["today", r.today],
@@ -44,7 +44,7 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
               key={k}
               href={`/supervisor?period=${k}`}
               aria-current={period.key === k ? "page" : undefined}
-              className={cn("px-3 py-1.5", period.key === k ? "bg-slate-900 text-white" : "hover:bg-slate-50")}
+              className={cn("px-3 py-1.5", period.key === k ? "bg-stone-900 text-white" : "hover:bg-stone-50")}
             >
               {label}
             </Link>
@@ -53,20 +53,20 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
         <form className="flex items-end gap-1 text-sm">
           <input type="hidden" name="period" value="custom" />
           <label>
-            <span className="block text-xs text-slate-500">{r.from}</span>
-            <input type="date" name="from" defaultValue={period.fromDate} className="h-9 rounded-md border border-slate-300 bg-white px-2" />
+            <span className="block text-xs text-stone-500">{r.from}</span>
+            <input type="date" name="from" defaultValue={period.fromDate} className="h-9 rounded-md border border-stone-300 bg-white px-2" />
           </label>
           <label>
-            <span className="block text-xs text-slate-500">{r.to}</span>
-            <input type="date" name="to" defaultValue={period.toDate} className="h-9 rounded-md border border-slate-300 bg-white px-2" />
+            <span className="block text-xs text-stone-500">{r.to}</span>
+            <input type="date" name="to" defaultValue={period.toDate} className="h-9 rounded-md border border-stone-300 bg-white px-2" />
           </label>
           <Button type="submit" variant="outline">
             {r.apply}
           </Button>
         </form>
         <details className="relative">
-          <summary className="flex h-9 cursor-pointer items-center rounded-md border border-slate-300 bg-white px-3 text-sm">⬇ {r.export}</summary>
-          <ul className="absolute right-0 z-10 mt-1 w-56 rounded-md border border-slate-200 bg-white py-1 text-sm shadow-lg">
+          <summary className="flex h-9 cursor-pointer items-center rounded-md border border-stone-300 bg-white px-3 text-sm">⬇ {r.export}</summary>
+          <ul className="absolute right-0 z-10 mt-1 w-56 rounded-md border border-stone-200 bg-white py-1 text-sm shadow-lg">
             {(
               [
                 ["summary", r.exportSummary],
@@ -76,7 +76,7 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
               ] as const
             ).map(([s, label]) => (
               <li key={s}>
-                <a href={`/api/reports/export?section=${s}&${qs}`} className="block px-3 py-1.5 hover:bg-slate-50" data-testid={`export-${s}`}>
+                <a href={`/api/reports/export?section=${s}&${qs}`} className="block px-3 py-1.5 hover:bg-stone-50" data-testid={`export-${s}`}>
                   {label}
                 </a>
               </li>
@@ -84,7 +84,7 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
           </ul>
         </details>
       </div>
-      <p className="mb-4 text-sm text-slate-500" data-testid="period-label">
+      <p className="mb-4 text-sm text-stone-500" data-testid="period-label">
         {r.period}: {period.fromDate} – {period.toDate}
       </p>
 
@@ -92,11 +92,11 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
         <LiveAgents initial={agents} labels={{ ...r, title: r.live, status: t.status }} />
       </div>
 
-      <p className="mb-3 rounded-md bg-slate-100 px-3 py-2 text-sm text-slate-600" data-testid="calls-source-note">
+      <p className="mb-3 rounded-md bg-stone-100 px-3 py-2 text-sm text-stone-600" data-testid="calls-source-note">
         ℹ️ {r.callsSource}
       </p>
       <section className="mb-6">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">{r.inbound}</h2>
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-500">{r.inbound}</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi id="in-total" label={r.total} value={num(ib.total, 0)} sub={`${num(ib.handled, 0)} ${r.handled}`} />
           <Kpi id="in-missed" label={r.missed} value={pct(ib.missedRate)} sub={`${num(ib.missed, 0)}`} help={`${r.help.missed}. ${r.missedHint}`} />
@@ -106,7 +106,7 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
       </section>
 
       <section className="mb-6">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">{r.outbound}</h2>
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-500">{r.outbound}</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi id="out-attempts" label={r.outboundAttempts} value={num(ob.attempts, 0)} sub={`${num(ob.reached, 0)} ${r.reached} · ${num(ob.success, 0)} ${r.success}`} />
           <Kpi id="out-contact" label={r.contactRate} value={pct(ob.contactRate)} help={r.help.contactRate} />
@@ -116,7 +116,7 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
       </section>
 
       <section className="mb-6">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">{t.tickets.title}</h2>
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-500">{t.tickets.title}</h2>
         <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi id="tk-open" label={r.open} value={num(tk.open, 0)} sub={`${num(tk.created, 0)} ${r.created} · ${num(tk.resolved, 0)} ${r.resolved}`} />
           <div>
@@ -132,7 +132,7 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
           </Card>
           <Card>
             <CardTitle>{r.topCategories}</CardTitle>
-            {tk.topCategories.length === 0 && <p className="text-sm text-slate-400">{t.common.empty}</p>}
+            {tk.topCategories.length === 0 && <p className="text-sm text-stone-400">{t.common.empty}</p>}
             <Bars
               testId="bars-categories"
               rows={tk.topCategories.map((c) => ({ label: t.ticketCategory[c.category as keyof typeof t.ticketCategory] ?? c.category, value: c.count }))}
@@ -146,7 +146,7 @@ export default async function SupervisorPage({ searchParams }: { searchParams: P
           <CardTitle>{r.agentsTable}</CardTitle>
         </div>
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-slate-500">
+          <thead className="bg-stone-50 text-stone-500">
             <tr>
               <th className="px-3 py-2">{t.calls.agent}</th>
               <th className="px-3 py-2 text-right">{r.inboundHandled}</th>

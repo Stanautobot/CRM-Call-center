@@ -7,7 +7,7 @@ import { setLeadStatusAction } from "@/modules/leads/status-actions";
 import { cn } from "@/lib/cn";
 
 /** gleiche Reihenfolge wie LEAD_PIPELINE / LEAD_CLOSED (Fachlogik) */
-const PIPELINE: LeadStatus[] = ["NO_ANSWER", "CALLBACK", "INTERESTED", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"];
+const PIPELINE: LeadStatus[] = ["NO_ANSWER", "CALLBACK", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"];
 const CLOSED: LeadStatus[] = ["NOT_INTERESTED", "WRONG_NUMBER", "DO_NOT_CALL"];
 const MANUAL: LeadStatus[] = [...PIPELINE, ...CLOSED];
 
@@ -21,14 +21,13 @@ function tomorrow10() {
 }
 
 const tone: Partial<Record<LeadStatus, string>> = {
-  NEW: "text-sky-800",
-  OFFER_SENT: "text-sky-800",
-  INVOICE_SENT: "text-indigo-700 font-medium",
-  INTERESTED: "text-green-700",
+  NEW: "text-orange-800",
+  OFFER_SENT: "text-orange-800",
+  INVOICE_SENT: "text-amber-700 font-medium",
   CALLBACK: "text-amber-700 font-medium",
   WON: "border-green-500 bg-green-50 text-green-800 font-semibold",
-  NOT_INTERESTED: "text-slate-500",
-  WRONG_NUMBER: "text-slate-500",
+  NOT_INTERESTED: "text-stone-500",
+  WRONG_NUMBER: "text-stone-500",
   DO_NOT_CALL: "text-red-700",
 };
 
@@ -94,7 +93,7 @@ export function LeadStatusSelect({
         onChange={(e) => onChange(e.target.value as LeadStatus)}
         disabled={pending || disabled}
         aria-label={labels.status}
-        className={cn("h-8 w-40 rounded-md border border-slate-300 bg-white px-2 text-sm", tone[status])}
+        className={cn("h-8 w-40 rounded-md border border-stone-300 bg-white px-2 text-sm", tone[status])}
         data-testid="lead-status"
       >
         {pickResult && (
@@ -135,13 +134,13 @@ export function LeadStatusSelect({
             value={at}
             onChange={(e) => setAt(e.target.value)}
             aria-label={labels.callbackAt}
-            className="h-8 rounded-md border border-slate-300 px-1 text-xs"
+            className="h-8 rounded-md border border-stone-300 px-1 text-xs"
             data-testid="termin-at"
           />
-          <button type="button" onClick={() => save("CALLBACK", at)} disabled={pending || !at} className="h-8 rounded-md bg-slate-900 px-2 text-xs text-white disabled:opacity-40" data-testid="termin-save">
+          <button type="button" onClick={() => save("CALLBACK", at)} disabled={pending || !at} className="h-8 rounded-md bg-stone-900 px-2 text-xs text-white disabled:opacity-40" data-testid="termin-save">
             {labels.ok}
           </button>
-          <button type="button" onClick={() => setAskCallback(false)} className="h-8 px-1 text-xs text-slate-500" aria-label="×">
+          <button type="button" onClick={() => setAskCallback(false)} className="h-8 px-1 text-xs text-stone-500" aria-label="×">
             ×
           </button>
         </span>

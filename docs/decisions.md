@@ -283,6 +283,12 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - **Startseite ohne „Eingehender Anruf“.** Kunden sucht der Operator in „Leads“ (Name, Telefon, E-Mail, Kundennummer); neue Kunden über „+ Neuer Lead“. Die zugehörige Suche (`/api/contacts/search`) ist entfernt.
 - Korrektur: Nach „+ Neuer Lead“ im Reiter Leads klappt die Karte des neuen Leads jetzt auch auf derselben Seite auf.
 
+## Wärmere Farben, Status „Interessiert“ entfernt (2026-11-30)
+
+- Farbpalette wärmer: Grautöne `slate` → `stone`, Akzent `sky`/`blue` → `orange`, `indigo` → `amber`; Seitenhintergrund warmes Off-White `#f7f4ef`, Karten bleiben weiß.
+- Status „Interessiert“ (INTERESTED) entfällt: Wer interessiert ist, bekommt ein Angebot oder eine Rechnung („Angebot gesendet“ / „Rechnung gesendet“).
+  Bestehende Leads mit diesem Status wurden per Migration auf „Neue Leads“ gesetzt; in der Kundenhistorie steht dazu ein Eintrag (via migration).
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

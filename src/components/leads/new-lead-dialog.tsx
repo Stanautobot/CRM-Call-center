@@ -57,11 +57,11 @@ export function NewLeadDialog({ labels, phone, source, onClose }: { labels: NewL
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-stone-900/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={labels.title} className="mt-12 w-full max-w-lg rounded-lg bg-white p-5 shadow-xl" data-testid="new-lead-dialog">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{labels.title}</h2>
-          <button type="button" onClick={onClose} aria-label={labels.cancel} className="text-xl text-slate-400 hover:text-slate-700">
+          <button type="button" onClick={onClose} aria-label={labels.cancel} className="text-xl text-stone-400 hover:text-stone-700">
             ×
           </button>
         </div>
@@ -84,7 +84,7 @@ export function NewLeadDialog({ labels, phone, source, onClose }: { labels: NewL
           </div>
           <div className="space-y-1">
             <Label htmlFor="nl-locale">{labels.language}</Label>
-            <select id="nl-locale" name="locale" defaultValue="de" className="h-9 w-full rounded-md border border-slate-300 bg-white px-2">
+            <select id="nl-locale" name="locale" defaultValue="de" className="h-9 w-full rounded-md border border-stone-300 bg-white px-2">
               <option value="de">Deutsch</option>
               <option value="ru">Русский</option>
               <option value="en">English</option>

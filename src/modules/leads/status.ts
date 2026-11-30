@@ -6,10 +6,10 @@ import { audit } from "@/lib/audit";
 type Tx = Prisma.TransactionClient;
 
 /** Startseite: Kacheln (Reihenfolge wie im Entwurf), „Bestellung“ (WON) zuletzt und grün. */
-export const LEAD_BUCKETS: LeadStatus[] = ["NEW", "NO_ANSWER", "CALLBACK", "INTERESTED", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"];
+export const LEAD_BUCKETS: LeadStatus[] = ["NEW", "NO_ANSWER", "CALLBACK", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"];
 
-/** Verkaufszyklus in Reihenfolge (Filterleiste, Dropdown, Kacheln): „Bestellung“ zuletzt. „Termin“ = CALLBACK (mit Datum/Uhrzeit). */
-export const LEAD_PIPELINE: LeadStatus[] = ["NEW", "NO_ANSWER", "CALLBACK", "INTERESTED", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"];
+/** Verkaufszyklus in Reihenfolge (Filterleiste, Dropdown, Kacheln): „Bestellung“ zuletzt. „Termin“ = CALLBACK (mit Datum/Uhrzeit). Kein „Interessiert“: Interessierte bekommen ein Angebot oder eine Rechnung. */
+export const LEAD_PIPELINE: LeadStatus[] = ["NEW", "NO_ANSWER", "CALLBACK", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"];
 /** Ausgeschieden — eigene Gruppe */
 export const LEAD_CLOSED: LeadStatus[] = ["NOT_INTERESTED", "WRONG_NUMBER", "DO_NOT_CALL"];
 
@@ -57,7 +57,7 @@ export function dispositionForLeadStatus(s: LeadStatus): Disposition {
     case "DO_NOT_CALL":
       return "DO_NOT_CALL";
     default:
-      return "CONNECTED"; // Interessiert, Termin, Angebot, E-Mail, In Bearbeitung
+      return "CONNECTED"; // Termin, Angebot, E-Mail, In Bearbeitung
   }
 }
 

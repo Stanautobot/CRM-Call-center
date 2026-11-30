@@ -17,10 +17,10 @@ export default async function AdminPage() {
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-2xl font-semibold">{t.admin.title}</h1>
         <span className="flex gap-2">
-          <Link href="/admin/products" className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50">
+          <Link href="/admin/products" className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm hover:bg-stone-50">
             📦 {t.products.title}
           </Link>
-          <Link href="/admin/audit" className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50">
+          <Link href="/admin/audit" className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm hover:bg-stone-50">
             🔎 {t.audit.title}
           </Link>
         </span>
@@ -32,7 +32,7 @@ export default async function AdminPage() {
       <Card className="overflow-x-auto">
         <CardTitle>{t.admin.users}</CardTitle>
         <table className="w-full text-left text-sm">
-          <thead className="text-slate-500">
+          <thead className="text-stone-500">
             <tr>
               <th className="py-2">{t.admin.name}</th>
               <th>{t.admin.email}</th>
@@ -43,7 +43,7 @@ export default async function AdminPage() {
           </thead>
           <tbody className="divide-y" data-testid="users-table">
             {users.map((u) => (
-              <tr key={u.id} className={u.active ? "" : "text-slate-400"}>
+              <tr key={u.id} className={u.active ? "" : "text-stone-400"}>
                 <td className="py-2">
                   {u.name} {!u.active && <span className="text-xs">({t.admin.inactive})</span>}
                 </td>

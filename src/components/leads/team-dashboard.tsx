@@ -4,7 +4,7 @@ import { Kpi } from "@/components/reports/kpi";
 import type { TeamStats } from "@/modules/leads/team-stats";
 import { cn } from "@/lib/cn";
 
-const STATUS_DOT: Record<string, string> = { AVAILABLE: "bg-green-500", PAUSE: "bg-amber-500", OFFLINE: "bg-slate-300", ON_CALL: "bg-sky-500", WRAP_UP: "bg-sky-300" };
+const STATUS_DOT: Record<string, string> = { AVAILABLE: "bg-green-500", PAUSE: "bg-amber-500", OFFLINE: "bg-stone-300", ON_CALL: "bg-orange-500", WRAP_UP: "bg-orange-300" };
 
 /** Supervisor/Administrator: was haben die Operatoren im Zeitraum getan (gleiche Kennzahlen wie das Operator-Dashboard). */
 export function TeamDashboard({ t, locale, periodKey, team }: { t: Dictionary; locale: string; periodKey: string; team: TeamStats }) {
@@ -33,7 +33,7 @@ export function TeamDashboard({ t, locale, periodKey, team }: { t: Dictionary; l
     <>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-lg font-semibold">{T.title}</h2>
-        <nav className="flex rounded-md border border-slate-300 bg-white text-sm" data-testid="dash-period">
+        <nav className="flex rounded-md border border-stone-300 bg-white text-sm" data-testid="dash-period">
           {(
             [
               ["today", t.reports.today],
@@ -41,7 +41,7 @@ export function TeamDashboard({ t, locale, periodKey, team }: { t: Dictionary; l
               ["30d", t.reports.last30],
             ] as const
           ).map(([k, label]) => (
-            <Link key={k} href={`/agent?period=${k}`} aria-current={periodKey === k ? "page" : undefined} className={cn("px-3 py-1.5", periodKey === k ? "bg-slate-900 text-white" : "hover:bg-slate-50")}>
+            <Link key={k} href={`/agent?period=${k}`} aria-current={periodKey === k ? "page" : undefined} className={cn("px-3 py-1.5", periodKey === k ? "bg-stone-900 text-white" : "hover:bg-stone-50")}>
               {label}
             </Link>
           ))}
@@ -59,9 +59,9 @@ export function TeamDashboard({ t, locale, periodKey, team }: { t: Dictionary; l
       </div>
 
       <h2 className="mb-2 text-lg font-semibold">{T.perOperator}</h2>
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
         <table className="w-full text-left text-sm tabular-nums" data-testid="team-table">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
+          <thead className="border-b border-stone-200 bg-stone-50 text-xs text-stone-500">
             <tr>
               <th className="px-3 py-2">{T.operator}</th>
               {cols.map((c) => (
@@ -75,21 +75,21 @@ export function TeamDashboard({ t, locale, periodKey, team }: { t: Dictionary; l
             {team.rows.map((r) => (
               <tr key={r.userId} data-user={r.name}>
                 <td className="whitespace-nowrap px-3 py-2">
-                  <span className={cn("mr-2 inline-block h-2 w-2 rounded-full", STATUS_DOT[r.status] ?? "bg-slate-300")} title={t.status[r.status as keyof typeof t.status]} />
+                  <span className={cn("mr-2 inline-block h-2 w-2 rounded-full", STATUS_DOT[r.status] ?? "bg-stone-300")} title={t.status[r.status as keyof typeof t.status]} />
                   <Link href={`/agent/invoices?user=${r.userId}`} className="hover:underline" title={T.showInvoices}>
                     {r.name}
                   </Link>
-                  {r.role !== "AGENT" && <span className="ml-1 text-xs text-slate-400">({t.roles[r.role as keyof typeof t.roles]})</span>}
+                  {r.role !== "AGENT" && <span className="ml-1 text-xs text-stone-400">({t.roles[r.role as keyof typeof t.roles]})</span>}
                 </td>
                 {cols.map((c) => (
-                  <td key={c.key} className={cn("px-1.5 py-2 text-right", (r[c.key] as number) === 0 && "text-slate-300")} data-col={c.key}>
+                  <td key={c.key} className={cn("px-1.5 py-2 text-right", (r[c.key] as number) === 0 && "text-stone-300")} data-col={c.key}>
                     {fmtCell(r[c.key] as number, c.money)}
                   </td>
                 ))}
               </tr>
             ))}
           </tbody>
-          <tfoot className="border-t-2 border-slate-300 bg-slate-50 font-semibold">
+          <tfoot className="border-t-2 border-stone-300 bg-stone-50 font-semibold">
             <tr data-testid="team-total">
               <td className="px-3 py-2">{T.total}</td>
               {cols.map((c) => (
@@ -101,7 +101,7 @@ export function TeamDashboard({ t, locale, periodKey, team }: { t: Dictionary; l
           </tfoot>
         </table>
       </div>
-      <p className="mt-2 text-xs text-slate-500">{T.hint}</p>
+      <p className="mt-2 text-xs text-stone-500">{T.hint}</p>
     </>
   );
 }

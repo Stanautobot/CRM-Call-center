@@ -9,10 +9,10 @@ import { cn } from "@/lib/cn";
 const OPTIONS: AgentStatus[] = ["AVAILABLE", "PAUSE", "OFFLINE"];
 const active: Record<AgentStatus, string> = {
   AVAILABLE: "bg-green-600 text-white",
-  ON_CALL: "bg-blue-600 text-white",
+  ON_CALL: "bg-orange-600 text-white",
   WRAP_UP: "bg-amber-500 text-white",
-  PAUSE: "bg-slate-600 text-white",
-  OFFLINE: "bg-slate-400 text-white",
+  PAUSE: "bg-stone-600 text-white",
+  OFFLINE: "bg-stone-400 text-white",
 };
 
 export function StatusSwitcher({
@@ -41,7 +41,7 @@ export function StatusSwitcher({
           onClick={() => set(s)}
           className={cn(
             "rounded px-3 py-1.5 text-sm",
-            status === s ? active[s] : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
+            status === s ? active[s] : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-50",
           )}
         >
           {labels.status[s]}

@@ -73,8 +73,8 @@ export function OfferBuilder({
   }
 
   return (
-    <section className="flex h-full flex-col rounded-md border border-sky-200 bg-white p-3" data-testid="offer-builder">
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-sky-800">🛒 {labels.title}</h3>
+    <section className="flex h-full flex-col rounded-md border border-orange-200 bg-white p-3" data-testid="offer-builder">
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-orange-800">🛒 {labels.title}</h3>
 
       {!readOnly && (
       <div className="mb-3 flex gap-2">
@@ -82,7 +82,7 @@ export function OfferBuilder({
           value={pick}
           onChange={(e) => setPick(e.target.value)}
           aria-label={labels.choose}
-          className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2"
+          className="h-9 min-w-0 flex-1 rounded-md border border-stone-300 bg-white px-2"
           data-testid="offer-product"
         >
           <option value="">{labels.choose}</option>
@@ -96,7 +96,7 @@ export function OfferBuilder({
           type="button"
           onClick={() => pick && run(() => addOfferItemAction(contactId, pick))}
           disabled={!pick || pending}
-          className="h-9 w-10 shrink-0 rounded-md bg-sky-700 text-lg font-semibold text-white hover:bg-sky-800 disabled:opacity-40"
+          className="h-9 w-10 shrink-0 rounded-md bg-orange-700 text-lg font-semibold text-white hover:bg-orange-800 disabled:opacity-40"
           aria-label={labels.add}
           title={labels.add}
           data-testid="offer-add"
@@ -107,13 +107,13 @@ export function OfferBuilder({
       )}
 
       {offer.items.length === 0 ? (
-        <p className="flex-1 text-slate-400" data-testid="offer-empty">
+        <p className="flex-1 text-stone-400" data-testid="offer-empty">
           {labels.empty}
         </p>
       ) : (
         <div className="flex-1 overflow-x-auto">
           <table className="w-full text-left tabular-nums" data-testid="offer-items">
-            <thead className="text-xs text-slate-500">
+            <thead className="text-xs text-stone-500">
               <tr>
                 <th className="py-1 pr-2">{labels.product}</th>
                 <th className="pr-2">{labels.qty}</th>
@@ -127,7 +127,7 @@ export function OfferBuilder({
                 <tr key={it.id} data-offer-item={it.id}>
                   <td className="py-1.5 pr-2">
                     <span className="block font-medium">{it.productName}</span>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-stone-500">
                       {labels.unitPrice}: {eur.format(it.unitPrice)}
                     </span>
                   </td>
@@ -137,7 +137,7 @@ export function OfferBuilder({
                       disabled={pending || readOnly}
                       onChange={(e) => run(() => updateOfferItemAction(contactId, it.id, { quantity: Number(e.target.value) }))}
                       aria-label={`${labels.qty} ${it.productName}`}
-                      className="h-8 w-14 rounded-md border border-slate-300 bg-white px-1"
+                      className="h-8 w-14 rounded-md border border-stone-300 bg-white px-1"
                       data-testid="offer-qty"
                     >
                       {QTY.map((q) => (
@@ -153,7 +153,7 @@ export function OfferBuilder({
                       disabled={pending || readOnly}
                       onChange={(e) => run(() => updateOfferItemAction(contactId, it.id, { discountPct: e.target.value ? Number(e.target.value) : null }))}
                       aria-label={`${labels.discount} ${it.productName}`}
-                      className="h-8 w-16 rounded-md border border-slate-300 bg-white px-1"
+                      className="h-8 w-16 rounded-md border border-stone-300 bg-white px-1"
                       data-testid="offer-discount"
                     >
                       <option value="">{labels.noDiscount}</option>
@@ -165,7 +165,7 @@ export function OfferBuilder({
                     </select>
                   </td>
                   <td className="pr-2 text-right">
-                    {it.discountAmount > 0 && <span className="block text-xs text-slate-400 line-through">{eur.format(it.subtotal)}</span>}
+                    {it.discountAmount > 0 && <span className="block text-xs text-stone-400 line-through">{eur.format(it.subtotal)}</span>}
                     <span data-testid="offer-line-total">{eur.format(it.total)}</span>
                   </td>
                   <td>
@@ -174,7 +174,7 @@ export function OfferBuilder({
                       type="button"
                       disabled={pending}
                       onClick={() => run(() => removeOfferItemAction(contactId, it.id))}
-                      className="h-7 w-6 rounded text-slate-400 hover:bg-red-50 hover:text-red-600"
+                      className="h-7 w-6 rounded text-stone-400 hover:bg-red-50 hover:text-red-600"
                       aria-label={`${labels.remove} ${it.productName}`}
                       title={labels.remove}
                       data-testid="offer-remove"
@@ -190,8 +190,8 @@ export function OfferBuilder({
         </div>
       )}
 
-      <dl className="mt-3 space-y-0.5 border-t border-slate-200 pt-2 tabular-nums" data-testid="offer-sums">
-        <div className="flex justify-between text-slate-600">
+      <dl className="mt-3 space-y-0.5 border-t border-stone-200 pt-2 tabular-nums" data-testid="offer-sums">
+        <div className="flex justify-between text-stone-600">
           <dt>{labels.subtotal}</dt>
           <dd>{eur.format(offer.subtotal)}</dd>
         </div>
@@ -208,7 +208,7 @@ export function OfferBuilder({
           </dd>
         </div>
         {offer.vat.some((v) => v.rate > 0) && (
-          <p className="text-right text-xs text-slate-500">
+          <p className="text-right text-xs text-stone-500">
             {offer.vat
               .filter((v) => v.rate > 0)
               .map((v) => labels.vatIncl.replace("{rate}", String(v.rate)).replace("{amount}", eur.format(v.vat)))
@@ -229,14 +229,14 @@ export function OfferBuilder({
             type="button"
             onClick={onSendEmail}
             disabled={!canEmail}
-            className="h-8 rounded-md border border-slate-300 px-3 hover:bg-slate-50 disabled:opacity-40"
+            className="h-8 rounded-md border border-stone-300 px-3 hover:bg-stone-50 disabled:opacity-40"
             data-testid="offer-email"
           >
             ✉ {labels.sendEmail}
           </button>
         )}
         {onInvoice && (
-          <button type="button" onClick={onInvoice} className="h-8 rounded-md border border-indigo-300 px-3 text-indigo-800 hover:bg-indigo-50" data-testid="offer-invoice">
+          <button type="button" onClick={onInvoice} className="h-8 rounded-md border border-amber-300 px-3 text-amber-800 hover:bg-amber-50" data-testid="offer-invoice">
             🧾 {labels.invoice}
           </button>
         )}

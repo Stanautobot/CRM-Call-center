@@ -50,7 +50,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
 
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-lg font-semibold">{D.title}</h2>
-        <nav className="flex rounded-md border border-slate-300 bg-white text-sm" data-testid="dash-period">
+        <nav className="flex rounded-md border border-stone-300 bg-white text-sm" data-testid="dash-period">
           {(
             [
               ["today", t.reports.today],
@@ -58,7 +58,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
               ["30d", t.reports.last30],
             ] as const
           ).map(([k, label]) => (
-            <Link key={k} href={`/agent?period=${k}`} aria-current={period.key === k ? "page" : undefined} className={cn("px-3 py-1.5", period.key === k ? "bg-slate-900 text-white" : "hover:bg-slate-50")}>
+            <Link key={k} href={`/agent?period=${k}`} aria-current={period.key === k ? "page" : undefined} className={cn("px-3 py-1.5", period.key === k ? "bg-stone-900 text-white" : "hover:bg-stone-50")}>
               {label}
             </Link>
           ))}
@@ -92,7 +92,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
               data-bucket={b}
               className={cn(
                 "flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm leading-tight",
-                b === "WON" ? "border-green-500 bg-green-50 font-semibold text-green-800 hover:bg-green-100" : "border-slate-200 bg-white hover:bg-slate-50",
+                b === "WON" ? "border-green-500 bg-green-50 font-semibold text-green-800 hover:bg-green-100" : "border-stone-200 bg-white hover:bg-stone-50",
               )}
             >
               <span>{t.leadStatus[b]}</span>
@@ -124,20 +124,20 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
         <Card>
           <CardTitle>⏰ {D.callbacks}</CardTitle>
           {s.callbacksDue.length === 0 ? (
-            <p className="text-sm text-slate-400">{D.noCallbacks}</p>
+            <p className="text-sm text-stone-400">{D.noCallbacks}</p>
           ) : (
             <ul className="divide-y text-sm" data-testid="dash-callbacks">
               {s.callbacksDue.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-2 py-1.5">
                   {c.contact ? (
                     <Link href={leadHref(c.contact)} className="hover:underline">
-                      <span className="mr-1 font-mono text-xs text-slate-500">#{c.contact.customerNo}</span>
+                      <span className="mr-1 font-mono text-xs text-stone-500">#{c.contact.customerNo}</span>
                       {contactName(c.contact)}
                     </Link>
                   ) : (
                     <span>{c.title}</span>
                   )}
-                  <span className={cn("whitespace-nowrap tabular-nums", c.dueAt.getTime() < nowMs ? "font-medium text-red-600" : "text-slate-500")}>{dt.format(c.dueAt)}</span>
+                  <span className={cn("whitespace-nowrap tabular-nums", c.dueAt.getTime() < nowMs ? "font-medium text-red-600" : "text-stone-500")}>{dt.format(c.dueAt)}</span>
                 </li>
               ))}
             </ul>
@@ -146,19 +146,19 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
         <Card>
           <CardTitle>🕑 {D.recent}</CardTitle>
           {s.recent.length === 0 ? (
-            <p className="text-sm text-slate-400">{D.noRecent}</p>
+            <p className="text-sm text-stone-400">{D.noRecent}</p>
           ) : (
             <ul className="divide-y text-sm" data-testid="dash-recent">
               {s.recent.map((a) => (
                 <li key={a.id} className="flex items-center justify-between gap-2 py-1.5" data-kind={a.type}>
                   <span className="min-w-0 truncate">
-                    <span className="text-slate-500">{t.historyKind[a.type]}</span>
+                    <span className="text-stone-500">{t.historyKind[a.type]}</span>
                     {" · "}
                     <Link href={leadHref(a.contact)} className="hover:underline">
                       {contactName(a.contact)}
                     </Link>
                   </span>
-                  <span className="whitespace-nowrap tabular-nums text-slate-500">{dt.format(a.createdAt)}</span>
+                  <span className="whitespace-nowrap tabular-nums text-stone-500">{dt.format(a.createdAt)}</span>
                 </li>
               ))}
             </ul>

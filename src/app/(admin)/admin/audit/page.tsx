@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 type SP = { action?: string; user?: string; entity?: string; from?: string; to?: string };
-const select = "h-9 rounded-md border border-slate-300 bg-white px-2 text-sm";
+const select = "h-9 rounded-md border border-stone-300 bg-white px-2 text-sm";
 const iso = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Wer hat wann was angesehen/geändert/exportiert (nur Admin). */
@@ -41,14 +41,14 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   return (
     <AppShell user={user}>
       <div className="mb-4 flex items-center gap-4">
-        <Link href="/admin" className="text-sm text-slate-500 hover:underline">
+        <Link href="/admin" className="text-sm text-stone-500 hover:underline">
           ← {t.admin.title}
         </Link>
         <h1 className="text-2xl font-semibold">{t.audit.title}</h1>
       </div>
       <form className="mb-4 flex flex-wrap items-end gap-2 text-sm">
         <label>
-          <span className="block text-slate-500">{t.audit.action}</span>
+          <span className="block text-stone-500">{t.audit.action}</span>
           <select name="action" defaultValue={sp.action ?? ""} className={select}>
             <option value="">{t.audit.all}</option>
             {actions.map((a) => (
@@ -57,7 +57,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           </select>
         </label>
         <label>
-          <span className="block text-slate-500">{t.audit.entity}</span>
+          <span className="block text-stone-500">{t.audit.entity}</span>
           <select name="entity" defaultValue={sp.entity ?? ""} className={select}>
             <option value="">{t.audit.all}</option>
             {entities.map((e) => (
@@ -66,7 +66,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           </select>
         </label>
         <label>
-          <span className="block text-slate-500">{t.audit.user}</span>
+          <span className="block text-stone-500">{t.audit.user}</span>
           <select name="user" defaultValue={sp.user ?? ""} className={select}>
             <option value="">{t.audit.all}</option>
             {users.map((u) => (
@@ -77,19 +77,19 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           </select>
         </label>
         <label>
-          <span className="block text-slate-500">{t.reports.from}</span>
+          <span className="block text-stone-500">{t.reports.from}</span>
           <input type="date" name="from" defaultValue={sp.from} className={select} />
         </label>
         <label>
-          <span className="block text-slate-500">{t.reports.to}</span>
+          <span className="block text-stone-500">{t.reports.to}</span>
           <input type="date" name="to" defaultValue={sp.to} className={select} />
         </label>
         <Button type="submit">{t.audit.filter}</Button>
       </form>
-      <p className="mb-2 text-sm text-slate-500">{fmt(t.audit.count, { count: logs.length })}</p>
+      <p className="mb-2 text-sm text-stone-500">{fmt(t.audit.count, { count: logs.length })}</p>
       <Card className="overflow-x-auto p-0">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-slate-500">
+          <thead className="bg-stone-50 text-stone-500">
             <tr>
               <th className="px-3 py-2">{t.audit.time}</th>
               <th className="px-3 py-2">{t.audit.user}</th>
@@ -115,7 +115,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                       l.entityType
                     )}
                   </td>
-                  <td className="max-w-md truncate px-3 py-1.5 font-mono text-xs text-slate-500" title={l.meta ? JSON.stringify(l.meta) : ""}>
+                  <td className="max-w-md truncate px-3 py-1.5 font-mono text-xs text-stone-500" title={l.meta ? JSON.stringify(l.meta) : ""}>
                     {l.meta ? JSON.stringify(l.meta) : ""}
                     {l.ip ? ` · ${l.ip}` : ""}
                   </td>

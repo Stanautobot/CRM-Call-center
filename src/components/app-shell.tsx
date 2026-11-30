@@ -24,20 +24,20 @@ export async function AppShell({
   ].filter((l) => canAccess(user.role, l.href));
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="min-h-screen bg-[#f7f4ef]">
+      <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <span className="font-semibold">{t.app.name}</span>
           <nav className="flex flex-wrap">
             {links.map((l) => (
-              <Link key={l.href} href={l.href} className="rounded px-2 py-1.5 text-sm hover:bg-slate-100">
+              <Link key={l.href} href={l.href} className="rounded px-2 py-1.5 text-sm hover:bg-stone-100">
                 {l.label}
               </Link>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3">
             <LanguageSwitcher current={locale} label={t.common.language} />
-            <Link href="/account" className="text-sm text-slate-600 hover:underline" data-testid="current-user" title={`${t.account.title}: ${user.name} · ${t.roles[user.role]}`}>
+            <Link href="/account" className="text-sm text-stone-600 hover:underline" data-testid="current-user" title={`${t.account.title}: ${user.name} · ${t.roles[user.role]}`}>
               {user.name} <span className="hidden xl:inline">· {t.roles[user.role]}</span>
             </Link>
             <form action={logout}>

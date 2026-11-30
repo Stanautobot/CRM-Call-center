@@ -48,7 +48,7 @@ export default async function ShippingTab({ searchParams }: { searchParams: Prom
             key={k}
             href={`/agent/shipping?stage=${k}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ""}`}
             aria-current={stage === k ? "page" : undefined}
-            className={cn("rounded-full border px-3 py-1 text-sm", stage === k ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50")}
+            className={cn("rounded-full border px-3 py-1 text-sm", stage === k ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 bg-white hover:bg-stone-50")}
             data-testid={`ship-filter-${k}`}
           >
             {label} <span className="tabular-nums opacity-70">{n ?? 0}</span>
@@ -63,9 +63,9 @@ export default async function ShippingTab({ searchParams }: { searchParams: Prom
         </form>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
         <table className="w-full text-left text-sm" data-testid="shipments">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
+          <thead className="border-b border-stone-200 bg-stone-50 text-xs text-stone-500">
             <tr>
               <th className="px-3 py-2">{S.order}</th>
               <th className="px-2">{S.customer}</th>
@@ -79,7 +79,7 @@ export default async function ShippingTab({ searchParams }: { searchParams: Prom
           <tbody className="divide-y">
             {rows.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-slate-400">
+                <td colSpan={7} className="px-3 py-6 text-center text-stone-400">
                   {S.empty}
                 </td>
               </tr>
@@ -88,7 +88,7 @@ export default async function ShippingTab({ searchParams }: { searchParams: Prom
               <tr key={o.id} data-order={o.number} data-stage={o.status}>
                 <td className="px-3 py-2">
                   <span className="block font-mono">{o.number}</span>
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-stone-500">
                     {S.paidOn} {o.invoices[0]?.paidAt ? day.format(o.invoices[0].paidAt) : day.format(o.orderedAt)}
                   </span>
                 </td>
@@ -96,10 +96,10 @@ export default async function ShippingTab({ searchParams }: { searchParams: Prom
                   {o.contact && (
                     <>
                       <Link href={`/agent/leads?q=${o.contact.customerNo}&open=${o.contact.id}`} className="hover:underline">
-                        <span className="mr-1 font-mono text-xs text-slate-500">#{o.contact.customerNo}</span>
+                        <span className="mr-1 font-mono text-xs text-stone-500">#{o.contact.customerNo}</span>
                         {contactName(o.contact)}
                       </Link>
-                      <span className="block text-xs text-slate-500">👤 {o.contact.owner?.name ?? "—"}</span>
+                      <span className="block text-xs text-stone-500">👤 {o.contact.owner?.name ?? "—"}</span>
                     </>
                   )}
                 </td>
@@ -116,11 +116,11 @@ export default async function ShippingTab({ searchParams }: { searchParams: Prom
                       {o.carrier} {o.trackingNumber}
                     </span>
                   ) : (
-                    <span className="text-xs text-slate-400">—</span>
+                    <span className="text-xs text-stone-400">—</span>
                   )}
                 </td>
                 <td className="whitespace-nowrap px-2">
-                  <span className={cn("text-xs font-medium", o.status === "DELIVERED" ? "text-green-700" : o.status === "SHIPPED" ? "text-sky-700" : "text-slate-600")}>
+                  <span className={cn("text-xs font-medium", o.status === "DELIVERED" ? "text-green-700" : o.status === "SHIPPED" ? "text-orange-700" : "text-stone-600")}>
                     {o.status === "DELIVERED" ? `✓ ${S.delivered}` : o.status === "SHIPPED" ? `📦 ${S.shipped}` : `💶 ${S.toShip}`}
                   </span>
                   {isAdmin && o.status === "SHIPPED" && (
@@ -139,7 +139,7 @@ export default async function ShippingTab({ searchParams }: { searchParams: Prom
                       dialogLabels={dialogLabels}
                     />
                   ) : (
-                    <span className="text-xs text-slate-400">—</span>
+                    <span className="text-xs text-stone-400">—</span>
                   )}
                 </td>
               </tr>

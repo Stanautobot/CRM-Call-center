@@ -17,13 +17,13 @@ export function EraseForm({ contactId, labels }: { contactId: string; labels: La
       <summary className="cursor-pointer text-sm font-medium text-red-700">{labels.erase}</summary>
       <form action={action} className="mt-2 space-y-2 text-sm">
         <input type="hidden" name="contactId" value={contactId} />
-        <p className="text-xs text-slate-600">{labels.eraseHint}</p>
+        <p className="text-xs text-stone-600">{labels.eraseHint}</p>
         <label className="flex items-start gap-2">
           <input type="checkbox" name="keepDnc" checked={keepDnc} onChange={(e) => setKeepDnc(e.target.checked)} className="mt-1" />
           {labels.keepDnc}
         </label>
         <label className="block">
-          <span className="text-xs text-slate-500">{labels.confirm}</span>
+          <span className="text-xs text-stone-500">{labels.confirm}</span>
           <Input name="confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" aria-label={labels.confirm} />
         </label>
         {state?.error && (

@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 
 type C = Dictionary["catalog"];
 type Sup = { id: string; name: string };
-const sel = "h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm";
+const sel = "h-9 w-full rounded-md border border-stone-300 bg-white px-2 text-sm";
 
 function useAction() {
   const router = useRouter();
@@ -170,7 +170,7 @@ export function ProductImport({ labels, suppliers }: { labels: C; suppliers: Sup
   };
   return (
     <div data-testid="product-import">
-      <p className="mb-2 text-xs text-slate-500">
+      <p className="mb-2 text-xs text-stone-500">
         {labels.importHint}{" "}
         <a href="/api/products/template" className="font-medium underline">
           ⬇ {labels.template}
@@ -178,7 +178,7 @@ export function ProductImport({ labels, suppliers }: { labels: C; suppliers: Sup
       </p>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <input ref={file} type="file" accept=".xlsx,.csv" aria-label={labels.file} data-testid="product-file" onChange={() => setPrev(null)} />
-        <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} aria-label={labels.defaultSupplier} className="h-9 rounded-md border border-slate-300 bg-white px-2">
+        <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} aria-label={labels.defaultSupplier} className="h-9 rounded-md border border-stone-300 bg-white px-2">
           <option value="">{labels.defaultSupplier}: —</option>
           {suppliers.map((s) => (
             <option key={s.id} value={s.id}>
@@ -216,7 +216,7 @@ export function ProductImport({ labels, suppliers }: { labels: C; suppliers: Sup
                   <td className="pr-2 tabular-nums">{i.price ?? "—"}</td>
                   <td className="pr-2">{i.vatRate ?? 19} %</td>
                   <td className="pr-2">{i.supplier ?? ""}</td>
-                  <td className={i.update ? "text-sky-700" : "text-green-700"}>{i.update ? labels.willUpdate : labels.willCreate}</td>
+                  <td className={i.update ? "text-orange-700" : "text-green-700"}>{i.update ? labels.willUpdate : labels.willCreate}</td>
                 </tr>
               ))}
             </tbody>
@@ -263,7 +263,7 @@ export function ActiveToggle({ id, active, labels }: { id: string; active: boole
       type="button"
       disabled={a.pending}
       onClick={() => a.run(async () => void (await toggleCatalogProductAction(id, !active)))}
-      className={cn("rounded-full px-2 py-0.5 text-xs", active ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-500")}
+      className={cn("rounded-full px-2 py-0.5 text-xs", active ? "bg-green-100 text-green-800" : "bg-stone-100 text-stone-500")}
       data-testid="product-active"
     >
       {active ? labels.active : labels.inactive}

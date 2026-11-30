@@ -55,16 +55,16 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   return (
     <AppShell user={user}>
       <AgentHeader t={t} role={user.role} name={ctx.me.name} status={ctx.me.status} active={active} />
-      <p className="mb-3 text-sm text-slate-600">{P.intro[pool]}</p>
+      <p className="mb-3 text-sm text-stone-600">{P.intro[pool]}</p>
 
       {pool === "operator" && <LeadImport operators={operators} labels={P} fieldNames={t.import.fields} />}
       {pool !== "operator" && <InboundLeadForm source={pool === "email" ? "EMAIL" : "WEBSITE"} labels={P} />}
-      {pool === "email" && <p className="mb-4 rounded-md bg-slate-100 px-3 py-2 text-xs text-slate-600">ℹ️ {P.emailHint}</p>}
+      {pool === "email" && <p className="mb-4 rounded-md bg-stone-100 px-3 py-2 text-xs text-stone-600">ℹ️ {P.emailHint}</p>}
       {pool === "website" && (
-        <div className="mb-4 rounded-md border border-slate-200 bg-white p-3 text-xs text-slate-600" data-testid="webhook-info">
-          <p className="mb-1 font-medium text-slate-700">🔗 {P.webhookTitle}</p>
+        <div className="mb-4 rounded-md border border-stone-200 bg-white p-3 text-xs text-stone-600" data-testid="webhook-info">
+          <p className="mb-1 font-medium text-stone-700">🔗 {P.webhookTitle}</p>
           <p>
-            <code className="rounded bg-slate-100 px-1">POST {origin}/api/leads/website</code> · <code className="rounded bg-slate-100 px-1">Authorization: Bearer LEAD_WEBHOOK_SECRET</code>
+            <code className="rounded bg-stone-100 px-1">POST {origin}/api/leads/website</code> · <code className="rounded bg-stone-100 px-1">Authorization: Bearer LEAD_WEBHOOK_SECRET</code>
           </p>
           <p className="mt-1">{P.webhookFields}</p>
           <p className={cn("mt-1 font-medium", webhookReady ? "text-green-700" : "text-amber-700")}>{webhookReady ? `✓ ${P.webhookReady}` : `⚠ ${P.webhookMissing}`}</p>
@@ -82,7 +82,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             key={k}
             href={href(k)}
             aria-current={(k === "all") !== unassigned ? "page" : undefined}
-            className={cn("rounded-full border px-3 py-1 text-sm", (k === "all") !== unassigned ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50")}
+            className={cn("rounded-full border px-3 py-1 text-sm", (k === "all") !== unassigned ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 bg-white hover:bg-stone-50")}
             data-testid={`pool-filter-${k}`}
           >
             {label} <span className="tabular-nums opacity-70">{n}</span>
@@ -99,7 +99,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
       <PoolTable rows={rows} operators={operators} labels={P} locale={locale} />
       {data.pages > 1 && (
-        <p className="mt-2 text-sm text-slate-500">
+        <p className="mt-2 text-sm text-stone-500">
           {fmt(t.home.pageOf, { page: data.page, pages: data.pages })} ·{" "}
           {data.page < data.pages && (
             <Link href={`${href(unassigned ? "unassigned" : "all")}&page=${data.page + 1}`} className="underline">

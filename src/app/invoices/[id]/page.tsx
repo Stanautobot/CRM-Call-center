@@ -26,19 +26,19 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const problems = invoiceProblems(s);
 
   return (
-    <div className="min-h-screen bg-slate-100 py-6 print:bg-white print:py-0">
+    <div className="min-h-screen bg-stone-100 py-6 print:bg-white print:py-0">
       <div className="mx-auto mb-4 flex max-w-[210mm] justify-end gap-2 print:hidden">
         <PrintButton label={P.print} />
       </div>
-      <article className="mx-auto max-w-[210mm] bg-white p-[18mm] text-[10.5pt] leading-snug text-slate-900 shadow print:shadow-none" data-testid="invoice-page">
+      <article className="mx-auto max-w-[210mm] bg-white p-[18mm] text-[10.5pt] leading-snug text-stone-900 shadow print:shadow-none" data-testid="invoice-page">
         {problems.length > 0 && (
           <p role="note" className="mb-4 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900" data-testid="invoice-draft-warning">
             ⚠ {P.draftWarning} ({problems.map((p) => t.invoice.problems[p as keyof typeof t.invoice.problems]).join(", ")})
           </p>
         )}
         <header className="mb-10 flex justify-between gap-6">
-          <div className="text-xs text-slate-600">
-            <p className="text-base font-semibold text-slate-900" data-testid="seller-name">
+          <div className="text-xs text-stone-600">
+            <p className="text-base font-semibold text-stone-900" data-testid="seller-name">
               {s.name}
             </p>
             {s.street && <p>{s.street}</p>}
@@ -68,7 +68,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         </header>
 
         <section className="mb-10">
-          <p className="mb-1 text-[8pt] text-slate-500 underline">
+          <p className="mb-1 text-[8pt] text-stone-500 underline">
             {s.name}
             {s.street ? ` · ${s.street}` : ""}
             {s.city ? ` · ${s.zip} ${s.city}` : ""}
@@ -82,7 +82,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         </section>
 
         <table className="mb-6 w-full text-left">
-          <thead className="border-b border-slate-400 text-xs text-slate-600">
+          <thead className="border-b border-stone-400 text-xs text-stone-600">
             <tr>
               <th className="py-1">{P.pos}</th>
               <th>{t.invoice.description}</th>
@@ -94,11 +94,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           </thead>
           <tbody>
             {lines.map((l, k) => (
-              <tr key={k} className="border-b border-slate-200" data-testid="page-line">
+              <tr key={k} className="border-b border-stone-200" data-testid="page-line">
                 <td className="py-2 align-top">{k + 1}</td>
                 <td className="py-2">
                   {l.description}
-                  {vats.length > 1 && <span className="ml-1 text-xs text-slate-500">({l.vatRate} %)</span>}
+                  {vats.length > 1 && <span className="ml-1 text-xs text-stone-500">({l.vatRate} %)</span>}
                 </td>
                 <td className="py-2 text-right" data-testid="page-qty">
                   {l.quantity}
@@ -125,17 +125,17 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               <dd>{eur.format(v.vat)}</dd>
             </div>
           ))}
-          <div className="flex justify-between border-t border-slate-400 pt-1 font-semibold">
+          <div className="flex justify-between border-t border-stone-400 pt-1 font-semibold">
             <dt>{t.invoice.total}</dt>
             <dd>{eur.format(Number(inv.grossAmount))}</dd>
           </div>
         </dl>
 
         <p className="mb-1">{P.payable}</p>
-        <p className="mb-6 text-xs text-slate-500">{P.deliveryNote}</p>
+        <p className="mb-6 text-xs text-stone-500">{P.deliveryNote}</p>
 
-        <section className="rounded border border-slate-300 p-3" data-testid="page-bank">
-          <p className="mb-1 text-xs uppercase text-slate-500">{t.invoice.bank}</p>
+        <section className="rounded border border-stone-300 p-3" data-testid="page-bank">
+          <p className="mb-1 text-xs uppercase text-stone-500">{t.invoice.bank}</p>
           <p>
             {t.invoice.holder}: <strong>{s.name}</strong>
           </p>
@@ -147,7 +147,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           </p>
         </section>
 
-        <footer className="mt-10 border-t border-slate-200 pt-2 text-[8pt] text-slate-500">
+        <footer className="mt-10 border-t border-stone-200 pt-2 text-[8pt] text-stone-500">
           {s.name}
           {s.taxId ? ` · ${P.taxId} ${s.taxId}` : ""}
           {s.vatId ? ` · ${P.vatId} ${s.vatId}` : ""}

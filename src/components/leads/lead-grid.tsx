@@ -100,14 +100,14 @@ function CommentCell({
           setText(value ?? "");
           setEdit(true);
         }}
-        className={cn("block max-w-[11rem] truncate text-left hover:underline", !value && "text-slate-400")}
+        className={cn("block max-w-[11rem] truncate text-left hover:underline", !value && "text-stone-400")}
         title={value ?? labels.addComment}
         data-testid="comment-view"
       >
         {value || `+ ${labels.addComment}`}
       </button>
         {value && meta && (
-          <span className="block text-[11px] text-slate-400" data-testid="comment-meta">
+          <span className="block text-[11px] text-stone-400" data-testid="comment-meta">
             ✎ {meta}
           </span>
         )}
@@ -126,13 +126,13 @@ function CommentCell({
           if (e.key === "Escape") setEdit(false);
         }}
         aria-label={labels.comment}
-        className="h-8 w-44 rounded-md border border-slate-300 px-2 text-sm"
+        className="h-8 w-44 rounded-md border border-stone-300 px-2 text-sm"
         data-testid="comment-input"
       />
-      <button type="button" onClick={save} disabled={pending} className="h-8 rounded-md bg-slate-900 px-2 text-xs text-white" aria-label={labels.save}>
+      <button type="button" onClick={save} disabled={pending} className="h-8 rounded-md bg-stone-900 px-2 text-xs text-white" aria-label={labels.save}>
         ✓
       </button>
-      <button type="button" onClick={() => setEdit(false)} className="h-8 px-1 text-xs text-slate-500" aria-label={labels.cancel}>
+      <button type="button" onClick={() => setEdit(false)} className="h-8 px-1 text-xs text-stone-500" aria-label={labels.cancel}>
         ×
       </button>
     </span>
@@ -191,7 +191,7 @@ export function LeadGrid({
       router.refresh();
     });
 
-  const iconBtn = "inline-flex h-8 w-7 items-center justify-center rounded-md hover:bg-slate-100 disabled:opacity-30";
+  const iconBtn = "inline-flex h-8 w-7 items-center justify-center rounded-md hover:bg-stone-100 disabled:opacity-30";
   // „Bestellung“: Operator kann nur noch die Sendungsnummer schicken (Administrator darf alles)
   const isLocked = (r: LeadRow) => r.status === "WON" && !canConfirmPayment;
   const statusLabels = {
@@ -206,9 +206,9 @@ export function LeadGrid({
 
   return (
     <>
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-100 text-slate-600">
+          <thead className="bg-stone-100 text-stone-600">
             <tr>
               <th className="w-10 px-2 py-2"></th>
               {headers.map((h) => (
@@ -216,7 +216,7 @@ export function LeadGrid({
                   {h.href ? (
                     <Link href={h.href} className="inline-flex items-center gap-1 hover:underline" data-testid={`sort-${h.key}`}>
                       {h.label}
-                      <span className="text-xs text-slate-400">{h.active ? (h.dir === "asc" ? "▲" : "▼") : "↕"}</span>
+                      <span className="text-xs text-stone-400">{h.active ? (h.dir === "asc" ? "▲" : "▼") : "↕"}</span>
                     </Link>
                   ) : (
                     h.label
@@ -233,12 +233,12 @@ export function LeadGrid({
                   data-status={r.status}
                   aria-expanded={open === r.id}
                   onClick={(e) => onRowClick(e, r.id)}
-                  className={cn("cursor-pointer border-t border-slate-200 hover:bg-slate-50", open === r.id && "bg-sky-50 hover:bg-sky-50")}
+                  className={cn("cursor-pointer border-t border-stone-200 hover:bg-stone-50", open === r.id && "bg-orange-50 hover:bg-orange-50")}
                 >
-                  <td className="px-2 py-2 text-slate-400">{r.index}.</td>
+                  <td className="px-2 py-2 text-stone-400">{r.index}.</td>
                   <td className="min-w-[12rem] max-w-[16rem] px-2 py-2">
                     <button type="button" onClick={() => toggle(r.id)} className="whitespace-nowrap text-left font-medium hover:underline" aria-expanded={open === r.id} title={L.openCard} data-testid="lead-name">
-                      <span className="mr-1 inline-block w-3 text-slate-400">{open === r.id ? "▾" : "▸"}</span>
+                      <span className="mr-1 inline-block w-3 text-stone-400">{open === r.id ? "▾" : "▸"}</span>
                       {r.name}
                     </button>
                     {r.isRegular && (
@@ -246,8 +246,8 @@ export function LeadGrid({
                         ★ {L.regular}
                       </span>
                     )}
-                    <span className="block pl-4 text-xs text-slate-500">
-                      <span className="font-mono text-slate-600" title={L.customerNo} data-testid="customer-no">
+                    <span className="block pl-4 text-xs text-stone-500">
+                      <span className="font-mono text-stone-600" title={L.customerNo} data-testid="customer-no">
                         #{r.customerNo}
                       </span>{" "}
                       · {r.company && <>{r.company} · </>}
@@ -255,14 +255,14 @@ export function LeadGrid({
                     </span>
                     {/* Supervisor/Admin: Betreuer unter dem Namen statt eigener Spalte (Tabelle passt auf 1280 px) */}
                     {showOwner && (
-                      <span className="block pl-4 text-xs text-slate-500" title={labels.home.owner} data-testid="lead-owner">
+                      <span className="block pl-4 text-xs text-stone-500" title={labels.home.owner} data-testid="lead-owner">
                         👤{" "}
                         {operators.length > 0 ? (
                           <select
                             value={r.ownerId ?? ""}
                             onChange={(e) => e.target.value && save(() => reassignLeadAction(r.id, e.target.value))}
                             aria-label={labels.home.owner}
-                            className="h-6 max-w-[9rem] rounded border border-slate-200 bg-white px-1 text-xs"
+                            className="h-6 max-w-[9rem] rounded border border-stone-200 bg-white px-1 text-xs"
                             data-testid="lead-owner-select"
                           >
                             {!r.ownerId && <option value="">—</option>}
@@ -286,7 +286,7 @@ export function LeadGrid({
                       aria-label={L.quantity}
                       title={L.quantity}
                       disabled={!r.productId || isLocked(r)}
-                      className="mr-1 h-8 w-12 rounded-md border border-slate-300 bg-white px-1 text-sm disabled:opacity-40"
+                      className="mr-1 h-8 w-12 rounded-md border border-stone-300 bg-white px-1 text-sm disabled:opacity-40"
                       data-testid="lead-qty"
                     >
                       {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
@@ -301,7 +301,7 @@ export function LeadGrid({
                       aria-label={L.product}
                       title={products.find((p) => p.id === r.productId)?.name ?? L.noProduct}
                       disabled={isLocked(r)}
-                      className="h-8 w-40 rounded-md border border-slate-300 bg-white px-1 text-sm disabled:bg-slate-50 disabled:text-slate-500"
+                      className="h-8 w-40 rounded-md border border-stone-300 bg-white px-1 text-sm disabled:bg-stone-50 disabled:text-stone-500"
                       data-testid="lead-product"
                     >
                       <option value="">{L.noProduct}</option>
@@ -315,7 +315,7 @@ export function LeadGrid({
                       <button
                         type="button"
                         onClick={() => toggle(r.id)}
-                        className="ml-1 rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-800 hover:bg-sky-200"
+                        className="ml-1 rounded bg-orange-100 px-1.5 py-0.5 text-xs font-medium text-orange-800 hover:bg-orange-200"
                         title={L.moreItems}
                         data-testid="offer-more"
                       >
@@ -329,7 +329,7 @@ export function LeadGrid({
                       onChange={(e) => save(() => setLeadDiscountAction(r.id, e.target.value ? Number(e.target.value) : null))}
                       aria-label={L.discount}
                       disabled={isLocked(r)}
-                      className="h-8 w-16 rounded-md border border-slate-300 bg-white px-1 text-sm disabled:bg-slate-50 disabled:text-slate-500"
+                      className="h-8 w-16 rounded-md border border-stone-300 bg-white px-1 text-sm disabled:bg-stone-50 disabled:text-stone-500"
                       data-testid="lead-discount"
                     >
                       <option value="">{L.noDiscount}</option>
@@ -352,7 +352,7 @@ export function LeadGrid({
                   <td className="px-2 py-2">
                     <LeadStatusSelect contactId={r.id} status={r.status} options={[]} labels={statusLabels} disabled={isLocked(r)} allowWon={canConfirmPayment} />
                     {isLocked(r) && (
-                      <span className="mt-0.5 block text-[11px] text-slate-500" title={L.lockedHint} data-testid="locked-hint">
+                      <span className="mt-0.5 block text-[11px] text-stone-500" title={L.lockedHint} data-testid="locked-hint">
                         🔒 {L.locked}
                       </span>
                     )}
@@ -360,14 +360,14 @@ export function LeadGrid({
                       <span
                         className={cn(
                           "mt-0.5 block text-xs font-medium",
-                          r.orderStage === "DELIVERED" ? "text-green-700" : r.orderStage === "SHIPPED" ? "text-sky-700" : "text-slate-600",
+                          r.orderStage === "DELIVERED" ? "text-green-700" : r.orderStage === "SHIPPED" ? "text-orange-700" : "text-stone-600",
                         )}
                         data-testid="order-stage"
                         data-stage={r.orderStage}
                       >
                         {r.orderStage === "DELIVERED" ? "✓" : r.orderStage === "SHIPPED" ? "📦" : "💶"} {L.stage[r.orderStage]}
                         {r.tracking && r.orderStage !== "PAID" && (
-                          <span className="block font-mono font-normal text-slate-500" data-testid="tracking-no">
+                          <span className="block font-mono font-normal text-stone-500" data-testid="tracking-no">
                             {r.tracking.carrier ? `${r.tracking.carrier} ` : ""}
                             {r.tracking.number}
                           </span>
@@ -375,7 +375,7 @@ export function LeadGrid({
                       </span>
                     )}
                     {r.callbackDue && (
-                      <span className={`mt-0.5 block text-xs ${new Date(r.callbackDue).getTime() < now ? "font-medium text-red-600" : "text-slate-500"}`} data-testid="callback-due">
+                      <span className={`mt-0.5 block text-xs ${new Date(r.callbackDue).getTime() < now ? "font-medium text-red-600" : "text-stone-500"}`} data-testid="callback-due">
                         ⏰ {dt.format(new Date(r.callbackDue))}
                       </span>
                     )}
@@ -393,7 +393,7 @@ export function LeadGrid({
                         </button>
                       ))}
                   </td>
-                  <td className="whitespace-nowrap px-2 py-2 text-slate-600" data-testid="last-action">
+                  <td className="whitespace-nowrap px-2 py-2 text-stone-600" data-testid="last-action">
                     {r.lastActionAt ? dt.format(new Date(r.lastActionAt)) : "—"}
                   </td>
                   <td className="whitespace-nowrap px-1 py-1" data-noexpand>
@@ -401,31 +401,31 @@ export function LeadGrid({
                       <span className="inline-flex items-center gap-0.5" data-testid="tracking-actions">
                         {r.tracking ? (
                           <>
-                            <span className="mr-1 text-xs text-slate-500">📦</span>
-                            <button type="button" className={`${iconBtn} text-slate-700`} disabled={!r.hasEmail} onClick={() => setDialog({ contactId: r.id, kind: "TRACKING" })} title={L.act.TRACKING} aria-label={L.act.TRACKING}>
+                            <span className="mr-1 text-xs text-stone-500">📦</span>
+                            <button type="button" className={`${iconBtn} text-stone-700`} disabled={!r.hasEmail} onClick={() => setDialog({ contactId: r.id, kind: "TRACKING" })} title={L.act.TRACKING} aria-label={L.act.TRACKING}>
                               <MailIcon />
                             </button>
                             <button type="button" className={`${iconBtn} text-green-600`} disabled={!r.hasWhatsapp || r.blocked} onClick={() => setDialog({ contactId: r.id, kind: "TRACKING_WHATSAPP" })} title={L.act.TRACKING_WHATSAPP} aria-label={L.act.TRACKING_WHATSAPP}>
                               <ChatIcon />
                             </button>
-                            <button type="button" className={`${iconBtn} text-sky-700`} disabled={!r.phone || r.blocked} onClick={() => setDialog({ contactId: r.id, kind: "TRACKING_SMS" })} title={L.act.TRACKING_SMS} aria-label={L.act.TRACKING_SMS}>
+                            <button type="button" className={`${iconBtn} text-orange-700`} disabled={!r.phone || r.blocked} onClick={() => setDialog({ contactId: r.id, kind: "TRACKING_SMS" })} title={L.act.TRACKING_SMS} aria-label={L.act.TRACKING_SMS}>
                               <SmsIcon />
                             </button>
                           </>
                         ) : r.orderStage === "PAID" || !r.orderStage ? (
-                          <span className="text-xs text-slate-400" title={L.trackingPendingHint}>
+                          <span className="text-xs text-stone-400" title={L.trackingPendingHint}>
                             {L.trackingPending}
                           </span>
                         ) : (
-                          <span className="text-xs text-slate-300">—</span>
+                          <span className="text-xs text-stone-300">—</span>
                         )}
                       </span>
                     ) : (
                     <span className="inline-flex items-center gap-0.5" data-testid="lead-actions">
-                      <button type="button" className={`${iconBtn} text-indigo-700`} onClick={() => setInvoiceFor(r.id)} title={L.act.RECHNUNG} aria-label={L.act.RECHNUNG}>
+                      <button type="button" className={`${iconBtn} text-amber-700`} onClick={() => setInvoiceFor(r.id)} title={L.act.RECHNUNG} aria-label={L.act.RECHNUNG}>
                         <InvoiceIcon />
                       </button>
-                      <button type="button" className={`${iconBtn} text-slate-700`} disabled={!r.hasEmail} onClick={() => setDialog({ contactId: r.id, kind: "EMAIL" })} title={L.act.EMAIL} aria-label={L.act.EMAIL}>
+                      <button type="button" className={`${iconBtn} text-stone-700`} disabled={!r.hasEmail} onClick={() => setDialog({ contactId: r.id, kind: "EMAIL" })} title={L.act.EMAIL} aria-label={L.act.EMAIL}>
                         <MailIcon />
                       </button>
                       <button type="button" className={`${iconBtn} text-red-600`} disabled={!r.hasEmail} onClick={() => setDialog({ contactId: r.id, kind: "MAHNUNG" })} title={L.act.MAHNUNG} aria-label={L.act.MAHNUNG}>
@@ -435,7 +435,7 @@ export function LeadGrid({
                       <button type="button" className={`${iconBtn} text-green-600`} disabled={!r.hasWhatsapp || r.blocked} onClick={() => setDialog({ contactId: r.id, kind: "WHATSAPP" })} title={r.blocked ? labels.home.blocked : L.act.WHATSAPP} aria-label={L.act.WHATSAPP}>
                         <ChatIcon />
                       </button>
-                      <button type="button" className={`${iconBtn} text-sky-700`} disabled={!r.phone || r.blocked} onClick={() => setDialog({ contactId: r.id, kind: "SMS" })} title={r.blocked ? labels.home.blocked : L.act.SMS} aria-label={L.act.SMS}>
+                      <button type="button" className={`${iconBtn} text-orange-700`} disabled={!r.phone || r.blocked} onClick={() => setDialog({ contactId: r.id, kind: "SMS" })} title={r.blocked ? labels.home.blocked : L.act.SMS} aria-label={L.act.SMS}>
                         <SmsIcon />
                       </button>
                     </span>
@@ -443,7 +443,7 @@ export function LeadGrid({
                   </td>
                 </tr>
                 {open === r.id && (
-                  <tr className="border-t border-sky-200">
+                  <tr className="border-t border-orange-200">
                     <td colSpan={cols} className="p-0">
                       <LeadDetailsPanel
                         contactId={r.id}
@@ -465,7 +465,7 @@ export function LeadGrid({
             ))}
           </tbody>
         </table>
-        {rows.length === 0 && <p className="p-4 text-sm text-slate-400">{labels.home.empty}</p>}
+        {rows.length === 0 && <p className="p-4 text-sm text-stone-400">{labels.home.empty}</p>}
       </div>
       {invoiceFor && (
         <InvoiceDialog

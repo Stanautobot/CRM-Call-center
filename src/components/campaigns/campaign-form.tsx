@@ -4,7 +4,7 @@ import { saveCampaignAction } from "@/modules/campaigns/actions";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 
-const select = "h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm";
+const select = "h-9 w-full rounded-md border border-stone-300 bg-white px-2 text-sm";
 
 export function CampaignForm({ t, campaign, scripts }: { t: Dictionary; campaign?: Campaign | null; scripts: Script[] }) {
   const c = campaign;
@@ -17,7 +17,7 @@ export function CampaignForm({ t, campaign, scripts }: { t: Dictionary; campaign
       </div>
       <div className="space-y-1 sm:col-span-2">
         <Label htmlFor="c-goal">{t.campaigns.goal}</Label>
-        <textarea id="c-goal" name="goal" rows={2} defaultValue={c?.goal ?? ""} className="w-full rounded-md border border-slate-300 p-2 text-sm" />
+        <textarea id="c-goal" name="goal" rows={2} defaultValue={c?.goal ?? ""} className="w-full rounded-md border border-stone-300 p-2 text-sm" />
       </div>
       <div className="space-y-1">
         <Label htmlFor="c-status">{t.campaigns.status}</Label>
@@ -41,7 +41,7 @@ export function CampaignForm({ t, campaign, scripts }: { t: Dictionary; campaign
         </select>
       </div>
       <fieldset className="space-y-1 sm:col-span-2">
-        <legend className="text-sm font-medium text-slate-700">{t.campaigns.window}</legend>
+        <legend className="text-sm font-medium text-stone-700">{t.campaigns.window}</legend>
         <div className="flex items-center gap-2 text-sm">
           {t.campaigns.from}
           <Input type="time" name="callWindowStart" defaultValue={c?.callWindowStart ?? "09:00"} required aria-label={t.campaigns.from} className="w-32" />
@@ -50,7 +50,7 @@ export function CampaignForm({ t, campaign, scripts }: { t: Dictionary; campaign
         </div>
       </fieldset>
       <fieldset className="space-y-1 sm:col-span-2">
-        <legend className="text-sm font-medium text-slate-700">{t.campaigns.days}</legend>
+        <legend className="text-sm font-medium text-stone-700">{t.campaigns.days}</legend>
         <div className="flex flex-wrap gap-2 text-sm">
           {([1, 2, 3, 4, 5, 6, 7] as const).map((d) => (
             <label key={d} className="flex items-center gap-1">
@@ -68,7 +68,7 @@ export function CampaignForm({ t, campaign, scripts }: { t: Dictionary; campaign
         <Label htmlFor="c-retry">{t.campaigns.retryIntervalMin}</Label>
         <Input id="c-retry" type="number" min={5} name="retryIntervalMin" defaultValue={c?.retryIntervalMin ?? 240} required />
       </div>
-      <p className="text-xs text-slate-500 sm:col-span-2">{t.campaigns.legalHint}</p>
+      <p className="text-xs text-stone-500 sm:col-span-2">{t.campaigns.legalHint}</p>
       <div className="sm:col-span-2">
         <Button type="submit">{t.campaigns.save}</Button>
       </div>

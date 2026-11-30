@@ -80,7 +80,7 @@ test("Termin: einziger Termin-Status, Datum und Uhrzeit wählen → fälliger Te
   const row = page.locator(`tr[data-lead="${lead.id}"]`);
   const options = await row.getByTestId("lead-status").locator("option").allTextContents();
   expect(options).toContain("Termin");
-  expect(options.some((o) => /Rückruf|Termin vereinbart/.test(o))).toBe(false);
+  expect(options.some((o) => /Rückruf|Termin vereinbart|Interessiert/.test(o))).toBe(false);
   // Gruppen: Verkauf … Rechnung gesendet | Ausgeschieden
   const groups = await row.getByTestId("lead-status").locator("optgroup").evaluateAll((g) => g.map((x) => x.getAttribute("label")));
   expect(groups).toEqual(["Verkauf", "Ausgeschieden"]);

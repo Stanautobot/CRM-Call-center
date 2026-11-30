@@ -143,7 +143,7 @@ test("Status „Bestellung“ steht zuletzt, ist grün und hat eine eigene Kache
   await expect(chips.last()).toHaveClass(/green/);
   // Reihenfolge = Ablauf: … → Angebot → Rechnung → Bestellung; alle Status in einer Zeile (1280 px)
   const order = await page.getByTestId("status-filter").locator("[data-status-filter]").evaluateAll((els) => els.map((e) => e.getAttribute("data-status-filter")));
-  expect(order).toEqual(["NEW", "NO_ANSWER", "CALLBACK", "INTERESTED", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"]);
+  expect(order).toEqual(["NEW", "NO_ANSWER", "CALLBACK", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"]);
   const closed = await page.getByTestId("closed-filter").locator("[data-status-filter]").evaluateAll((els) => els.map((e) => e.getAttribute("data-status-filter")));
   expect(closed).toEqual(["NOT_INTERESTED", "WRONG_NUMBER", "DO_NOT_CALL"]);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -217,7 +217,7 @@ test("Kundenkarte: links A–C, rechts Angebot — Produkt wählen, „+“, Men
 
 test("Verkaufszyklus in Leads: Angebot per E-Mail → „Angebot gesendet“ → Rechnung gesendet → Admin bestätigt Zahlung in der Lead-Zeile → „Bestellung“", async ({ browser }) => {
   const lead = await db.contact.findFirstOrThrow({
-    where: { owner: { email: "agent4@demo.local" }, offerItems: { some: {} }, email: { not: null }, leadStatus: { in: ["NEW", "NO_ANSWER", "INTERESTED", "CALLBACK"] }, consents: { some: { status: "GRANTED" } } },
+    where: { owner: { email: "agent4@demo.local" }, offerItems: { some: {} }, email: { not: null }, leadStatus: { in: ["NEW", "NO_ANSWER", "CALLBACK"] }, consents: { some: { status: "GRANTED" } } },
   });
   const agent = await browser.newPage();
   await login(agent, "agent4@demo.local");

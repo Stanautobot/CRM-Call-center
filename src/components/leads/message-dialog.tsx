@@ -102,19 +102,19 @@ export function MessageDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-stone-900/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={labels.title[kind]} className="mt-10 w-full max-w-xl rounded-lg bg-white p-5 shadow-xl" data-testid="message-dialog">
         <div className="mb-3 flex items-center justify-between">
           <h2 className={`text-lg font-semibold ${kind === "MAHNUNG" ? "text-red-700" : ""}`}>{labels.title[kind]}</h2>
-          <button type="button" onClick={onClose} aria-label={labels.close} className="text-xl text-slate-400 hover:text-slate-700">
+          <button type="button" onClick={onClose} aria-label={labels.close} className="text-xl text-stone-400 hover:text-stone-700">
             ×
           </button>
         </div>
-        {!draft && !result && <p className="text-sm text-slate-500">…</p>}
+        {!draft && !result && <p className="text-sm text-stone-500">…</p>}
         {draft && (
           <div className="space-y-3 text-sm">
             {draft.simulated && (
-              <p role="note" className="rounded-md border border-sky-300 bg-sky-50 p-2 text-sky-900" data-testid="mail-demo">
+              <p role="note" className="rounded-md border border-orange-300 bg-orange-50 p-2 text-orange-900" data-testid="mail-demo">
                 🧪 {labels.mailDemo}
               </p>
             )}
@@ -124,7 +124,7 @@ export function MessageDialog({
               </p>
             )}
             <p>
-              <span className="text-slate-500">{labels.to}: </span>
+              <span className="text-stone-500">{labels.to}: </span>
               <span className="font-mono">{draft.to ?? "—"}</span>
             </p>
             {kind === "MAHNUNG" && draft.orders.length > 0 && (
@@ -134,7 +134,7 @@ export function MessageDialog({
                   id="msg-order"
                   value={orderId ?? ""}
                   onChange={(e) => load(e.target.value)}
-                  className="h-9 w-full rounded-md border border-slate-300 bg-white px-2"
+                  className="h-9 w-full rounded-md border border-stone-300 bg-white px-2"
                 >
                   {draft.orders.map((o) => (
                     <option key={o.id} value={o.id}>
@@ -152,7 +152,7 @@ export function MessageDialog({
             )}
             <div className="space-y-1">
               <Label htmlFor="msg-body">{labels.message}</Label>
-              <textarea id="msg-body" value={body} onChange={(e) => setBody(e.target.value)} rows={8} className="w-full rounded-md border border-slate-300 p-2" />
+              <textarea id="msg-body" value={body} onChange={(e) => setBody(e.target.value)} rows={8} className="w-full rounded-md border border-stone-300 p-2" />
             </div>
             {draft.needsConsentConfirm && (
               <label className="flex items-start gap-2 text-xs">
@@ -183,7 +183,7 @@ export function MessageDialog({
               </div>
             )}
             {handoffId && !result && (
-              <div className="rounded-md border border-slate-200 p-2" data-testid="confirm-sent">
+              <div className="rounded-md border border-stone-200 p-2" data-testid="confirm-sent">
                 <p className="mb-2">{labels.sentQuestion}</p>
                 <div className="flex gap-2">
                   <Button type="button" onClick={() => confirm(true)} disabled={pending}>

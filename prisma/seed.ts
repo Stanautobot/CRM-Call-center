@@ -291,7 +291,7 @@ async function main() {
   });
 
   // Demo-Lead-Status direkt setzen (früher aus Demo-Anrufen abgeleitet; das CRM erfasst keine Anrufe mehr)
-  const demoStatuses = ["NO_ANSWER", "CALLBACK", "INTERESTED", "NOT_INTERESTED", "NO_ANSWER", "CALLBACK", "WON", "INTERESTED"] as const;
+  const demoStatuses = ["NO_ANSWER", "CALLBACK", "OFFER_SENT", "NOT_INTERESTED", "NO_ANSWER", "CALLBACK", "WON", "NEW"] as const;
   for (const [i, c] of contacts.entries()) {
     const at = new Date(Date.now() - (i + 1) * 2 * HOUR);
     await prisma.contact.update({ where: { id: c.id }, data: { leadStatus: demoStatuses[i % demoStatuses.length], leadStatusAt: at, lastContactAt: at } });
@@ -326,7 +326,7 @@ async function main() {
   await prisma.$executeRawUnsafe(`UPDATE "Task" t SET status = 'DONE', "doneAt" = NOW() FROM "Contact" c WHERE t."contactId" = c.id AND t.type = 'CALLBACK' AND t.status = 'OPEN' AND c."leadStatus" <> 'CALLBACK'`);
 
   // einige Leads haben bereits eine E-Mail bekommen
-  const inProgress = await prisma.contact.findMany({ where: { leadStatus: "INTERESTED" }, take: 4, select: { id: true } });
+  const inProgress = await prisma.contact.findMany({ where: { leadStatus: "OFFER_SENT" }, take: 4, select: { id: true } });
   await prisma.contact.updateMany({ where: { id: { in: inProgress.map((c) => c.id) } }, data: { leadStatus: "EMAIL_SENT", leadStatusAt: new Date(), lastContactAt: new Date() } });
 
   // ── Produktkatalog, Adressen, Bestellungen, Lead-Felder, Kundenhistorie ──
@@ -413,7 +413,7 @@ async function main() {
         data: [
           { contactId: c.id, userId: agent.id, type: "COMMENT", body: "Kunde möchte Unterlagen per Post", createdAt: new Date(Date.now() - 50 * HOUR) },
           { contactId: c.id, userId: agent.id, type: "EMAIL", delivery: "CONFIRMED_BY_AGENT", provider: "manual-mailto", subject: "Ihr Angebot", body: "Guten Tag, anbei Ihr Angebot …", createdAt: new Date(Date.now() - 30 * HOUR) },
-          { contactId: c.id, userId: agent.id, type: "STATUS_CHANGE", data: { from: "NEW", to: "INTERESTED" }, createdAt: new Date(Date.now() - 29 * HOUR) },
+          { contactId: c.id, userId: agent.id, type: "STATUS_CHANGE", data: { from: "NEW", to: "OFFER_SENT" }, createdAt: new Date(Date.now() - 29 * HOUR) },
         ],
       });
     }

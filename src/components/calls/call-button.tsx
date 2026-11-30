@@ -75,7 +75,7 @@ export function CallButton({
           data-testid={`dial-${e164}`}
           aria-label={`${labels.dial} ${display}`}
           title={`${labels.dial} ${display}`}
-          className="inline-flex h-8 w-7 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-30"
+          className="inline-flex h-8 w-7 items-center justify-center rounded-md text-stone-700 hover:bg-stone-100 disabled:opacity-30"
         >
           <PhoneIcon />
         </button>
@@ -95,7 +95,7 @@ export function CallButton({
   return (
     <span className={cn("inline-flex flex-col", className)}>
       <span className="inline-flex items-center gap-2">
-        <span className={cn("font-mono text-sm", blocked && "text-slate-400 line-through")}>{display}</span>
+        <span className={cn("font-mono text-sm", blocked && "text-stone-400 line-through")}>{display}</span>
         <Button
           type="button"
           variant="outline"

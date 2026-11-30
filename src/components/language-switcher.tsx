@@ -12,7 +12,7 @@ export function LanguageSwitcher({ current, label }: { current: AppLocale; label
           value={l}
           className={cn(
             "rounded px-2 py-1 text-xs font-semibold uppercase",
-            l === current ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100",
+            l === current ? "bg-stone-900 text-white" : "text-stone-500 hover:bg-stone-100",
           )}
           aria-pressed={l === current}
         >

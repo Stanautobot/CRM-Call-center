@@ -50,9 +50,9 @@ export function PoolTable({ rows, operators, labels, locale }: { rows: Row[]; op
     });
   return (
     <div>
-      <div className="mb-2 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white p-2" data-testid="assign-bar">
+      <div className="mb-2 flex flex-wrap items-center gap-3 rounded-lg border border-stone-200 bg-white p-2" data-testid="assign-bar">
         <span className="text-sm font-medium">{labels.selected.replace("{n}", String(sel.length))}</span>
-        <span className="text-sm text-slate-500">→</span>
+        <span className="text-sm text-stone-500">→</span>
         <OwnerPicker operators={operators} value={owners} onChange={setOwners} labels={labels} />
         <Button type="button" onClick={assign} disabled={pending || sel.length === 0 || owners.length === 0} data-testid="assign">
           {owners.length > 1 ? labels.distribute : labels.assign}
@@ -63,9 +63,9 @@ export function PoolTable({ rows, operators, labels, locale }: { rows: Row[]; op
           </span>
         )}
       </div>
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
         <table className="w-full text-left text-sm" data-testid="pool-table">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
+          <thead className="border-b border-stone-200 bg-stone-50 text-xs text-stone-500">
             <tr>
               <th className="w-8 px-3 py-2">
                 <input type="checkbox" checked={all} onChange={(e) => setSel(e.target.checked ? rows.map((r) => r.id) : [])} aria-label={labels.selectAll} data-testid="select-all" />
@@ -81,19 +81,19 @@ export function PoolTable({ rows, operators, labels, locale }: { rows: Row[]; op
           <tbody className="divide-y">
             {rows.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-slate-400">
+                <td colSpan={7} className="px-3 py-6 text-center text-stone-400">
                   {labels.empty}
                 </td>
               </tr>
             )}
             {rows.map((r) => (
-              <tr key={r.id} data-lead={r.id} className={cn(sel.includes(r.id) && "bg-sky-50")}>
+              <tr key={r.id} data-lead={r.id} className={cn(sel.includes(r.id) && "bg-orange-50")}>
                 <td className="px-3 py-2">
                   <input type="checkbox" checked={sel.includes(r.id)} onChange={(e) => setSel(e.target.checked ? [...sel, r.id] : sel.filter((x) => x !== r.id))} aria-label={r.name} data-testid="select-lead" />
                 </td>
                 <td className="px-2">
                   <a href={`/agent/leads?q=${r.customerNo}&open=${r.id}`} className="hover:underline">
-                    <span className="mr-1 font-mono text-xs text-slate-500">#{r.customerNo}</span>
+                    <span className="mr-1 font-mono text-xs text-stone-500">#{r.customerNo}</span>
                     {r.name}
                   </a>
                 </td>
@@ -101,12 +101,12 @@ export function PoolTable({ rows, operators, labels, locale }: { rows: Row[]; op
                   {r.phone && <span className="block font-mono">{r.phone}</span>}
                   {r.email && <span className="block">{r.email}</span>}
                 </td>
-                <td className="px-2 text-xs text-slate-600">
+                <td className="px-2 text-xs text-stone-600">
                   {r.source}
-                  {r.sourceRef && <span className="block text-slate-400">{r.sourceRef}</span>}
+                  {r.sourceRef && <span className="block text-stone-400">{r.sourceRef}</span>}
                 </td>
                 <td className="whitespace-nowrap px-2 text-xs">{dt.format(new Date(r.createdAt))}</td>
-                <td className="max-w-[16rem] truncate px-2 text-xs text-slate-600" title={r.notes ?? ""}>
+                <td className="max-w-[16rem] truncate px-2 text-xs text-stone-600" title={r.notes ?? ""}>
                   {r.notes ?? "—"}
                 </td>
                 <td className="px-2 text-xs">{r.owner ?? <span className="font-medium text-amber-700">{labels.unassigned}</span>}</td>
@@ -138,9 +138,9 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
     return f;
   };
   return (
-    <details className="mb-4 rounded-lg border border-slate-200 bg-white p-3" data-testid="lead-import" open>
+    <details className="mb-4 rounded-lg border border-stone-200 bg-white p-3" data-testid="lead-import" open>
       <summary className="cursor-pointer text-sm font-medium">📥 {labels.importTitle}</summary>
-      <p className="mt-2 text-xs text-slate-500">
+      <p className="mt-2 text-xs text-stone-500">
         {labels.importHint}{" "}
         <a href="/api/leads/template" className="font-medium underline" data-testid="template-download">
           ⬇ {labels.template}
@@ -186,7 +186,7 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
           <p>
             {labels.summary.replace("{valid}", String(preview.valid)).replace("{total}", String(preview.total)).replace("{errors}", String(preview.errors.length))}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-stone-500">
             {labels.columns}: {preview.columns.map((c) => `${c.header} → ${c.field ? (fieldNames[c.field] ?? c.field) : "—"}`).join(" · ")}
           </p>
           {preview.missingPhone && <p className="text-red-600">{labels.errors.NO_PHONE_COLUMN}</p>}
@@ -199,10 +199,10 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
               ))}
             </ul>
           )}
-          <div className="rounded-md bg-slate-50 p-2">
-            <p className="mb-1 text-xs font-medium text-slate-600">{labels.assignTo}</p>
+          <div className="rounded-md bg-stone-50 p-2">
+            <p className="mb-1 text-xs font-medium text-stone-600">{labels.assignTo}</p>
             <OwnerPicker operators={operators} value={owners} onChange={setOwners} labels={labels} />
-            <p className="mt-1 text-xs text-slate-500">{owners.length === 0 ? labels.noOwnerHint : owners.length > 1 ? labels.distributeHint : ""}</p>
+            <p className="mt-1 text-xs text-stone-500">{owners.length === 0 ? labels.noOwnerHint : owners.length > 1 ? labels.distributeHint : ""}</p>
           </div>
           <Button
             type="button"
@@ -237,7 +237,7 @@ export function InboundLeadForm({ source, labels }: { source: "EMAIL" | "WEBSITE
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   return (
-    <details className="mb-4 rounded-lg border border-slate-200 bg-white p-3" data-testid="inbound-form">
+    <details className="mb-4 rounded-lg border border-stone-200 bg-white p-3" data-testid="inbound-form">
       <summary className="cursor-pointer text-sm font-medium">+ {source === "EMAIL" ? labels.addEmailLead : labels.addWebsiteLead}</summary>
       <form
         className="mt-2 grid gap-2 text-sm sm:grid-cols-3"

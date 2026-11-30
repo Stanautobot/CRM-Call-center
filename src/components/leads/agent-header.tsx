@@ -47,7 +47,7 @@ export function AgentHeader({
         </h1>
         {role === "AGENT" && <StatusSwitcher status={status} labels={{ ...t.statusSwitch, status: t.status }} />}
       </div>
-      <nav className="flex items-end gap-6 border-b border-slate-200" aria-label={t.home.tabs.home}>
+      <nav className="flex items-end gap-6 border-b border-stone-200" aria-label={t.home.tabs.home}>
         {tabs.map((tab) => (
           <Link
             key={tab.key}
@@ -55,7 +55,7 @@ export function AgentHeader({
             aria-current={active === tab.key ? "page" : undefined}
             className={cn(
               "-mb-px border-b-2 px-1 pb-2 text-sm font-medium",
-              active === tab.key ? "border-slate-900 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800",
+              active === tab.key ? "border-stone-900 text-stone-900" : "border-transparent text-stone-500 hover:text-stone-800",
             )}
           >
             {tab.label}

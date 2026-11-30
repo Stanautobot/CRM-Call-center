@@ -42,7 +42,7 @@ const KIND_ICON: Record<HistoryItem["kind"], string> = {
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   return (
     <div className="grid grid-cols-[7rem_1fr] gap-2 py-0.5">
-      <dt className="text-slate-500">{label}</dt>
+      <dt className="text-stone-500">{label}</dt>
       <dd className="break-words">{value || "—"}</dd>
     </div>
   );
@@ -92,7 +92,7 @@ export function LeadDetailsPanel({
   const eur = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
   const ph = (x: string | null) => (x ? formatPhone(x) : null);
 
-  if (d === undefined) return <p className="p-4 text-sm text-slate-500">{L.loading}</p>;
+  if (d === undefined) return <p className="p-4 text-sm text-stone-500">{L.loading}</p>;
   if (d === null) return <p className="p-4 text-sm text-red-600">—</p>;
 
   const detail = (h: HistoryItem) => {
@@ -136,11 +136,11 @@ export function LeadDetailsPanel({
   };
 
   return (
-    <div className="grid gap-4 bg-slate-50 p-4 text-sm lg:grid-cols-2" data-testid="lead-card">
+    <div className="grid gap-4 bg-stone-50 p-4 text-sm lg:grid-cols-2" data-testid="lead-card">
       {/* links: Kundendaten (A–C) · rechts: Angebot */}
       <div className="space-y-4" data-testid="card-left">
-        <section className="rounded-md border border-slate-200 bg-white p-3">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">A · {L.personal}</h3>
+        <section className="rounded-md border border-stone-200 bg-white p-3">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">A · {L.personal}</h3>
           <dl>
             <Field label={L.customerNo} value={`#${d.personal.customerNo}`} />
             {d.personal.regularSince && <Field label={L.regularSince} value={`★ ${day.format(new Date(d.personal.regularSince))}`} />}
@@ -151,8 +151,8 @@ export function LeadDetailsPanel({
             <Field label={L.country} value={d.personal.country} />
           </dl>
         </section>
-        <section className="rounded-md border border-slate-200 bg-white p-3">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">B · {L.contactData}</h3>
+        <section className="rounded-md border border-stone-200 bg-white p-3">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">B · {L.contactData}</h3>
           <dl>
             <Field label={L.phone} value={ph(d.contact.phone)} />
             <Field label={L.phone2} value={ph(d.contact.phone2)} />
@@ -168,25 +168,25 @@ export function LeadDetailsPanel({
             />
           </dl>
         </section>
-        <section className="rounded-md border border-slate-200 bg-white p-3" data-testid="card-comment">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">✎ {L.comment}</h3>
+        <section className="rounded-md border border-stone-200 bg-white p-3" data-testid="card-comment">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">✎ {L.comment}</h3>
           {d.comment ? (
             <div className="rounded-md bg-amber-50 p-2">
-              <p className="whitespace-pre-wrap break-words text-slate-800" data-testid="card-comment-text">
+              <p className="whitespace-pre-wrap break-words text-stone-800" data-testid="card-comment-text">
                 {d.comment.text}
               </p>
-              <p className="mt-1 text-xs text-slate-500" data-testid="card-comment-meta">
+              <p className="mt-1 text-xs text-stone-500" data-testid="card-comment-meta">
                 {[d.comment.at ? dt.format(new Date(d.comment.at)) : null, d.comment.by].filter(Boolean).join(" · ")}
               </p>
             </div>
           ) : (
-            <p className="text-slate-400">{L.noComment}</p>
+            <p className="text-stone-400">{L.noComment}</p>
           )}
           {d.previousComments.length > 0 && (
-            <ul className="mt-2 space-y-1 border-t border-slate-100 pt-2 text-xs text-slate-600" data-testid="card-comment-previous">
+            <ul className="mt-2 space-y-1 border-t border-stone-100 pt-2 text-xs text-stone-600" data-testid="card-comment-previous">
               {d.previousComments.map((c) => (
                 <li key={c.id}>
-                  <span className="text-slate-400">
+                  <span className="text-stone-400">
                     {dt.format(new Date(c.at))}
                     {c.by ? ` · ${c.by}` : ""}:
                   </span>{" "}
@@ -196,8 +196,8 @@ export function LeadDetailsPanel({
             </ul>
           )}
         </section>
-        <section className="rounded-md border border-slate-200 bg-white p-3">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">C · {L.orders}</h3>
+        <section className="rounded-md border border-stone-200 bg-white p-3">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">C · {L.orders}</h3>
           {d.openInvoices.length > 0 && (
             <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2" data-testid="card-open-invoices">
               <p className="mb-1 text-xs font-semibold text-amber-900">🧾 {labels.payments.openInvoices}</p>
@@ -223,11 +223,11 @@ export function LeadDetailsPanel({
             </div>
           )}
           {d.orders.length === 0 ? (
-            <p className="text-slate-400">{L.noOrders}</p>
+            <p className="text-stone-400">{L.noOrders}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left" data-testid="card-orders">
-                <thead className="text-slate-500">
+                <thead className="text-stone-500">
                   <tr>
                     <th className="py-1 pr-3">{L.orderNo}</th>
                     <th className="pr-3">{L.date}</th>
@@ -256,8 +256,8 @@ export function LeadDetailsPanel({
           )}
         </section>
         {privacy?.canExport && (
-          <section className="rounded-md border border-slate-200 bg-white p-3" data-testid="privacy">
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{labels.privacy.title}</h3>
+          <section className="rounded-md border border-stone-200 bg-white p-3" data-testid="privacy">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">{labels.privacy.title}</h3>
             <a href={`/api/contacts/${contactId}/export`} className="mb-2 block underline" data-testid="privacy-export">
               ⬇ {labels.privacy.export}
             </a>
@@ -278,14 +278,14 @@ export function LeadDetailsPanel({
           readOnly={readOnly}
         />
       </div>
-      <section className="rounded-md border border-slate-200 bg-white p-3 lg:col-span-2">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">D · {L.history}</h3>
+      <section className="rounded-md border border-stone-200 bg-white p-3 lg:col-span-2">
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">D · {L.history}</h3>
         {d.history.length === 0 ? (
-          <p className="text-slate-400">{L.noHistory}</p>
+          <p className="text-stone-400">{L.noHistory}</p>
         ) : (
           <div className="max-h-80 overflow-y-auto">
             <table className="w-full text-left" data-testid="card-history">
-              <thead className="sticky top-0 bg-white text-slate-500">
+              <thead className="sticky top-0 bg-white text-stone-500">
                 <tr>
                   <th className="py-1 pr-3">{L.time}</th>
                   <th className="pr-3">{L.type}</th>
@@ -296,7 +296,7 @@ export function LeadDetailsPanel({
               <tbody className="divide-y">
                 {d.history.map((h) => (
                   <tr key={h.id} data-kind={h.kind}>
-                    <td className="whitespace-nowrap py-1 pr-3 text-slate-600">{dt.format(new Date(h.at))}</td>
+                    <td className="whitespace-nowrap py-1 pr-3 text-stone-600">{dt.format(new Date(h.at))}</td>
                     <td className={`whitespace-nowrap pr-3 ${h.kind === "MAHNUNG" ? "text-red-700" : h.kind === "PAYMENT" ? "font-medium text-green-700" : ""}`}>
                       <span aria-hidden="true" className={h.kind === "MAHNUNG" ? "text-red-600" : ""}>
                         {KIND_ICON[h.kind]}{" "}
@@ -304,7 +304,7 @@ export function LeadDetailsPanel({
                       {labels.historyKind[h.kind]}
                     </td>
                     <td className="pr-3">{h.user ?? L.system}</td>
-                    <td className="text-slate-700">{detail(h)}</td>
+                    <td className="text-stone-700">{detail(h)}</td>
                   </tr>
                 ))}
               </tbody>

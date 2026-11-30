@@ -37,7 +37,7 @@ export function CreateUserForm({
         </div>
         <div className="space-y-1">
           <Label htmlFor="u-role">{labels.role}</Label>
-          <select id="u-role" name="role" defaultValue="AGENT" className="h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm">
+          <select id="u-role" name="role" defaultValue="AGENT" className="h-9 w-full rounded-md border border-stone-300 bg-white px-2 text-sm">
             {Object.entries(roles).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}

@@ -3,10 +3,10 @@ import type { AgentStatus } from "@prisma/client";
 
 const statusColors: Record<AgentStatus, string> = {
   AVAILABLE: "bg-green-100 text-green-800",
-  ON_CALL: "bg-blue-100 text-blue-800",
+  ON_CALL: "bg-orange-100 text-orange-800",
   WRAP_UP: "bg-amber-100 text-amber-800",
-  PAUSE: "bg-slate-200 text-slate-700",
-  OFFLINE: "bg-slate-100 text-slate-500",
+  PAUSE: "bg-stone-200 text-stone-700",
+  OFFLINE: "bg-stone-100 text-stone-500",
 };
 
 export function Badge({ className, children }: { className?: string; children: React.ReactNode }) {

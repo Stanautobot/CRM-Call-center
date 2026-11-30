@@ -229,12 +229,12 @@ test("Statuswechsel → Lead wechselt Kategorie, Historie zeigt alt → neu", as
   await page.goto("/agent/leads?status=NEW");
   const r = rows(page).first();
   const id = (await r.getAttribute("data-lead"))!;
-  await r.getByTestId("lead-status").selectOption("INTERESTED");
+  await r.getByTestId("lead-status").selectOption("OFFER_SENT");
   await expect(row(page, id)).toHaveCount(0);
   expect(await bucket(page, "NEW")).toBe(before - 1);
-  await page.goto("/agent/leads?status=INTERESTED");
+  await page.goto("/agent/leads?status=OFFER_SENT");
   await row(page, id).getByTestId("lead-name").click();
-  await expect(page.getByTestId("card-history").locator('tr[data-kind="STATUS_CHANGE"]').first()).toContainText("Neue Leads → Interessiert");
+  await expect(page.getByTestId("card-history").locator('tr[data-kind="STATUS_CHANGE"]').first()).toContainText("Neue Leads → Angebot gesendet");
 });
 
 test("Anrufen aus der Tabelle: nur Zoiper + „Anruf gestartet“ in der Kundenkarte; danach Status → Kategorie", async ({ page }) => {

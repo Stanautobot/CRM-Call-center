@@ -9,7 +9,7 @@ test.afterAll(() => db.$disconnect());
 /**
  * Hauptszenario (Abnahme): unbekannter Anrufer → „Neuer Lead“ → Status → erscheint im Dashboard (Live-Status).
  */
-test("Hauptszenario: Anrufer → „+ Neuer Lead“ in Leads → Status „Interessiert“; Live-Status im Dashboard", async ({ browser }) => {
+test("Hauptszenario: Anrufer → „+ Neuer Lead“ in Leads → Status „Angebot gesendet“; Live-Status im Dashboard", async ({ browser }) => {
   const sup = await browser.newPage();
   await login(sup, "supervisor@demo.local");
   await sup.goto("/supervisor?period=today");
@@ -29,8 +29,8 @@ test("Hauptszenario: Anrufer → „+ Neuer Lead“ in Leads → Status „Inter
   await expect(agent.getByTestId("lead-card")).toContainText("Hauptszenario");
   const c = await db.contact.findFirstOrThrow({ where: { lastName: "Hauptszenario" } });
   const row = agent.locator(`tr[data-lead="${c.id}"]`);
-  await row.getByTestId("lead-status").selectOption("INTERESTED");
-  await expect(row.getByTestId("lead-status")).toHaveValue("INTERESTED");
+  await row.getByTestId("lead-status").selectOption("OFFER_SENT");
+  await expect(row.getByTestId("lead-status")).toHaveValue("OFFER_SENT");
   expect(await db.call.count({ where: { e164: "+491605554433" } })).toBe(0);
   await agent.close();
   await sup.close();

@@ -6,7 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
-const statusColor = { DRAFT: "bg-slate-100 text-slate-600", ACTIVE: "bg-green-100 text-green-800", PAUSED: "bg-amber-100 text-amber-800", FINISHED: "bg-slate-200 text-slate-600" };
+const statusColor = { DRAFT: "bg-stone-100 text-stone-600", ACTIVE: "bg-green-100 text-green-800", PAUSED: "bg-amber-100 text-amber-800", FINISHED: "bg-stone-200 text-stone-600" };
 
 export default async function CampaignsPage() {
   const user = await requireRole("SUPERVISOR", "ADMIN");
@@ -23,17 +23,17 @@ export default async function CampaignsPage() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{t.campaigns.title}</h1>
         <div className="flex gap-2">
-          <Link href="/import" className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50">
+          <Link href="/import" className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm hover:bg-stone-50">
             ⬆ {t.campaigns.import}
           </Link>
-          <Link href="/campaigns/new" className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
+          <Link href="/campaigns/new" className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800">
             + {t.campaigns.new}
           </Link>
         </div>
       </div>
       <Card className="overflow-x-auto p-0">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-slate-500">
+          <thead className="bg-stone-50 text-stone-500">
             <tr>
               <th className="px-3 py-2">{t.campaigns.name}</th>
               <th className="px-3 py-2">{t.campaigns.status}</th>

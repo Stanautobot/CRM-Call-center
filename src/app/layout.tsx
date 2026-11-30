@@ -8,7 +8,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale();
   return (
     <html lang={locale}>
-      <body className="antialiased text-slate-900">{children}</body>
+      <body className="antialiased text-stone-900">{children}</body>
     </html>
   );
 }
