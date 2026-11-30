@@ -6,26 +6,26 @@ import type { LeadStatus } from "@prisma/client";
 import { setLeadStatusAction } from "@/modules/leads/status-actions";
 import { cn } from "@/lib/cn";
 
-const MANUAL: LeadStatus[] = [
-  "NO_ANSWER",
-  "CALLBACK",
-  "NOT_INTERESTED",
-  "WRONG_NUMBER",
-  "DO_NOT_CALL",
-  "INTERESTED",
-  "MEETING_SCHEDULED",
-  "EMAIL_SENT",
-  "OFFER_SENT",
-  "INVOICE_SENT",
-  "WON", // „Bestellung“ zuletzt
-];
+/** gleiche Reihenfolge wie LEAD_PIPELINE / LEAD_CLOSED (Fachlogik) */
+const PIPELINE: LeadStatus[] = ["NO_ANSWER", "CALLBACK", "INTERESTED", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"];
+const CLOSED: LeadStatus[] = ["NOT_INTERESTED", "WRONG_NUMBER", "DO_NOT_CALL"];
+const MANUAL: LeadStatus[] = [...PIPELINE, ...CLOSED];
+
+/** Vorschlag für den Termin: morgen 10:00 (Ortszeit) im Format von datetime-local */
+function tomorrow10() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(10, 0, 0, 0);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 
 const tone: Partial<Record<LeadStatus, string>> = {
   NEW: "text-sky-800",
   OFFER_SENT: "text-sky-800",
   INVOICE_SENT: "text-indigo-700 font-medium",
   INTERESTED: "text-green-700",
-  MEETING_SCHEDULED: "text-green-700",
+  CALLBACK: "text-amber-700 font-medium",
   WON: "border-green-500 bg-green-50 text-green-800 font-semibold",
   NOT_INTERESTED: "text-slate-500",
   WRONG_NUMBER: "text-slate-500",
@@ -50,7 +50,16 @@ export function LeadStatusSelect({
   contactId: string;
   status: LeadStatus;
   options: LeadStatus[];
-  labels: { status: string; callbackAt: string; ok: string; confirmDnc: string; pickResult?: string; names: Record<LeadStatus, string> };
+  labels: {
+    status: string;
+    callbackAt: string;
+    ok: string;
+    confirmDnc: string;
+    pickResult?: string;
+    changeTermin?: string;
+    groups?: { pipeline: string; closed: string };
+    names: Record<LeadStatus, string>;
+  };
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -67,7 +76,10 @@ export function LeadStatusSelect({
 
   function onChange(next: LeadStatus) {
     if (next === status && !pickResult) return;
-    if (next === "CALLBACK") return setAskCallback(true);
+    if (next === "CALLBACK") {
+      setAt(tomorrow10());
+      return setAskCallback(true);
+    }
     if (next === "DO_NOT_CALL" && !window.confirm(labels.confirmDnc)) return;
     save(next);
   }
@@ -90,12 +102,32 @@ export function LeadStatusSelect({
             {labels.pickResult ?? "—"}
           </option>
         )}
-        {list.map((s) => (
-          <option key={s} value={s} className={s === "WON" ? "bg-green-50 font-semibold text-green-800" : undefined}>
-            {labels.names[s]}
-          </option>
-        ))}
+        {/* zwei Gruppen: Verkaufszyklus (bis „Bestellung“) und Ausgeschieden */}
+        {[list.filter((s) => !CLOSED.includes(s)), list.filter((s) => CLOSED.includes(s))].map((group, gi) =>
+          group.length === 0 ? null : (
+            <optgroup key={gi} label={gi === 0 ? (labels.groups?.pipeline ?? "") : (labels.groups?.closed ?? "")}>
+              {group.map((s) => (
+                <option key={s} value={s} className={s === "WON" ? "bg-green-50 font-semibold text-green-800" : undefined}>
+                  {labels.names[s]}
+                </option>
+              ))}
+            </optgroup>
+          ),
+        )}
       </select>
+      {status === "CALLBACK" && !askCallback && !disabled && (
+        <button
+          type="button"
+          onClick={() => {
+            setAt(tomorrow10());
+            setAskCallback(true);
+          }}
+          className="w-fit text-[11px] text-amber-700 underline"
+          data-testid="termin-change"
+        >
+          ⏰ {labels.changeTermin ?? "…"}
+        </button>
+      )}
       {askCallback && (
         <span className="flex items-center gap-1">
           <input
@@ -104,8 +136,9 @@ export function LeadStatusSelect({
             onChange={(e) => setAt(e.target.value)}
             aria-label={labels.callbackAt}
             className="h-8 rounded-md border border-slate-300 px-1 text-xs"
+            data-testid="termin-at"
           />
-          <button type="button" onClick={() => save("CALLBACK", at)} disabled={pending} className="h-8 rounded-md bg-slate-900 px-2 text-xs text-white">
+          <button type="button" onClick={() => save("CALLBACK", at)} disabled={pending || !at} className="h-8 rounded-md bg-slate-900 px-2 text-xs text-white disabled:opacity-40" data-testid="termin-save">
             {labels.ok}
           </button>
           <button type="button" onClick={() => setAskCallback(false)} className="h-8 px-1 text-xs text-slate-500" aria-label="×">

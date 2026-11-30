@@ -1,6 +1,5 @@
 import type { Dictionary } from "@/i18n/de";
 import type { CallButtonLabels } from "./call-button";
-import type { InboundLabels } from "./inbound-lookup";
 
 export function callButtonLabels(t: Dictionary): CallButtonLabels {
   return { dial: t.call.dial, noConsentConfirm: t.call.noConsentConfirm, copied: t.account.dial.copied, errors: t.errors };
@@ -8,9 +7,5 @@ export function callButtonLabels(t: Dictionary): CallButtonLabels {
 
 /** Labels für das Status-Dropdown . */
 export function leadStatusLabels(t: Dictionary) {
-  return { status: t.home.status, callbackAt: t.home.callbackAt, ok: t.home.ok, confirmDnc: t.home.confirmDnc, pickResult: t.dialer.pickResult, names: t.leadStatus };
-}
-
-export function inboundLabels(t: Dictionary): InboundLabels {
-  return { ...t.inbound, dnc: t.contacts.dnc, errors: t.errors, newLead: t.newLead };
+  return { status: t.home.status, callbackAt: t.home.callbackAt, ok: t.home.ok, confirmDnc: t.home.confirmDnc, pickResult: t.dialer.pickResult, changeTermin: t.home.changeTermin, groups: t.home.statusGroups, names: t.leadStatus };
 }

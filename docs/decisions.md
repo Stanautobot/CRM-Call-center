@@ -273,6 +273,16 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
   - **E-Mail:** Lead von Hand erfassen (Postfach-Anbindung folgt). **Webseite:** Schnittstelle `POST /api/leads/website` mit `Authorization: Bearer LEAD_WEBHOOK_SECRET` (JSON oder Formular: name/firstName/lastName, email, phone, message, product, locale, consent); mind. Telefon oder E-Mail; bekannter Kontakt → kein Duplikat, Nachricht als Kommentar; Einwilligung mit Zeitstempel/IP als Nachweis. Ohne Secret inaktiv (401).
 - **Reiter „Produkte“** (nur Administrator): **Lieferanten** (Name, Ansprechpartner, E-Mail, Telefon, Webseite, Notiz, API-Adresse, Name der Umgebungsvariable mit dem API-Schlüssel — der Schlüssel selbst steht nie in der Datenbank). Produkte **von Hand** (mit Lieferant), **per Excel** (Einheitsformat Artikelnummer, Name, Preis brutto, USt 0/7/19, Lieferant, Aktiv; Vorschau neu/aktualisiert; gleiche Artikelnummer → aktualisieren) und **per API** („Jetzt über API abrufen“: GET, JSON-Liste oder `{products: [...]}` mit sku, name, price, vatRate; Ergebnis/Fehler am Lieferanten vermerkt). Produkte aktiv/inaktiv schalten; Herkunft (von Hand/Excel/API) sichtbar.
 
+## Ein Termin-Status, geordnete Status, Startseite ohne „Eingehender Anruf“ (2026-11-30)
+
+- **„Rückruf“ und „Termin vereinbart“ zusammengelegt zu einem Status „Termin“** (intern `CALLBACK`; Migration setzt „Termin vereinbart“ auf „Termin“ und entfernt den alten Wert). Bei Auswahl fragt das CRM nach **Datum und Uhrzeit** (Vorschlag: morgen 10:00, ohne Datum kein Speichern); in der Zeile steht ⏰ Termin, „⏰ Termin ändern“ verschiebt ihn (neuer Termin ersetzt den alten). Fällige Termine auf der Startseite, Aufgabe heißt „Termin <Name>“.
+- **Reihenfolge und Gruppen** (überall gleich: Filterleiste, Status-Dropdown, Kacheln):
+  Verkauf: Neu › Nicht erreicht › Termin › Interessiert › E-Mail gesendet › Angebot gesendet › Rechnung gesendet › **Bestellung** (zuletzt, grün).
+  Ausgeschieden: Kein Interesse · Falsche Nummer · Nicht anrufen — eigene Zeile bzw. eigene Gruppe im Dropdown.
+  Im Reiter Leads: Zeile 1 Verkaufszyklus mit „›“, Zeile 2 links „Ausgeschieden“, rechts „Bestellung: Bezahlt/Versandt/Zugestellt“.
+- **Startseite ohne „Eingehender Anruf“.** Kunden sucht der Operator in „Leads“ (Name, Telefon, E-Mail, Kundennummer); neue Kunden über „+ Neuer Lead“. Die zugehörige Suche (`/api/contacts/search`) ist entfernt.
+- Korrektur: Nach „+ Neuer Lead“ im Reiter Leads klappt die Karte des neuen Leads jetzt auch auf derselben Seite auf.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

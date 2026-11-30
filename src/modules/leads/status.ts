@@ -6,26 +6,18 @@ import { audit } from "@/lib/audit";
 type Tx = Prisma.TransactionClient;
 
 /** Startseite: Kacheln (Reihenfolge wie im Entwurf), „Bestellung“ (WON) zuletzt und grün. */
-export const LEAD_BUCKETS: LeadStatus[] = ["NEW", "NO_ANSWER", "CALLBACK", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"];
+export const LEAD_BUCKETS: LeadStatus[] = ["NEW", "NO_ANSWER", "CALLBACK", "INTERESTED", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"];
 
-/** Auswahl im Dropdown (manuell setzbar). NEW ist nur Ausgangszustand. */
-export const MANUAL_STATUSES: LeadStatus[] = [
-  // Reihenfolge = Ablauf: Ergebnisse des Anrufs (auch negative), dann Verkaufszyklus bis „Bestellung“ (zuletzt)
-  "NO_ANSWER",
-  "CALLBACK",
-  "NOT_INTERESTED",
-  "WRONG_NUMBER",
-  "DO_NOT_CALL",
-  "INTERESTED",
-  "MEETING_SCHEDULED",
-  "EMAIL_SENT",
-  "OFFER_SENT",
-  "INVOICE_SENT",
-  "WON", // „Bestellung“ — Abschluss, bewusst zuletzt
-];
+/** Verkaufszyklus in Reihenfolge (Filterleiste, Dropdown, Kacheln): „Bestellung“ zuletzt. „Termin“ = CALLBACK (mit Datum/Uhrzeit). */
+export const LEAD_PIPELINE: LeadStatus[] = ["NEW", "NO_ANSWER", "CALLBACK", "INTERESTED", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"];
+/** Ausgeschieden — eigene Gruppe */
+export const LEAD_CLOSED: LeadStatus[] = ["NOT_INTERESTED", "WRONG_NUMBER", "DO_NOT_CALL"];
 
-/** Anzeige-Reihenfolge aller Status (Filter, Statistik): „Bestellung“ zuletzt. */
-export const STATUS_ORDER: LeadStatus[] = ["NEW", ...MANUAL_STATUSES];
+/** Auswahl im Dropdown (manuell setzbar). NEW ist nur Ausgangszustand; „Bestellung“ nur Administrator. */
+export const MANUAL_STATUSES: LeadStatus[] = [...LEAD_PIPELINE.filter((s) => s !== "NEW"), ...LEAD_CLOSED];
+
+/** Anzeige-Reihenfolge aller Status (Filter, Statistik). */
+export const STATUS_ORDER: LeadStatus[] = [...LEAD_PIPELINE, ...LEAD_CLOSED];
 
 /** Anrufergebnis → Lead-Status. null = Status bleibt (z. B. Support-Anruf). */
 export function leadStatusForDisposition(d: Disposition): LeadStatus | null {
@@ -124,7 +116,7 @@ export async function setLeadStatus(
       await tx.task.create({
         data: {
           type: "CALLBACK",
-          title: `Rückruf ${[c.firstName, c.lastName].filter(Boolean).join(" ")}`,
+          title: `Termin ${[c.firstName, c.lastName].filter(Boolean).join(" ")}`,
           dueAt: opts.callbackAt ?? new Date(now.getTime() + 24 * 3600_000),
           contactId: c.id,
           assigneeId: c.ownerId ?? userId,

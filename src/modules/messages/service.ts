@@ -19,7 +19,7 @@ const isTracking = (k: MessageKind) => (TRACKING_KINDS as readonly string[]).inc
 const activityType = (k: MessageKind) => (k === "RECHNUNG" ? ("INVOICE" as const) : isTracking(k) ? ("TRACKING" as const) : (k as "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP"));
 /** Vertragsabwicklung (Rechnung, Mahnung) braucht keine Werbe-Einwilligung. */
 const transactional = (k: MessageKind) => k === "MAHNUNG" || k === "RECHNUNG" || isTracking(k); // Vertragsabwicklung, keine Werbung
-const EARLY = ["NEW", "NO_ANSWER", "CALLBACK", "INTERESTED", "MEETING_SCHEDULED"] as const;
+const EARLY = ["NEW", "NO_ANSWER", "CALLBACK", "INTERESTED"] as const;
 /** Status, aus denen eine E-Mail/Rechnung den Lead nicht zurückstuft. */
 const KEEP_ON_EMAIL = ["INVOICE_SENT", "WON", "DO_NOT_CALL", "NOT_INTERESTED", "WRONG_NUMBER"] as const;
 

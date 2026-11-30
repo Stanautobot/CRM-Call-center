@@ -9,7 +9,7 @@ test.afterAll(() => db.$disconnect());
 /**
  * Hauptszenario (Abnahme): unbekannter Anrufer → „Neuer Lead“ → Status → erscheint im Dashboard (Live-Status).
  */
-test("Hauptszenario: unbekannter Anrufer → Neuer Lead → Status „Interessiert“; Live-Status im Dashboard", async ({ browser }) => {
+test("Hauptszenario: Anrufer → „+ Neuer Lead“ in Leads → Status „Interessiert“; Live-Status im Dashboard", async ({ browser }) => {
   const sup = await browser.newPage();
   await login(sup, "supervisor@demo.local");
   await sup.goto("/supervisor?period=today");
@@ -21,9 +21,9 @@ test("Hauptszenario: unbekannter Anrufer → Neuer Lead → Status „Interessie
   const card = sup.getByTestId("live-agents").getByRole("listitem").filter({ hasText: "Mehmet Yilmaz" });
   await expect(card).toHaveAttribute("data-status", "AVAILABLE", { timeout: 10_000 });
 
-  await agent.getByLabel("Nummer des Anrufers").fill("0160 5554433");
-  await expect(agent.getByText("Kein Kontakt mit dieser Nummer.")).toBeVisible();
-  await agent.getByTestId("inbound-new-lead").click();
+  await agent.goto("/agent/leads");
+  await agent.getByTestId("new-lead").click();
+  await agent.getByTestId("new-lead-dialog").getByLabel("Telefon").fill("0160 5554433");
   await agent.getByTestId("new-lead-dialog").getByLabel("Nachname").fill("Hauptszenario");
   await agent.getByTestId("new-lead-save").click();
   await expect(agent.getByTestId("lead-card")).toContainText("Hauptszenario");

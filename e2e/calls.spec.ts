@@ -42,33 +42,28 @@ test("Sperrliste: Anrufen-Knopf in der Lead-Zeile deaktiviert", async ({ page })
   await expect(row(page, phone.contactId).getByTestId(`dial-${dnc.e164}`)).toBeDisabled();
 });
 
-test("Eingehend: Nummer eintippen → Lead gefunden → „Kundenkarte öffnen“ öffnet die Karte in Leads", async ({ page }) => {
+test("Startseite ohne „Eingehender Anruf“; Lead per Telefonnummer in Leads finden", async ({ page }) => {
   const lead = await db.contact.findFirstOrThrow({ where: { owner: { email: "agent3@demo.local" }, deletedAt: null, phones: { some: {} } }, include: { phones: true } });
   await login(page, "agent3@demo.local");
-  await page.getByLabel("Nummer des Anrufers").fill(lead.phones[0].e164);
-  const hits = page.getByTestId("inbound-hits");
-  await hits.getByRole("link", { name: "Kundenkarte öffnen" }).first().click();
-  await expect(page).toHaveURL(new RegExp(`/agent/leads\\?q=${lead.customerNo}&open=${lead.id}`));
-  await expect(page.getByTestId("lead-card")).toBeVisible();
-  await expect(page.getByTestId("lead-card")).toContainText(`#${lead.customerNo}`);
+  await expect(page.getByText("Nummer des Anrufers")).toHaveCount(0);
+  await page.goto(`/agent/leads?q=${encodeURIComponent(lead.phones[0].e164)}`);
+  await expect(page.locator(`tr[data-lead="${lead.id}"]`)).toBeVisible();
 });
 
-test("Eingehend unbekannt → „Neuen Lead anlegen“ (Nummer vorausgefüllt) → Karte des neuen Leads; Duplikat erkannt", async ({ page }) => {
+test("„+ Neuer Lead“ in Leads → Karte des neuen Leads; Duplikat erkannt", async ({ page }) => {
   await login(page, "agent4@demo.local");
-  await page.getByLabel("Nummer des Anrufers").fill("0171 9876543");
-  await expect(page.getByText("Kein Kontakt mit dieser Nummer.")).toBeVisible();
-  await page.getByTestId("inbound-new-lead").click();
+  await page.goto("/agent/leads");
+  await page.getByTestId("new-lead").click();
   const dlg = page.getByTestId("new-lead-dialog");
-  await expect(dlg.getByLabel("Telefon")).toHaveValue("0171 9876543");
   await dlg.getByLabel("Nachname").fill("Neumann-E2E");
+  await dlg.getByLabel("Telefon").fill("0171 9876543");
   await dlg.getByTestId("new-lead-save").click();
   await expect(page).toHaveURL(/\/agent\/leads\?q=\d{5}&open=/);
   await expect(page.getByTestId("lead-card")).toContainText("Neumann-E2E");
   const c = await db.contact.findFirstOrThrow({ where: { lastName: "Neumann-E2E" }, include: { owner: true } });
-  expect(c).toMatchObject({ source: "INBOUND_CALL", leadStatus: "NEW" });
+  expect(c).toMatchObject({ source: "MANUAL", leadStatus: "NEW" });
   expect(c.owner?.email).toBe("agent4@demo.local");
 
-  // gleiche Nummer erneut → Hinweis mit Link zum vorhandenen Lead
   await page.getByTestId("new-lead").click();
   await dlg.getByLabel("Nachname").fill("Doppelt");
   await dlg.getByLabel("Telefon").fill("+49 171 9876543");
@@ -76,6 +71,34 @@ test("Eingehend unbekannt → „Neuen Lead anlegen“ (Nummer vorausgefüllt) �
   await expect(dlg.getByRole("alert")).toContainText(`#${c.customerNo}`);
   await dlg.getByRole("button", { name: "Lead öffnen" }).click();
   await expect(page.getByTestId("lead-card")).toContainText("Neumann-E2E");
+});
+
+test("Termin: einziger Termin-Status, Datum und Uhrzeit wählen → fälliger Termin; ändern; kein „Rückruf“ mehr", async ({ page }) => {
+  const lead = await db.contact.findFirstOrThrow({ where: { owner: { email: "agent5@demo.local" }, leadStatus: "NEW", deletedAt: null } });
+  await login(page, "agent5@demo.local");
+  await page.goto(`/agent/leads?q=${lead.customerNo}`);
+  const row = page.locator(`tr[data-lead="${lead.id}"]`);
+  const options = await row.getByTestId("lead-status").locator("option").allTextContents();
+  expect(options).toContain("Termin");
+  expect(options.some((o) => /Rückruf|Termin vereinbart/.test(o))).toBe(false);
+  // Gruppen: Verkauf … Rechnung gesendet | Ausgeschieden
+  const groups = await row.getByTestId("lead-status").locator("optgroup").evaluateAll((g) => g.map((x) => x.getAttribute("label")));
+  expect(groups).toEqual(["Verkauf", "Ausgeschieden"]);
+
+  await row.getByTestId("lead-status").selectOption("CALLBACK");
+  await expect(row.getByTestId("termin-at")).not.toHaveValue(""); // Vorschlag: morgen 10:00
+  await row.getByTestId("termin-at").fill("2030-01-15T10:30");
+  await row.getByTestId("termin-save").click();
+  await expect(row.getByTestId("lead-status")).toHaveValue("CALLBACK");
+  await expect(row.getByTestId("callback-due")).toContainText("15.01.30, 10:30");
+  // ändern
+  await row.getByTestId("termin-change").click();
+  await row.getByTestId("termin-at").fill("2030-01-16T09:00");
+  await row.getByTestId("termin-save").click();
+  await expect(row.getByTestId("callback-due")).toContainText("16.01.30, 09:00");
+  const tasks = await db.task.findMany({ where: { contactId: lead.id, status: "OPEN" } });
+  expect(tasks).toHaveLength(1); // neuer Termin ersetzt den alten
+  expect(tasks[0].title).toMatch(/^Termin /);
 });
 
 test("Alte Bereiche entfernt: kein Menüpunkt, Seiten nicht erreichbar", async ({ page }) => {

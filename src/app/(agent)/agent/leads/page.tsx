@@ -4,7 +4,7 @@ import { getDictionary } from "@/i18n";
 import { AppShell } from "@/components/app-shell";
 import { AgentHeader } from "@/components/leads/agent-header";
 import { LeadTable, filterFromParams, isLeadStatus, type LeadParams } from "@/components/leads/lead-table";
-import { orderStageCounts, STATUS_ORDER, leadCounts, listLeads } from "@/modules/leads/status";
+import { LEAD_CLOSED, LEAD_PIPELINE, orderStageCounts, leadCounts, listLeads } from "@/modules/leads/status";
 import { agentContext } from "@/modules/leads/agent-context";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
@@ -23,6 +23,28 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
   const stage = filterFromParams(sp).stage;
   const total = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
 
+  const chip = (s: LeadStatus, muted = false) => (
+    <Link
+      key={s}
+      href={`/agent/leads?status=${s}`}
+      data-status-filter={s}
+      title={t.leadStatus[s]}
+      aria-current={status === s ? "page" : undefined}
+      className={cn(
+        "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1",
+        s === "WON"
+          ? status === s
+            ? "border-green-700 bg-green-600 font-semibold text-white"
+            : "border-green-500 bg-green-50 font-semibold text-green-800 hover:bg-green-100"
+          : status === s
+            ? "border-slate-900 bg-slate-900 text-white"
+            : cn(muted ? "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100" : "border-slate-300 bg-white hover:bg-slate-50", !counts[s] && "text-slate-400"),
+      )}
+    >
+      {t.leadStatusShort[s]} <span className="tabular-nums opacity-70">{counts[s] ?? 0}</span>
+    </Link>
+  );
+
   return (
     <AppShell user={user}>
       <AgentHeader t={t} name={ctx.me.name} role={user.role} status={ctx.me.status} active="leads" />
@@ -34,53 +56,50 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
         )}
         <NewLeadButton labels={t.newLead} />
       </div>
-      {/* alle Status in einer Zeile, Reihenfolge = Ablauf; „Bestellung“ zuletzt */}
-      <nav className="mb-4 flex flex-nowrap gap-[3px] overflow-x-auto pb-1 text-xs" aria-label={t.home.status} data-testid="status-filter">
+      {/* Zeile 1: Verkaufszyklus in Reihenfolge (› = nächster Schritt), „Bestellung“ zuletzt */}
+      <nav className="mb-2 flex flex-nowrap items-center gap-1 overflow-x-auto pb-1 text-xs" aria-label={t.home.statusGroups.pipeline} data-testid="status-filter">
         <Link
           href="/agent/leads"
-          className={cn("shrink-0 whitespace-nowrap rounded-full border px-[7px] py-1", !status ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50")}
+          aria-current={!status ? "page" : undefined}
+          className={cn("mr-1 shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1", !status ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50")}
         >
           {t.home.allShort} <span className="tabular-nums opacity-70">{total}</span>
         </Link>
-        {STATUS_ORDER.map((s) => (
-          <Link
-            key={s}
-            href={`/agent/leads?status=${s}`}
-            data-status-filter={s}
-            title={t.leadStatus[s]}
-            aria-current={status === s ? "page" : undefined}
-            className={cn(
-              "shrink-0 whitespace-nowrap rounded-full border px-[7px] py-1",
-              s === "WON"
-                ? status === s
-                  ? "border-green-700 bg-green-600 font-semibold text-white"
-                  : "border-green-500 bg-green-50 font-semibold text-green-800 hover:bg-green-100"
-                : status === s
-                  ? "border-slate-900 bg-slate-900 text-white"
-                  : cn("border-slate-300 bg-white hover:bg-slate-50", !counts[s] && "text-slate-400"),
+        {LEAD_PIPELINE.map((s, i) => (
+          <span key={s} className="inline-flex shrink-0 items-center gap-1">
+            {i > 0 && (
+              <span aria-hidden="true" className="text-slate-300">
+                ›
+              </span>
             )}
-          >
-            {t.leadStatusShort[s]} <span className="tabular-nums opacity-70">{counts[s] ?? 0}</span>
-          </Link>
+            {chip(s)}
+          </span>
         ))}
       </nav>
-      {/* „Bestellung“ immer mit Versandstand: Bezahlt / Versandt / Zugestellt */}
-      {(
-        <nav className="-mt-2 mb-4 flex flex-wrap items-center justify-end gap-1 text-xs" aria-label={t.leadStatus.WON} data-testid="stage-filter">
+      {/* Zeile 2: links Ausgeschieden, rechts Versandstand der Bestellungen */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <nav className="flex flex-wrap items-center gap-1" aria-label={t.home.closedLabel} data-testid="closed-filter">
+          <span className="mr-1 text-slate-500">{t.home.closedLabel}:</span>
+          {LEAD_CLOSED.map((s) => chip(s, true))}
+        </nav>
+        <nav className="flex flex-wrap items-center gap-1" aria-label={t.leadStatus.WON} data-testid="stage-filter">
           <span className="mr-1 text-slate-500">{t.leadStatus.WON}:</span>
           {([null, "PAID", "SHIPPED", "DELIVERED"] as const).map((st) => (
             <Link
               key={st ?? "all"}
               href={`/agent/leads?status=WON${st ? `&stage=${st}` : ""}`}
               data-stage-filter={st ?? "all"}
-              aria-current={stage === st ? "page" : undefined}
-              className={cn("rounded-full border px-2 py-0.5", stage === st ? "border-green-700 bg-green-600 text-white" : "border-green-300 bg-white text-green-800 hover:bg-green-50")}
+              aria-current={status === "WON" && stage === st ? "page" : undefined}
+              className={cn(
+                "rounded-full border px-2 py-0.5",
+                status === "WON" && stage === st ? "border-green-700 bg-green-600 text-white" : "border-green-300 bg-white text-green-800 hover:bg-green-50",
+              )}
             >
               {st ? t.lead.stage[st] : t.home.allShort} <span className="tabular-nums opacity-70">{st ? (stages[st] ?? 0) : (counts.WON ?? 0)}</span>
             </Link>
           ))}
         </nav>
-      )}
+      </div>
       <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent/leads" params={sp} viewerRole={user.role} />
     </AppShell>
   );

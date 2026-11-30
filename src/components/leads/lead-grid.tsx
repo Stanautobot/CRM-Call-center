@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, useTransition, type MouseEvent } from "react";
+import { Fragment, useState, useTransition, type MouseEvent, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { LeadStatus } from "@prisma/client";
@@ -167,6 +167,10 @@ export function LeadGrid({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState<string | null>(initialOpen ?? null);
+  // gleiche Seite, neuer Link (z. B. nach „+ Neuer Lead“): Karte des angefragten Leads aufklappen
+  useEffect(() => {
+    if (initialOpen) setOpen(initialOpen);
+  }, [initialOpen]);
   const [dialog, setDialog] = useState<{ contactId: string; kind: MessageKind; invoiceId?: string } | null>(null);
   const [invoiceFor, setInvoiceFor] = useState<string | null>(null);
   const [, start] = useTransition();
@@ -190,7 +194,15 @@ export function LeadGrid({
   const iconBtn = "inline-flex h-8 w-7 items-center justify-center rounded-md hover:bg-slate-100 disabled:opacity-30";
   // „Bestellung“: Operator kann nur noch die Sendungsnummer schicken (Administrator darf alles)
   const isLocked = (r: LeadRow) => r.status === "WON" && !canConfirmPayment;
-  const statusLabels = { status: labels.home.status, callbackAt: labels.home.callbackAt, ok: labels.home.ok, confirmDnc: labels.home.confirmDnc, names: labels.leadStatus };
+  const statusLabels = {
+    status: labels.home.status,
+    callbackAt: labels.home.callbackAt,
+    ok: labels.home.ok,
+    confirmDnc: labels.home.confirmDnc,
+    changeTermin: labels.home.changeTermin,
+    groups: labels.home.statusGroups,
+    names: labels.leadStatus,
+  };
 
   return (
     <>

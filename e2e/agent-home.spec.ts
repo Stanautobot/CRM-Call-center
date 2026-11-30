@@ -59,7 +59,7 @@ test("50 je Seite, Blättern, Gesamtzahl; Suche nach E-Mail und Telefon; Filter;
   await page.getByTestId("prev-page").click();
   await expect(page.getByTestId("page-info")).toContainText("Seite 1");
 
-  const c = await db.contact.findFirstOrThrow({ where: { email: { not: null } }, include: { phones: true } });
+  const c = await db.contact.findFirstOrThrow({ where: { email: { not: null }, phones: { some: {} } }, include: { phones: true } });
   await page.getByPlaceholder("Name, Telefon oder E-Mail").fill(c.email!);
   await page.getByRole("button", { name: "Anwenden" }).click();
   await expect(rows(page)).toHaveCount(1);

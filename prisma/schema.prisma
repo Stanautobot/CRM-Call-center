@@ -61,9 +61,8 @@ enum ContactSource {
 enum LeadStatus {
   NEW
   NO_ANSWER
-  CALLBACK
+  CALLBACK // „Termin“: Rückruf-/Gesprächstermin mit Datum und Uhrzeit (einziger Termin-Status)
   INTERESTED
-  MEETING_SCHEDULED
   OFFER_SENT
   EMAIL_SENT
   INVOICE_SENT // „Rechnung gesendet“ — ersetzt „In Bearbeitung“; nach bestätigter Zahlung → WON

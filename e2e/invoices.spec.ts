@@ -131,19 +131,21 @@ test("Status „Bestellung“ steht zuletzt, ist grün und hat eine eigene Kache
   await page.goto("/agent/leads?status=NEW");
   const opOptions = await page.locator('[data-testid="lead-table"] > tr[data-lead]').first().getByTestId("lead-status").locator("option").allTextContents();
   expect(opOptions).not.toContain("Bestellung");
-  expect(opOptions.at(-1)).toBe("Rechnung gesendet");
+  expect(opOptions.at(-1)).toBe("Nicht anrufen"); // Gruppe „Ausgeschieden“ am Ende
+  expect(opOptions[opOptions.indexOf("Rechnung gesendet") + 1]).toBe("Kein Interesse");
   expect(opOptions).not.toContain("Gewonnen");
   await page.goto("/agent");
   const tile = page.getByTestId("lead-buckets").getByRole("link", { name: /Bestellung/ });
   await expect(tile).toHaveClass(/green/);
   await page.goto("/agent/leads");
-  const chips = page.getByTestId("status-filter").getByRole("link");
+  const chips = page.getByTestId("status-filter").locator("[data-status-filter]");
   await expect(chips.last()).toContainText("Bestellung");
   await expect(chips.last()).toHaveClass(/green/);
   // Reihenfolge = Ablauf: … → Angebot → Rechnung → Bestellung; alle Status in einer Zeile (1280 px)
   const order = await page.getByTestId("status-filter").locator("[data-status-filter]").evaluateAll((els) => els.map((e) => e.getAttribute("data-status-filter")));
-  expect(order.slice(-4)).toEqual(["EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"]);
-  expect(order).toHaveLength(12);
+  expect(order).toEqual(["NEW", "NO_ANSWER", "CALLBACK", "INTERESTED", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"]);
+  const closed = await page.getByTestId("closed-filter").locator("[data-status-filter]").evaluateAll((els) => els.map((e) => e.getAttribute("data-status-filter")));
+  expect(closed).toEqual(["NOT_INTERESTED", "WRONG_NUMBER", "DO_NOT_CALL"]);
   await page.setViewportSize({ width: 1280, height: 800 });
   const fit = await page.getByTestId("status-filter").evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, h: el.clientHeight }));
   expect(fit.sw).toBeLessThanOrEqual(fit.cw);
@@ -340,8 +342,8 @@ test("Administrator setzt „Bestellung“ von Hand → beim Operator gesperrt m
   await login(admin, "admin@demo.local");
   await admin.goto(`/agent/leads?q=${lead.customerNo}`);
   const aRow = admin.locator(`tr[data-lead="${lead.id}"]`);
-  const adminOptions = await aRow.getByTestId("lead-status").locator("option").allTextContents();
-  expect(adminOptions.at(-1)).toBe("Bestellung");
+  const adminOptions = await aRow.getByTestId("lead-status").locator("optgroup").first().locator("option").allTextContents();
+  expect(adminOptions.at(-1)).toBe("Bestellung"); // Verkaufszyklus endet mit „Bestellung“
   await aRow.getByTestId("lead-status").selectOption("WON");
   await expect.poll(async () => (await db.contact.findUniqueOrThrow({ where: { id: lead.id } })).orderStage).toBe("PAID");
 
