@@ -289,6 +289,11 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Status „Interessiert“ (INTERESTED) entfällt: Wer interessiert ist, bekommt ein Angebot oder eine Rechnung („Angebot gesendet“ / „Rechnung gesendet“).
   Bestehende Leads mit diesem Status wurden per Migration auf „Neue Leads“ gesetzt; in der Kundenhistorie steht dazu ein Eintrag (via migration).
 
+## Statusleiste in „Leads“ neu gestaltet (2026-11-30)
+
+- Verkaufszyklus als eine zusammenhängende Leiste über die volle Breite (Segmente statt einzelner Pillen), Pfeile zwischen den Schritten, Anzahl als kleines Badge; aktiver Status dunkel, „Bestellung“ grün.
+- Zweite Zeile zurückhaltend: „Ausgeschieden“ als Nebenfilter mit Punkt (Nicht anrufen = rot), rechts Bestellstand als grüne Segmentauswahl.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

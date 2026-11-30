@@ -23,26 +23,74 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
   const stage = filterFromParams(sp).stage;
   const total = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
 
-  const chip = (s: LeadStatus, muted = false) => (
-    <Link
-      key={s}
-      href={`/agent/leads?status=${s}`}
-      data-status-filter={s}
-      title={t.leadStatus[s]}
-      aria-current={status === s ? "page" : undefined}
+  /** Zahl als kleines Badge; aktiv = hell auf dunkel. */
+  const badge = (n: number, active: boolean, tone: "stone" | "green" = "stone") => (
+    <span
       className={cn(
-        "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1",
-        s === "WON"
-          ? status === s
-            ? "border-green-700 bg-green-600 font-semibold text-white"
-            : "border-green-500 bg-green-50 font-semibold text-green-800 hover:bg-green-100"
-          : status === s
-            ? "border-stone-900 bg-stone-900 text-white"
-            : cn(muted ? "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100" : "border-stone-300 bg-white hover:bg-stone-50", !counts[s] && "text-stone-400"),
+        "min-w-[1.25rem] rounded-md px-1 text-center text-[11px] font-medium tabular-nums",
+        active ? "bg-white/20 text-white" : tone === "green" ? "bg-green-100 text-green-800" : n ? "bg-stone-100 text-stone-600" : "bg-transparent text-stone-400",
       )}
     >
-      {t.leadStatusShort[s]} <span className="tabular-nums opacity-70">{counts[s] ?? 0}</span>
-    </Link>
+      {n}
+    </span>
+  );
+
+  /** Segment der Hauptleiste (Verkaufszyklus). */
+  const step = (s: LeadStatus | null) => {
+    const active = s ? status === s : !status;
+    const n = s ? (counts[s] ?? 0) : total;
+    const won = s === "WON";
+    return (
+      <Link
+        key={s ?? "all"}
+        href={s ? `/agent/leads?status=${s}` : "/agent/leads"}
+        data-status-filter={s ?? undefined}
+        title={s ? t.leadStatus[s] : undefined}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "inline-flex flex-auto shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 transition-colors",
+          won
+            ? active
+              ? "bg-green-600 font-semibold text-white shadow-sm"
+              : "font-semibold text-green-800 hover:bg-green-50"
+            : active
+              ? "bg-stone-900 font-medium text-white shadow-sm"
+              : cn("hover:bg-stone-100", n ? "text-stone-700" : "text-stone-400"),
+        )}
+      >
+        {s ? t.leadStatusShort[s] : t.home.allShort}
+        {badge(n, active, won ? "green" : "stone")}
+      </Link>
+    );
+  };
+
+  /** Nebenfilter (Ausgeschieden): zurückhaltend, mit grauem Punkt. */
+  const closedChip = (s: LeadStatus) => {
+    const active = status === s;
+    const n = counts[s] ?? 0;
+    return (
+      <Link
+        key={s}
+        href={`/agent/leads?status=${s}`}
+        data-status-filter={s}
+        title={t.leadStatus[s]}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 transition-colors",
+          active ? "bg-stone-800 text-white" : cn("hover:bg-stone-200/60", n ? "text-stone-600" : "text-stone-400"),
+        )}
+      >
+        <span aria-hidden="true" className={cn("h-1.5 w-1.5 rounded-full", active ? "bg-white/70" : s === "DO_NOT_CALL" ? "bg-red-400" : "bg-stone-400")} />
+        {t.leadStatusShort[s]}
+        <span className="tabular-nums opacity-60">{n}</span>
+      </Link>
+    );
+  };
+
+  const chevron = (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3 w-3 shrink-0 text-stone-300">
+      <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 
   return (
@@ -56,48 +104,46 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
         )}
         <NewLeadButton labels={t.newLead} />
       </div>
-      {/* Zeile 1: Verkaufszyklus in Reihenfolge (› = nächster Schritt), „Bestellung“ zuletzt */}
-      <nav className="mb-2 flex flex-nowrap items-center gap-1 overflow-x-auto pb-1 text-xs" aria-label={t.home.statusGroups.pipeline} data-testid="status-filter">
-        <Link
-          href="/agent/leads"
-          aria-current={!status ? "page" : undefined}
-          className={cn("mr-1 shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1", !status ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 bg-white hover:bg-stone-50")}
-        >
-          {t.home.allShort} <span className="tabular-nums opacity-70">{total}</span>
-        </Link>
+      {/* Zeile 1: Verkaufszyklus als zusammenhängende Leiste (Chevron = nächster Schritt), „Bestellung“ zuletzt */}
+      <nav
+        className="mb-2 flex w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-xl border border-stone-200 bg-white p-0.5 text-[13px] shadow-sm"
+        aria-label={t.home.statusGroups.pipeline}
+        data-testid="status-filter"
+      >
+        {step(null)}
+        <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-stone-200" />
         {LEAD_PIPELINE.map((s, i) => (
-          <span key={s} className="inline-flex shrink-0 items-center gap-1">
-            {i > 0 && (
-              <span aria-hidden="true" className="text-stone-300">
-                ›
-              </span>
-            )}
-            {chip(s)}
+          <span key={s} className="contents">
+            {i > 0 && chevron}
+            {step(s)}
           </span>
         ))}
       </nav>
-      {/* Zeile 2: links Ausgeschieden, rechts Versandstand der Bestellungen */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <nav className="flex flex-wrap items-center gap-1" aria-label={t.home.closedLabel} data-testid="closed-filter">
-          <span className="mr-1 text-stone-500">{t.home.closedLabel}:</span>
-          {LEAD_CLOSED.map((s) => chip(s, true))}
+      {/* Zeile 2: links Ausgeschieden (Nebenfilter), rechts Versandstand der Bestellungen (Segmente) */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1 text-xs">
+        <nav className="flex flex-wrap items-center gap-0.5" aria-label={t.home.closedLabel} data-testid="closed-filter">
+          <span className="mr-1.5 text-[11px] font-medium uppercase tracking-wide text-stone-400">{t.home.closedLabel}</span>
+          {LEAD_CLOSED.map(closedChip)}
         </nav>
-        <nav className="flex flex-wrap items-center gap-1" aria-label={t.leadStatus.WON} data-testid="stage-filter">
-          <span className="mr-1 text-stone-500">{t.leadStatus.WON}:</span>
-          {([null, "PAID", "SHIPPED", "DELIVERED"] as const).map((st) => (
-            <Link
-              key={st ?? "all"}
-              href={`/agent/leads?status=WON${st ? `&stage=${st}` : ""}`}
-              data-stage-filter={st ?? "all"}
-              aria-current={status === "WON" && stage === st ? "page" : undefined}
-              className={cn(
-                "rounded-full border px-2 py-0.5",
-                status === "WON" && stage === st ? "border-green-700 bg-green-600 text-white" : "border-green-300 bg-white text-green-800 hover:bg-green-50",
-              )}
-            >
-              {st ? t.lead.stage[st] : t.home.allShort} <span className="tabular-nums opacity-70">{st ? (stages[st] ?? 0) : (counts.WON ?? 0)}</span>
-            </Link>
-          ))}
+        <nav className="flex flex-wrap items-center gap-2" aria-label={t.leadStatus.WON} data-testid="stage-filter">
+          <span className="text-[11px] font-medium uppercase tracking-wide text-green-700/70">{t.leadStatus.WON}</span>
+          <span className="inline-flex items-center gap-0.5 rounded-lg bg-green-50 p-0.5 ring-1 ring-green-200">
+            {([null, "PAID", "SHIPPED", "DELIVERED"] as const).map((st) => {
+              const active = status === "WON" && stage === st;
+              return (
+                <Link
+                  key={st ?? "all"}
+                  href={`/agent/leads?status=WON${st ? `&stage=${st}` : ""}`}
+                  data-stage-filter={st ?? "all"}
+                  aria-current={active ? "page" : undefined}
+                  className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 transition-colors", active ? "bg-white font-medium text-green-900 shadow-sm ring-1 ring-green-200" : "text-green-800 hover:bg-white/60")}
+                >
+                  {st ? t.lead.stage[st] : t.home.allShort}
+                  <span className="tabular-nums opacity-60">{st ? (stages[st] ?? 0) : (counts.WON ?? 0)}</span>
+                </Link>
+              );
+            })}
+          </span>
         </nav>
       </div>
       <LeadTable t={t} locale={locale} data={data} showOwner={ctx.showOwner} base="/agent/leads" params={sp} viewerRole={user.role} />
