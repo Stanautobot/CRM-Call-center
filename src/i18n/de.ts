@@ -655,6 +655,7 @@ export const de = {
     search: "Name, Firma oder Nummer",
     allStatuses: "Alle Status",
     allShort: "Alle",
+    statusLabel: "Status",
     prev: "← Zurück",
     next: "Weiter →",
     pageOf: "Seite {page} von {pages}",

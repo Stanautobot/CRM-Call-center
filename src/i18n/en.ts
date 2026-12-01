@@ -657,6 +657,7 @@ export const en: Dictionary = {
     search: "Name, company or number",
     allStatuses: "All statuses",
     allShort: "All",
+    statusLabel: "Status",
     prev: "← Back",
     next: "Next →",
     pageOf: "Page {page} of {pages}",

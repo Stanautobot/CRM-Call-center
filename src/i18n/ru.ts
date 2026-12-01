@@ -657,6 +657,7 @@ export const ru: Dictionary = {
     search: "Имя, компания или номер",
     allStatuses: "Все статусы",
     allShort: "Все",
+    statusLabel: "Статус",
     prev: "← Назад",
     next: "Дальше →",
     pageOf: "Страница {page} из {pages}",

@@ -294,6 +294,11 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Verkaufszyklus als eine zusammenhängende Leiste über die volle Breite (Segmente statt einzelner Pillen), Pfeile zwischen den Schritten, Anzahl als kleines Badge; aktiver Status dunkel, „Bestellung“ grün.
 - Zweite Zeile zurückhaltend: „Ausgeschieden“ als Nebenfilter mit Punkt (Nicht anrufen = rot), rechts Bestellstand als grüne Segmentauswahl.
 
+## Statusfilter in „Leads“: links Auswahlliste, rechts „Bestellung“ (2026-12-01)
+
+- Links eine Auswahlliste „Status“: Alle, dann der Verkaufszyklus in Reihenfolge (Neu … Rechnung gesendet), darunter die Gruppe „Ausgeschieden“; jeweils mit Anzahl. Ersetzt die Segmentleiste vom 2026-11-30.
+- Rechts „Bestellung“ (grün, mit Anzahl) und daneben der Versandstand Bezahlt / Versandt / Zugestellt.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

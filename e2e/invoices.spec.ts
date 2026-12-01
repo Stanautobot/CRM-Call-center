@@ -138,18 +138,19 @@ test("Status „Bestellung“ steht zuletzt, ist grün und hat eine eigene Kache
   const tile = page.getByTestId("lead-buckets").getByRole("link", { name: /Bestellung/ });
   await expect(tile).toHaveClass(/green/);
   await page.goto("/agent/leads");
-  const chips = page.getByTestId("status-filter").locator("[data-status-filter]");
-  await expect(chips.last()).toContainText("Bestellung");
-  await expect(chips.last()).toHaveClass(/green/);
-  // Reihenfolge = Ablauf: … → Angebot → Rechnung → Bestellung; alle Status in einer Zeile (1280 px)
-  const order = await page.getByTestId("status-filter").locator("[data-status-filter]").evaluateAll((els) => els.map((e) => e.getAttribute("data-status-filter")));
-  expect(order).toEqual(["NEW", "NO_ANSWER", "CALLBACK", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"]);
-  const closed = await page.getByTestId("closed-filter").locator("[data-status-filter]").evaluateAll((els) => els.map((e) => e.getAttribute("data-status-filter")));
+  // Links Auswahlliste (Ablauf in Reihenfolge, darunter „Ausgeschieden“), rechts „Bestellung“ grün mit Versandstand
+  const won = page.getByTestId("won-filter");
+  await expect(won).toContainText("Bestellung");
+  await expect(won).toHaveClass(/green/);
+  const order = await page.getByTestId("status-filter").locator("optgroup:first-of-type option").evaluateAll((els) => els.map((e) => e.getAttribute("data-status-filter")));
+  expect(order).toEqual(["NEW", "NO_ANSWER", "CALLBACK", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT"]);
+  const closed = await page.getByTestId("closed-filter").locator("option").evaluateAll((els) => els.map((e) => e.getAttribute("data-status-filter")));
   expect(closed).toEqual(["NOT_INTERESTED", "WRONG_NUMBER", "DO_NOT_CALL"]);
-  await page.setViewportSize({ width: 1280, height: 800 });
-  const fit = await page.getByTestId("status-filter").evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, h: el.clientHeight }));
-  expect(fit.sw).toBeLessThanOrEqual(fit.cw);
-  expect(fit.h).toBeLessThan(40);
+  await page.getByTestId("status-filter").selectOption("OFFER_SENT");
+  await expect(page).toHaveURL(/status=OFFER_SENT/);
+  await won.click();
+  await expect(page).toHaveURL(/status=WON/);
+  await expect(page.getByTestId("status-filter")).toHaveValue("WON");
 });
 
 test("Kundenkarte: links A–C, rechts Angebot — Produkt wählen, „+“, Menge/Rabatt, Gesamtsumme; Tabelle zeigt +1; Rechnung mit allen Positionen", async ({ page }) => {
@@ -225,8 +226,8 @@ test("Verkaufszyklus in Leads: Angebot per E-Mail → „Angebot gesendet“ →
   const row = agent.locator(`tr[data-lead="${lead.id}"]`);
 
   // Status des Verkaufszyklus stehen immer in der Filterleiste (auch mit 0)
-  const chips = agent.getByTestId("status-filter");
-  for (const s of ["OFFER_SENT", "INVOICE_SENT", "WON"]) await expect(chips.locator(`[data-status-filter="${s}"]`)).toBeVisible();
+  for (const s of ["OFFER_SENT", "INVOICE_SENT"]) await expect(agent.getByTestId("status-filter").locator(`option[data-status-filter="${s}"]`)).toHaveCount(1);
+  await expect(agent.getByTestId("won-filter")).toBeVisible();
 
   // 1) Angebot per E-Mail aus der Karte → „Angebot gesendet“
   await row.getByTestId("lead-name").click();
@@ -266,7 +267,8 @@ test("Verkaufszyklus in Leads: Angebot per E-Mail → „Angebot gesendet“ →
   await admin.goto("/admin");
   await expect(admin.getByTestId("admin-payments-link")).toHaveCount(0); // keine separate Seite mehr
   await admin.goto("/agent/leads");
-  await admin.locator('[data-status-filter="INVOICE_SENT"]').click();
+  await admin.getByTestId("status-filter").selectOption("INVOICE_SENT");
+  await expect(admin).toHaveURL(/status=INVOICE_SENT/);
   const adminRow = admin.locator(`tr[data-lead="${lead.id}"]`);
   await expect(adminRow).toBeVisible();
   admin.once("dialog", (d) => {
