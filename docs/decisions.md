@@ -315,6 +315,11 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Abhilfe: Transaktionen à 25 Zeilen mit Zeitlimit 60 s; der Browser importiert in Teilen à 100 gültige Zeilen (mehrere Aufrufe, Reihum-Verteilung läuft weiter) und zeigt den Fortschritt; `maxDuration = 60` für die Seite. Bricht ein Teil ab, steht da, wie viele schon importiert sind; erneuter Import legt keine Duplikate an.
 - Vorschau startet sofort nach Auswahl der Datei; Serverfehler werden protokolliert (Vercel → Logs: „lead import failed“).
 
+## Import: Verwechslung mit „Anwenden“ behoben (2026-12-01)
+
+- Ursache beim Auftraggeber: Auf „New Leads for Operator“ wurde nach der Dateiauswahl „Anwenden/Применить“ gedrückt — das war der Knopf der Suche unter dem Import. Die Seite lud neu, die gewählte Datei war weg.
+- Jetzt: Suche heißt „Suchen“ (🔍), auch unter „Versand“. Import als Ablagefläche (Klick oder Drag & Drop) mit Schritten 1–4; Prüfung startet sofort nach der Auswahl, Dateiname bleibt sichtbar; danach nur noch „Importieren“.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

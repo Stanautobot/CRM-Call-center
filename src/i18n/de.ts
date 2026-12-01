@@ -464,6 +464,12 @@ export const de = {
     reasons: { NO_NAME: "ohne Namen", BAD_PRICE: "Preis ungültig", BAD_VAT: "USt. muss 0, 7 oder 19 sein", UNKNOWN_SUPPLIER: "unbekannter Lieferant", DUPLICATE_SKU: "Artikelnummer doppelt" },
   },
   pool: {
+    searchButton: "Suchen",
+    dropTitle: "Excel-Datei hierher ziehen oder klicken zum Auswählen",
+    dropHint: ".xlsx oder .csv, bis 4 MB — die Prüfung startet sofort",
+    chooseOther: "Andere Datei wählen",
+    steps: "1 · Datei wählen  →  2 · Prüfung ansehen  →  3 · Operatoren wählen  →  4 · Importieren",
+    recheck: "Erneut prüfen",
     intro: { operator: "Neue Leads aus Excel-Import, manuell oder Partnern. Nicht zugewiesene sehen die Operatoren noch nicht — auswählen und einem Operator zuweisen oder reihum verteilen.", email: "Neue Leads, die per E-Mail gekommen sind. Auswählen und Operatoren zuweisen.", website: "Neue Leads aus dem Formular der Webseite. Kommen automatisch über die Schnittstelle unten; auswählen und Operatoren zuweisen." },
     operators: "Operatoren",
     all: "alle",

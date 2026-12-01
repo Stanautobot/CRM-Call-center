@@ -131,6 +131,12 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [progress, setProgress] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const onFile = () => {
+    setFileName(fileRef.current?.files?.[0]?.name ?? null);
+    runPreview();
+  };
   const fd = (extra: Record<string, number> = {}) => {
     const f = new FormData();
     const file = fileRef.current?.files?.[0];
@@ -188,26 +194,51 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
           ⬇ {labels.template}
         </a>
       </p>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".xlsx,.csv,.txt"
-          aria-label={labels.file}
-          className="text-sm"
-          data-testid="import-file"
-          onChange={runPreview}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          disabled={pending}
-          data-testid="import-preview"
-          onClick={runPreview}
-        >
-          {labels.preview}
-        </Button>
-      </div>
+      <p className="mt-2 text-xs font-medium text-stone-600">{labels.steps}</p>
+      {/* Ablagefläche: Klick oder Drag & Drop; Prüfung startet sofort, kein weiterer Knopf nötig */}
+      <label
+        className={cn(
+          "mt-2 flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors",
+          dragOver ? "border-orange-400 bg-orange-50" : fileName ? "border-green-300 bg-green-50/50" : "border-stone-300 bg-stone-50 hover:border-orange-300 hover:bg-orange-50/40",
+        )}
+        data-testid="import-drop"
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          if (fileRef.current && e.dataTransfer.files.length) {
+            fileRef.current.files = e.dataTransfer.files;
+            onFile();
+          }
+        }}
+      >
+        <input ref={fileRef} type="file" accept=".xlsx,.csv,.txt" aria-label={labels.file} className="sr-only" data-testid="import-file" onChange={onFile} />
+        <span aria-hidden="true" className="text-2xl">
+          {fileName ? "📄" : "📥"}
+        </span>
+        {fileName ? (
+          <>
+            <span className="font-medium text-stone-800" data-testid="import-file-name">
+              {fileName}
+            </span>
+            <span className="text-xs text-orange-700 underline">{labels.chooseOther}</span>
+          </>
+        ) : (
+          <>
+            <span className="font-medium text-stone-800">{labels.dropTitle}</span>
+            <span className="text-xs text-stone-500">{labels.dropHint}</span>
+          </>
+        )}
+      </label>
+      {fileName && !pending && (
+        <button type="button" className="mt-1 text-xs text-stone-500 underline" data-testid="import-preview" onClick={runPreview}>
+          {labels.recheck}
+        </button>
+      )}
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-600">
           {error}

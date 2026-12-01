@@ -94,8 +94,8 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         <form className="ml-auto flex shrink-0 items-center gap-2">
           <input type="hidden" name="f" value={unassigned ? "unassigned" : "all"} />
           <Input name="q" defaultValue={sp.q ?? ""} placeholder={P.search} aria-label={P.search} className="w-64" />
-          <Button type="submit" variant="outline">
-            {t.adminInvoices.apply}
+          <Button type="submit" variant="outline" data-testid="pool-search">
+            🔍 {P.searchButton}
           </Button>
         </form>
       </div>

@@ -40,10 +40,11 @@ test("Excel-Import im Einheitsformat → Vorschau → auf zwei Operatoren vertei
   ]);
   // Altes Excel-Format: verständlicher Hinweis statt stiller Fehler
   await page.getByTestId("import-file").setInputFiles({ name: "alt.xls", mimeType: "application/vnd.ms-excel", buffer: Buffer.from("x") });
-  await page.getByTestId("import-preview").click();
   await expect(page.getByTestId("lead-import").getByRole("alert")).toContainText(".xlsx");
   await page.getByTestId("import-file").setInputFiles({ name: "neue-leads.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: file });
-  await page.getByTestId("import-preview").click();
+  // Prüfung startet sofort nach der Auswahl; Suche heißt „Suchen“ (nicht „Anwenden“), damit sie nicht mit dem Import verwechselt wird
+  await expect(page.getByTestId("import-file-name")).toHaveText("neue-leads.xlsx");
+  await expect(page.getByTestId("pool-search")).toHaveText(/Suchen/);
   await expect(page.getByTestId("import-summary")).toContainText("2 von 3 Zeilen gültig");
   await expect(page.getByTestId("import-summary")).toContainText("Geburtstag → Weitere Angaben");
   await expect(page.getByTestId("import-errors")).toContainText("Zeile 4");

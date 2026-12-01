@@ -466,6 +466,12 @@ export const en: Dictionary = {
     reasons: { NO_NAME: "no name", BAD_PRICE: "invalid price", BAD_VAT: "VAT must be 0, 7 or 19", UNKNOWN_SUPPLIER: "unknown supplier", DUPLICATE_SKU: "duplicate article no." },
   },
   pool: {
+    searchButton: "Search",
+    dropTitle: "Drop an Excel file here or click to choose",
+    dropHint: ".xlsx or .csv, up to 4 MB — checking starts right away",
+    chooseOther: "Choose another file",
+    steps: "1 · Choose file  →  2 · Review  →  3 · Pick operators  →  4 · Import",
+    recheck: "Check again",
     intro: { operator: "New leads from Excel import, created manually or from partners. Operators don't see unassigned ones yet — select and assign to an operator or distribute evenly.", email: "New leads that arrived by e-mail. Select and assign to operators.", website: "New leads from the website form. They arrive automatically via the interface below; select and assign to operators." },
     operators: "Operators",
     all: "all",

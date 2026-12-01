@@ -58,7 +58,7 @@ export default async function ShippingTab({ searchParams }: { searchParams: Prom
           <input type="hidden" name="stage" value={stage} />
           <Input name="q" defaultValue={sp.q ?? ""} placeholder={S.search} aria-label={S.search} className="w-64" />
           <Button type="submit" variant="outline">
-            {t.adminInvoices.apply}
+            🔍 {t.pool.searchButton}
           </Button>
         </form>
       </div>
