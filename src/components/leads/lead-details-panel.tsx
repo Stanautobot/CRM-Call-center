@@ -317,7 +317,16 @@ export function LeadDetailsPanel({
                       {labels.historyKind[h.kind]}
                     </td>
                     <td className="pr-3">{h.user ?? L.system}</td>
-                    <td className="text-stone-700">{detail(h)}</td>
+                    <td className="text-stone-700">
+                      {h.message ? (
+                        <details data-testid="history-message">
+                          <summary className="cursor-pointer">{detail(h)}</summary>
+                          <p className="mt-1 whitespace-pre-wrap rounded bg-stone-50 p-2 text-stone-800">{h.message}</p>
+                        </details>
+                      ) : (
+                        detail(h)
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -4,12 +4,12 @@ import { senderAllowed } from "@/messaging/smtp";
 
 const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 
-/** Absender für E-Mails eines Operators: eigenes Postfach (Name <adresse>), Antworten dorthin, Kopie dorthin. Sonst Firmenabsender. */
+/** Absender für E-Mails eines Operators: eigenes Postfach (Name <adresse>), Antworten dorthin; Kopie nur mit MAIL_COPY_TO_SENDER=1 (Text steht ohnehin in der Kundenhistorie). Sonst Firmenabsender. */
 export async function senderFor(userId: string) {
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, mailFrom: true } });
   if (!u?.mailFrom) return null;
   const from = `"${u.name.replace(/"/g, "")}" <${u.mailFrom}>`;
-  return { address: u.mailFrom, from, replyTo: u.mailFrom, bcc: process.env.MAIL_COPY_TO_SENDER === "0" ? undefined : u.mailFrom };
+  return { address: u.mailFrom, from, replyTo: u.mailFrom, bcc: process.env.MAIL_COPY_TO_SENDER === "1" ? u.mailFrom : undefined };
 }
 
 /** Firmenabsender (SMTP_FROM) als Adresse — zur Anzeige. */

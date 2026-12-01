@@ -172,7 +172,7 @@ test("E-Mail geht direkt aus dem CRM: „Senden“ → im Postfach angekommen, S
   // ohne Angebot → „E-Mail gesendet“ (mit Angebot → „Angebot gesendet“, siehe invoices.spec)
   const lead = await db.contact.findFirstOrThrow({ where: { ownerId: id, leadStatus: "NEW", email: { not: null }, offerItems: { none: {} }, consents: { some: { status: "GRANTED" } } } });
   const before = await bucket(page, "EMAIL_SENT");
-  // eigenes Postfach des Operators: Absender, Kopie an ihn
+  // eigenes Postfach des Operators: Absender und Antwortadresse
   await db.user.update({ where: { id }, data: { mailFrom: "jonas@e2e.local" } });
   await page.goto(`/agent/leads?q=${lead.customerNo}`);
   await row(page, lead.id).getByRole("button", { name: "E-Mail", exact: true }).click();
@@ -185,13 +185,18 @@ test("E-Mail geht direkt aus dem CRM: „Senden“ → im Postfach angekommen, S
   await expect(dlg.getByTestId("message-result")).toContainText("Versendet");
   const mail = receivedMails().find((m) => m.to.some((t) => t.includes(lead.email!)));
   expect(mail?.from).toContain("jonas@e2e.local");
-  expect(mail?.to.some((t) => t.includes("jonas@e2e.local"))).toBe(true); // Kopie (Bcc) ins eigene Postfach
+  expect(mail?.to.some((t) => t.includes("jonas@e2e.local"))).toBe(false); // keine Kopie ins Postfach (Standard)
   expect(mail?.data).toMatch(/Reply-To: jonas@e2e\.local/i);
   await db.user.update({ where: { id }, data: { mailFrom: null } });
   await dlg.getByRole("button", { name: "Schließen" }).first().click();
   await expect(row(page, lead.id).getByTestId("lead-status")).toHaveValue("EMAIL_SENT");
   expect(await bucket(page, "EMAIL_SENT")).toBe(before + 1);
   expect((await db.activity.findFirstOrThrow({ where: { contactId: lead.id, type: "EMAIL" } })).delivery).toBe("SENT");
+  // voller Text der gesendeten E-Mail in der Kundenhistorie aufklappbar (statt Kopie ins Postfach)
+  await page.goto(`/agent/leads?q=${lead.customerNo}&open=${lead.id}`);
+  const msg = page.getByTestId("lead-card").getByTestId("history-message").first();
+  await msg.locator("summary").click();
+  await expect(msg).toContainText("Guten Tag");
 });
 
 test("Mahnung (rot) mit Bestellung wird direkt gesendet und steht in der Historie", async ({ page }) => {

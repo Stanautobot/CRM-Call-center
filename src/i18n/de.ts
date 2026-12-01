@@ -587,7 +587,7 @@ export const de = {
   team: {
     mailboxes: {
       title: "Postfächer der Operatoren",
-      hint: "E-Mails aus dem CRM gehen mit der Adresse des Operators als Absender raus; Antworten der Kunden landen in seinem Postfach, eine Kopie jeder gesendeten E-Mail ebenfalls. Erlaubte Domains: {domains}. Leer = Firmenabsender {company}.",
+      hint: "E-Mails aus dem CRM gehen mit der Adresse des Operators als Absender raus; Antworten der Kunden landen in seinem Postfach. Gesendete E-Mails stehen in der Kundenhistorie (keine Kopie ins Postfach). Erlaubte Domains: {domains}. Leer = Firmenabsender {company}.",
       address: "E-Mail-Adresse",
       save: "Speichern",
       saved: "Gespeichert ✓",

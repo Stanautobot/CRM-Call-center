@@ -589,7 +589,7 @@ export const en: Dictionary = {
   team: {
     mailboxes: {
       title: "Operator mailboxes",
-      hint: "E-mails from the CRM are sent from the operator's address; customer replies land in their mailbox, as does a copy of every e-mail sent. Allowed domains: {domains}. Empty = company sender {company}.",
+      hint: "E-mails from the CRM are sent from the operator's address; customer replies land in their mailbox. Sent e-mails are in the customer history (no copy to the mailbox). Allowed domains: {domains}. Empty = company sender {company}.",
       address: "E-mail address",
       save: "Save",
       saved: "Saved ✓",

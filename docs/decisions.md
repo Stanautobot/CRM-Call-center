@@ -340,9 +340,10 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 
 ## Eigene Postfächer der Operatoren (2026-12-01)
 
-- E-Mails aus dem CRM gehen mit der Adresse des Operators als Absender raus (From „Name <adresse>“), Reply-To = seine Adresse, Bcc-Kopie an ihn (abschaltbar mit `MAIL_COPY_TO_SENDER=0`). In der Historie steht `from`.
+- E-Mails aus dem CRM gehen mit der Adresse des Operators als Absender raus (From „Name <adresse>“), Reply-To = seine Adresse, Bcc-Kopie an ihn nur mit `MAIL_COPY_TO_SENDER=1` — Standard aus (Wunsch des Auftraggebers: kein doppeltes Datenvolumen; Text steht in der Kundenhistorie). In der Historie steht `from`.
 - Versand weiterhin über **einen** SMTP-Zugang (Env-Variablen); keine Passwörter der Operatoren im CRM (Vorgabe: Secrets nur in `.env`). Der SMTP-Dienst muss mit allen Adressen der Domain senden dürfen (Transaktions-Dienst mit Domain-Bestätigung oder Relay); sonst fällt der Absender auf `SMTP_FROM` zurück, Antworten gehen trotzdem an den Operator.
 - Adresse je Operator trägt der Administrator auf dem Team-Dashboard ein (Arbeitsplatz-Reiter, nicht `/admin`). Nur eigene Domains (`MAIL_FROM_DOMAINS`, Standard: Domain von `SMTP_FROM`) — auch beim Versand geprüft.
+- Gesendete Nachrichten: voller Text in der Kundenhistorie aufklappbar (Betreff anklicken) — ersetzt die Kopie ins Postfach.
 - Anleitung für den Auftraggeber: `docs/email-postfaecher.ru.md`.
 
 ## Testzugang (offen)

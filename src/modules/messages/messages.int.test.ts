@@ -46,7 +46,16 @@ describe("Nachrichten: echter Versand, Übergabe, kein vorgetäuschter Erfolg (D
     setMessagingForTests({ EMAIL: smtpProvider({ SMTP_FROM: "Firma <crm@firma.de>" } as unknown as NodeJS.ProcessEnv, transport) });
     await prisma.user.update({ where: { id: agentId }, data: { mailFrom: "jonas@firma.de" } });
     expect((await sendMessage(agentId, { contactId, kind: "EMAIL", subject: "s", body: "b" })).ok).toBe(true);
-    expect(sent[0]).toMatchObject({ from: expect.stringContaining("<jonas@firma.de>"), replyTo: "jonas@firma.de", bcc: "jonas@firma.de", to: "anna@example.de" });
+    expect(sent[0]).toMatchObject({ from: expect.stringContaining("<jonas@firma.de>"), replyTo: "jonas@firma.de", to: "anna@example.de" });
+    expect(sent[0].bcc).toBeUndefined(); // Standard: keine Kopie (Text steht in der Kundenhistorie)
+    process.env.MAIL_COPY_TO_SENDER = "1";
+    try {
+      await sendMessage(agentId, { contactId, kind: "EMAIL", subject: "s", body: "b" });
+      expect(sent[1].bcc).toBe("jonas@firma.de");
+    } finally {
+      delete process.env.MAIL_COPY_TO_SENDER;
+    }
+    sent.length = 1;
     expect((await prisma.activity.findFirstOrThrow({ where: { type: "EMAIL" } })).data).toMatchObject({ from: "jonas@firma.de" });
 
     await prisma.user.update({ where: { id: agentId }, data: { mailFrom: "jonas@gmail.com" } }); // fremde Domain (z. B. von Hand in der DB)

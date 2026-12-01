@@ -8,6 +8,8 @@ export type HistoryItem = {
   kind: "CALL_STARTED" | "PAYMENT" | "SHIPMENT" | "TRACKING" | "OWNER_CHANGE" | "EMAIL" | "MAHNUNG" | "SMS" | "WHATSAPP" | "STATUS_CHANGE" | "COMMENT" | "PRODUCT_CHANGE" | "DISCOUNT_CHANGE" | "INVOICE";
   user: string | null;
   text: string | null; // Notiz, Betreff, Kommentar
+  /** voller Text gesendeter Nachrichten (E-Mail, SMS, WhatsApp, Rechnung, Mahnung, Sendungsnummer) — aufklappbar in der Historie */
+  message: string | null;
   data: Record<string, unknown>;
 };
 
@@ -35,6 +37,7 @@ export async function leadDetails(contactId: string, viewerId: string) {
       kind: a.type as HistoryItem["kind"],
       user: a.user?.name ?? null,
       text: a.subject ?? a.body,
+      message: a.subject && a.body ? a.body : null,
       data: { ...((a.data as object) ?? {}), delivery: a.delivery, provider: a.provider },
     })),
   ].sort((a, b) => b.at.localeCompare(a.at));
