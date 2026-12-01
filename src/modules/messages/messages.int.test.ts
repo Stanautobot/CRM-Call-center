@@ -70,6 +70,11 @@ describe("Nachrichten: echter Versand, Übergabe, kein vorgetäuschter Erfolg (D
     const r = await prepareHandoff(agentId, { contactId: noConsent.id, kind: "MAHNUNG", subject: m!.subject, body: m!.body, orderId: m!.orderId });
     expect(r.ok).toBe(true);
     expect((await prisma.activity.findFirstOrThrow({ where: { type: "MAHNUNG" } })).data).toMatchObject({ orderNumber: "B-7" });
+    expect((await prisma.activity.findFirstOrThrow({ where: { type: "MAHNUNG" } })).data).not.toHaveProperty("withoutConsent");
+    // Operator sendet E-Mail auf Kundenwunsch (Dialog ohne Häkchen): erlaubt, in der Historie vermerkt
+    const e = await prepareHandoff(agentId, { contactId: noConsent.id, kind: "EMAIL", subject: "Angebot", body: "y", confirmedWithoutConsent: true });
+    expect(e.ok).toBe(true);
+    expect((await prisma.activity.findFirstOrThrow({ where: { type: "EMAIL", contactId: noConsent.id } })).data).toMatchObject({ withoutConsent: true });
 
     await prisma.doNotCall.create({ data: { e164: "+493514000138" } });
     expect(await prepareHandoff(agentId, { contactId: noConsent.id, kind: "SMS", body: "x", confirmedWithoutConsent: true })).toEqual({ ok: false, error: "DO_NOT_CALL" });

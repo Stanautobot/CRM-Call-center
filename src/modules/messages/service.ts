@@ -186,6 +186,8 @@ async function record(
         to: targetFor(c, input.kind),
         ...(order ? { orderNumber: order.number, ...(isTracking(input.kind) ? { trackingNumber: order.trackingNumber, carrier: order.carrier, channel: channelOf(input.kind) } : {}) } : {}),
         ...(inv ? { invoiceNumber: inv.number, invoiceId: inv.id, action: "sent" } : {}),
+        // Nachweis: Werbe-Nachricht ohne gespeicherte Einwilligung (vom Operator auf Kundenwunsch gesendet)
+        ...(!transactional(input.kind) && !marketingCallAllowed(c) ? { withoutConsent: true } : {}),
         ...(extra as object),
       },
       createdAt: now,

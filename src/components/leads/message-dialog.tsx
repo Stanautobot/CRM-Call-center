@@ -45,7 +45,6 @@ export function MessageDialog({
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [orderId, setOrderId] = useState<string | null>(null);
-  const [consent, setConsent] = useState(false);
   const [pending, start] = useTransition();
   const [handoffId, setHandoffId] = useState<string | null>(null);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -73,7 +72,7 @@ export function MessageDialog({
   const hasSubject = kind === "EMAIL" || kind === "MAHNUNG" || kind === "RECHNUNG" || kind === "TRACKING";
   // E-Mail geht nur direkt aus dem CRM (Postfach des Operators) — keine Übergabe an ein E-Mail-Programm
   const isEmail = hasSubject;
-  const input = () => ({ contactId, kind, subject: hasSubject ? subject : null, body, orderId, invoiceId: invoiceId ?? null, confirmedWithoutConsent: consent });
+  const input = () => ({ contactId, kind, subject: hasSubject ? subject : null, body, orderId, invoiceId: invoiceId ?? null, confirmedWithoutConsent: true }); // Versand durch den Operator = auf Wunsch des Kunden; ohne Einwilligung wird das in der Historie vermerkt
 
   function send() {
     start(async () => {
@@ -154,12 +153,6 @@ export function MessageDialog({
               <Label htmlFor="msg-body">{labels.message}</Label>
               <textarea id="msg-body" value={body} onChange={(e) => setBody(e.target.value)} rows={8} className="w-full rounded-md border border-stone-300 p-2" />
             </div>
-            {draft.needsConsentConfirm && (
-              <label className="flex items-start gap-2 text-xs">
-                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5" />
-                {labels.consent}
-              </label>
-            )}
             {!handoffId && !result?.ok && (
               <div className="flex flex-wrap gap-2">
                 {draft.configured || isEmail ? (

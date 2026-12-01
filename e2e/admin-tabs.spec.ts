@@ -56,7 +56,7 @@ test("Excel-Import im Einheitsformat → Vorschau → auf zwei Operatoren vertei
   const d = await dl;
   expect(d.suggestedFilename()).toBe("neue-leads-fehler.xlsx");
   const ewb = new ExcelJS.Workbook();
-  await ewb.xlsx.load(await readFile((await d.path())!));
+  await ewb.xlsx.load((await readFile((await d.path())!)) as unknown as ArrayBuffer);
   const ews = ewb.worksheets[0];
   expect(ews.getRow(1).getCell(1).value).toBe("Vorname");
   expect(String(ews.getRow(1).getCell(18).value)).toBe("Fehler");

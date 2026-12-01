@@ -332,6 +332,12 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Auftraggeber: alle Kunden in seinen Dateien haben in Werbeanrufe eingewilligt. Häkchen beim Import: „Alle Kunden in dieser Datei haben eingewilligt (Nachweis liegt uns vor)“ (standardmäßig aus, bewusste Bestätigung). Speichert je Kunde ohne eigene Angabe eine Einwilligung CALLS: Quelle „Import: <Datei> (Sammelbestätigung)“, Datum = Einwilligungsdatum der Zeile oder Importtag, Nachweis „Bestätigt durch <Administrator> am <Datum>“. Ausgenommen: Widerruf oder „Nicht anrufen“. Danach erscheint die UWG-§7-Rückfrage beim Anrufen für diese Kunden nicht mehr.
 - Die Rückfrage selbst bleibt für Kunden ohne Einwilligung bestehen (UWG §7: Werbeanruf nur mit vorheriger ausdrücklicher Einwilligung; Nachweispflicht beim Unternehmen).
 
+## Nachrichten: Häkchen „Keine Werbe-Einwilligung …“ entfernt (2026-12-01)
+
+- Auf Wunsch des Auftraggebers: im Dialog E-Mail/SMS/WhatsApp kein Häkchen mehr. Der Operator sendet nach dem Gespräch auf Wunsch des Kunden (Angebot „wie besprochen“).
+- Ohne gespeicherte Werbe-Einwilligung wird das in der Kundenhistorie vermerkt (`withoutConsent: true` am Eintrag) — Nachweis, falls nachgefragt wird.
+- Unverändert: Sperrliste „Nicht anrufen“ blockiert SMS/WhatsApp; Rückfrage beim Anrufen ohne Einwilligung bleibt (UWG §7). Mit der Sammelbestätigung beim Import entfällt beides für eingewilligte Kunden.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.
