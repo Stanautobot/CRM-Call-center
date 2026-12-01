@@ -587,6 +587,15 @@ export const en: Dictionary = {
     filter: { open: "Open", paid: "Paid", all: "All" },
   },
   team: {
+    mailboxes: {
+      title: "Operator mailboxes",
+      hint: "E-mails from the CRM are sent from the operator's address; customer replies land in their mailbox, as does a copy of every e-mail sent. Allowed domains: {domains}. Empty = company sender {company}.",
+      address: "E-mail address",
+      save: "Save",
+      saved: "Saved ✓",
+      companyFallback: "empty = company",
+      errors: { INVALID: "Invalid e-mail address.", DOMAIN: "Only addresses of your own domain(s) are allowed." },
+    },
     title: "Team: operators' work",
     perOperator: "Per operator",
     operator: "Operator",
@@ -825,6 +834,7 @@ export const en: Dictionary = {
   dialog: {
     title: { RECHNUNG: "Send invoice by email", EMAIL: "Send email", MAHNUNG: "Send payment reminder", SMS: "Send SMS", WHATSAPP: "WhatsApp message", TRACKING: "Tracking number by e-mail", TRACKING_SMS: "Tracking number by SMS", TRACKING_WHATSAPP: "Tracking number via WhatsApp" },
     to: "To",
+    from: "From",
     subject: "Subject",
     message: "Message",
     order: "Order",

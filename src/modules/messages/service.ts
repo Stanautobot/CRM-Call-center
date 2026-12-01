@@ -1,5 +1,6 @@
 import type { Locale, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { senderFor } from "./sender";
 import { audit } from "@/lib/audit";
 import { CARRIER_TRACKING_URL, MESSAGE_TEMPLATES, TRACKING_KINDS, type MessageKind } from "@/config/messages";
 import { getMessaging } from "@/messaging";
@@ -225,11 +226,14 @@ export async function sendMessage(userId: string, input: SendInput): Promise<{ o
   if (err) return { ok: false, error: err };
   const provider = getMessaging(channelOf(input.kind));
   if (!provider.isConfigured()) return { ok: false, error: "NOT_CONFIGURED" };
-  const res = await provider.send({ to: targetFor(c, input.kind)!, subject: input.subject ?? undefined, body: input.body });
+  // E-Mail aus dem Postfach des Operators (Absender, Antwortadresse, Kopie an ihn); ohne eigenes Postfach: Firmenabsender
+  const sender = channelOf(input.kind) === "EMAIL" ? await senderFor(userId) : null;
+  const res = await provider.send({ to: targetFor(c, input.kind)!, subject: input.subject ?? undefined, body: input.body, from: sender?.from, replyTo: sender?.replyTo, bcc: sender?.bcc });
   const now = input.now ?? new Date();
   const a = await prisma.$transaction(async (tx) => {
     const delivered = provider.simulated ? "SIMULATED" : "SENT";
-    const act = await record(tx, userId, c, { ...input, now }, res.ok ? delivered : "FAILED", provider.id, res.ok ? { externalId: res.externalId ?? null } : { error: res.error });
+    const fromInfo = sender ? { from: sender.address } : {};
+    const act = await record(tx, userId, c, { ...input, now }, res.ok ? delivered : "FAILED", provider.id, res.ok ? { externalId: res.externalId ?? null, ...fromInfo } : { error: res.error, ...fromInfo });
     if (res.ok) await afterDelivered(tx, userId, c, input.kind, now, input.invoiceId);
     return act;
   });

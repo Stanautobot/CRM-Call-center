@@ -122,6 +122,12 @@ export function MessageDialog({
                 ⚠ {isEmail ? labels.emailNotConfigured : labels.notConfigured.replace("{channel}", CHANNEL_NAME[kind])}
               </p>
             )}
+            {isEmail && draft.from && (
+              <p data-testid="msg-from">
+                <span className="text-stone-500">{labels.from}: </span>
+                <span className="font-mono">{draft.from}</span>
+              </p>
+            )}
             <p>
               <span className="text-stone-500">{labels.to}: </span>
               <span className="font-mono">{draft.to ?? "—"}</span>

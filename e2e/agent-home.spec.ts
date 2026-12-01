@@ -172,15 +172,22 @@ test("E-Mail geht direkt aus dem CRM: „Senden“ → im Postfach angekommen, S
   // ohne Angebot → „E-Mail gesendet“ (mit Angebot → „Angebot gesendet“, siehe invoices.spec)
   const lead = await db.contact.findFirstOrThrow({ where: { ownerId: id, leadStatus: "NEW", email: { not: null }, offerItems: { none: {} }, consents: { some: { status: "GRANTED" } } } });
   const before = await bucket(page, "EMAIL_SENT");
+  // eigenes Postfach des Operators: Absender, Kopie an ihn
+  await db.user.update({ where: { id }, data: { mailFrom: "jonas@e2e.local" } });
   await page.goto(`/agent/leads?q=${lead.customerNo}`);
   await row(page, lead.id).getByRole("button", { name: "E-Mail", exact: true }).click();
   const dlg = page.getByTestId("message-dialog");
   await expect(dlg.getByLabel("Nachricht")).toHaveValue(/Guten Tag/);
+  await expect(dlg.getByTestId("msg-from")).toContainText("jonas@e2e.local");
   await expect(dlg.getByRole("button", { name: /E-Mail-Programm/ })).toHaveCount(0);
   await expect(dlg.getByTestId("not-configured")).toHaveCount(0);
   await dlg.getByTestId("message-send").click();
   await expect(dlg.getByTestId("message-result")).toContainText("Versendet");
-  expect(receivedMails().some((m) => m.to.some((t) => t.includes(lead.email!)))).toBe(true);
+  const mail = receivedMails().find((m) => m.to.some((t) => t.includes(lead.email!)));
+  expect(mail?.from).toContain("jonas@e2e.local");
+  expect(mail?.to.some((t) => t.includes("jonas@e2e.local"))).toBe(true); // Kopie (Bcc) ins eigene Postfach
+  expect(mail?.data).toMatch(/Reply-To: jonas@e2e\.local/i);
+  await db.user.update({ where: { id }, data: { mailFrom: null } });
   await dlg.getByRole("button", { name: "Schließen" }).first().click();
   await expect(row(page, lead.id).getByTestId("lead-status")).toHaveValue("EMAIL_SENT");
   expect(await bucket(page, "EMAIL_SENT")).toBe(before + 1);

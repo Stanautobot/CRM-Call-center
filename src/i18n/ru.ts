@@ -587,6 +587,15 @@ export const ru: Dictionary = {
     filter: { open: "Неоплаченные", paid: "Оплаченные", all: "Все" },
   },
   team: {
+    mailboxes: {
+      title: "Почтовые ящики операторов",
+      hint: "Письма из CRM уходят с адреса оператора; ответы клиентов приходят в его ящик, туда же — копия каждого отправленного письма. Разрешённые домены: {domains}. Пусто = общий адрес фирмы {company}.",
+      address: "Адрес e-mail",
+      save: "Сохранить",
+      saved: "Сохранено ✓",
+      companyFallback: "пусто = фирма",
+      errors: { INVALID: "Неверный адрес e-mail.", DOMAIN: "Разрешены только адреса своего домена." },
+    },
     title: "Команда: работа операторов",
     perOperator: "По операторам",
     operator: "Оператор",
@@ -825,6 +834,7 @@ export const ru: Dictionary = {
   dialog: {
     title: { RECHNUNG: "Отправить счёт по e-mail", EMAIL: "Отправить e-mail", MAHNUNG: "Отправить Mahnung", SMS: "Отправить SMS", WHATSAPP: "Сообщение WhatsApp", TRACKING: "Трек-номер по e-mail", TRACKING_SMS: "Трек-номер по SMS", TRACKING_WHATSAPP: "Трек-номер в WhatsApp" },
     to: "Кому",
+    from: "От",
     subject: "Тема",
     message: "Сообщение",
     order: "Заказ",

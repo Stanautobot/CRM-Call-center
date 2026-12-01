@@ -28,6 +28,21 @@ test("Admin-Reiter: New Leads for Operator, New Leads Email, Leads from WS, Prod
   expect((await page.request.post("/api/leads/import", { multipart: { mode: "preview" } })).status()).toBe(403);
 });
 
+test("Postfächer: Administrator trägt Absenderadresse je Operator ein (nur eigene Domain)", async ({ page }) => {
+  await login(page, "admin@demo.local");
+  const box = page.getByTestId("mailboxes");
+  await expect(box).toContainText("e2e.local");
+  const rowL = box.locator('[data-mailbox="Laura Schmidt"]');
+  await rowL.getByRole("textbox").fill("laura@gmail.com");
+  await rowL.getByRole("button", { name: "Speichern" }).click();
+  await expect(rowL.getByRole("status")).toContainText("eigenen Domain");
+  await rowL.getByRole("textbox").fill("laura@e2e.local");
+  await rowL.getByRole("button", { name: "Speichern" }).click();
+  await expect(rowL.getByRole("status")).toContainText("Gespeichert");
+  expect((await db.user.findUniqueOrThrow({ where: { email: "agent5@demo.local" } })).mailFrom).toBe("laura@e2e.local");
+  await db.user.update({ where: { email: "agent5@demo.local" }, data: { mailFrom: null } });
+});
+
 test("Excel-Import im Einheitsformat → Vorschau → auf zwei Operatoren verteilen → beim Operator sichtbar", async ({ page }) => {
   await login(page, "admin@demo.local");
   await page.getByRole("link", { name: "New Leads for Operator", exact: true }).click();

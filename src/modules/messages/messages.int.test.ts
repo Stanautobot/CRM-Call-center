@@ -6,6 +6,7 @@ import { setMessagingForTests } from "@/messaging";
 import { smtpProvider } from "@/messaging/smtp";
 import { confirmHandoff, draftMessage, prepareHandoff, sendMessage } from "./service";
 import { addOfferItem } from "@/modules/leads/offer-items";
+import { setMailFrom } from "./sender";
 
 describe("Nachrichten: echter Versand, Übergabe, kein vorgetäuschter Erfolg (DB)", () => {
   let agentId: string;
@@ -37,6 +38,34 @@ describe("Nachrichten: echter Versand, Übergabe, kein vorgetäuschter Erfolg (D
     const acts = await prisma.activity.findMany({ where: { contactId }, orderBy: { createdAt: "asc" } });
     expect(acts.map((a) => [a.type, a.delivery])).toEqual([["EMAIL", "SENT"], ["STATUS_CHANGE", null]]);
     expect(await prisma.contact.findUniqueOrThrow({ where: { id: contactId } })).toMatchObject({ leadStatus: "EMAIL_SENT" });
+  });
+
+  it("Eigenes Postfach des Operators: Absender, Antwortadresse und Kopie an ihn; fremde Domain wird nicht verwendet", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const transport = { sendMail: async (m: Record<string, unknown>) => (sent.push(m), { messageId: "x" }) } as unknown as nodemailer.Transporter;
+    setMessagingForTests({ EMAIL: smtpProvider({ SMTP_FROM: "Firma <crm@firma.de>" } as unknown as NodeJS.ProcessEnv, transport) });
+    await prisma.user.update({ where: { id: agentId }, data: { mailFrom: "jonas@firma.de" } });
+    expect((await sendMessage(agentId, { contactId, kind: "EMAIL", subject: "s", body: "b" })).ok).toBe(true);
+    expect(sent[0]).toMatchObject({ from: expect.stringContaining("<jonas@firma.de>"), replyTo: "jonas@firma.de", bcc: "jonas@firma.de", to: "anna@example.de" });
+    expect((await prisma.activity.findFirstOrThrow({ where: { type: "EMAIL" } })).data).toMatchObject({ from: "jonas@firma.de" });
+
+    await prisma.user.update({ where: { id: agentId }, data: { mailFrom: "jonas@gmail.com" } }); // fremde Domain (z. B. von Hand in der DB)
+    await sendMessage(agentId, { contactId, kind: "EMAIL", subject: "s", body: "b" });
+    expect(sent[1].from).toBe("Firma <crm@firma.de>");
+  });
+
+  it("Administrator setzt Postfach nur mit eigener Domain", async () => {
+    process.env.MAIL_FROM_DOMAINS = "firma.de";
+    try {
+      expect(await setMailFrom(agentId, agentId, "jonas@gmail.com")).toEqual({ ok: false, error: "DOMAIN" });
+      expect(await setMailFrom(agentId, agentId, "kein-mail")).toEqual({ ok: false, error: "INVALID" });
+      expect(await setMailFrom(agentId, agentId, " Jonas@Firma.de ")).toEqual({ ok: true });
+      expect((await prisma.user.findUniqueOrThrow({ where: { id: agentId } })).mailFrom).toBe("jonas@firma.de");
+      expect(await setMailFrom(agentId, agentId, "")).toEqual({ ok: true });
+      expect((await prisma.user.findUniqueOrThrow({ where: { id: agentId } })).mailFrom).toBeNull();
+    } finally {
+      delete process.env.MAIL_FROM_DOMAINS;
+    }
   });
 
   it("SMTP-Fehler → FAILED in der Historie, Status bleibt", async () => {

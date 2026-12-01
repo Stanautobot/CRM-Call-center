@@ -338,6 +338,13 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Ohne gespeicherte Werbe-Einwilligung wird das in der Kundenhistorie vermerkt (`withoutConsent: true` am Eintrag) — Nachweis, falls nachgefragt wird.
 - Unverändert: Sperrliste „Nicht anrufen“ blockiert SMS/WhatsApp; Rückfrage beim Anrufen ohne Einwilligung bleibt (UWG §7). Mit der Sammelbestätigung beim Import entfällt beides für eingewilligte Kunden.
 
+## Eigene Postfächer der Operatoren (2026-12-01)
+
+- E-Mails aus dem CRM gehen mit der Adresse des Operators als Absender raus (From „Name <adresse>“), Reply-To = seine Adresse, Bcc-Kopie an ihn (abschaltbar mit `MAIL_COPY_TO_SENDER=0`). In der Historie steht `from`.
+- Versand weiterhin über **einen** SMTP-Zugang (Env-Variablen); keine Passwörter der Operatoren im CRM (Vorgabe: Secrets nur in `.env`). Der SMTP-Dienst muss mit allen Adressen der Domain senden dürfen (Transaktions-Dienst mit Domain-Bestätigung oder Relay); sonst fällt der Absender auf `SMTP_FROM` zurück, Antworten gehen trotzdem an den Operator.
+- Adresse je Operator trägt der Administrator auf dem Team-Dashboard ein (Arbeitsplatz-Reiter, nicht `/admin`). Nur eigene Domains (`MAIL_FROM_DOMAINS`, Standard: Domain von `SMTP_FROM`) — auch beim Versand geprüft.
+- Anleitung für den Auftraggeber: `docs/email-postfaecher.ru.md`.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

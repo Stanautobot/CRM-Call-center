@@ -9,6 +9,12 @@ export type OutgoingMessage = {
   to: string; // E-Mail-Adresse oder E.164-Nummer
   subject?: string;
   body: string;
+  /** Absender, z. B. "Anna Becker <anna@firma.de>" (Postfach des Operators); leer = Firmenabsender */
+  from?: string;
+  /** Antworten des Kunden gehen hierhin */
+  replyTo?: string;
+  /** Kopie (z. B. an das Postfach des Operators, damit er seine gesendeten E-Mails dort sieht) */
+  bcc?: string;
 };
 
 export type SendResult = { ok: true; externalId?: string } | { ok: false; error: string };

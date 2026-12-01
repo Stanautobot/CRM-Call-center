@@ -229,6 +229,8 @@ model User {
   dialFormat   DialNumberFormat @default(E164)
   sipDomain    String? // optional: sip:NUMMER@sipDomain (Server aus dem Zoiper-Konto)
   copyOnDial   Boolean          @default(true) // Nummer beim Anrufen zusätzlich in die Zwischenablage
+  /// eigenes Postfach des Operators: Absender und Antwortadresse seiner E-Mails aus dem CRM (Passwort NIE hier, nur SMTP-Zugang in .env)
+  mailFrom     String?
   active       Boolean          @default(true)
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt

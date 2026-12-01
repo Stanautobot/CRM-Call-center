@@ -14,6 +14,7 @@ import { TRACKING_KINDS } from "@/config/messages";
 import { addOfferItem, offerSummary, removeOfferItem, updateOfferItem } from "./offer-items";
 import { confirmHandoff, draftMessage, prepareHandoff, sendMessage } from "@/modules/messages/service";
 import { createInvoice, invoiceDraft } from "@/modules/invoices/service";
+import { companySender, senderFor } from "@/modules/messages/sender";
 
 async function me() {
   const s = await auth();
@@ -77,7 +78,9 @@ export async function leadDetailsAction(contactId: string) {
 
 export async function draftMessageAction(contactId: string, k: string, orderId?: string | null, invoiceId?: string | null) {
   const u = await me();
-  return draftMessage(id.parse(contactId), kind.parse(k), u.name ?? "", orderId ?? null, invoiceId ?? null);
+  const d = await draftMessage(id.parse(contactId), kind.parse(k), u.name ?? "", orderId ?? null, invoiceId ?? null);
+  // Absender zur Anzeige: eigenes Postfach des Operators, sonst Firmenabsender
+  return d && { ...d, from: (await senderFor(u.id!))?.from ?? companySender() };
 }
 
 const msg = z.object({

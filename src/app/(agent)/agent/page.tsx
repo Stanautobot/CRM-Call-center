@@ -10,6 +10,8 @@ import { agentContext } from "@/modules/leads/agent-context";
 import { agentStats } from "@/modules/leads/agent-stats";
 import { teamStats } from "@/modules/leads/team-stats";
 import { TeamDashboard } from "@/components/leads/team-dashboard";
+import { MailboxSettings } from "@/components/leads/mailbox-settings";
+import { companySender, listMailboxes } from "@/modules/messages/sender";
 import { resolvePeriod } from "@/modules/reports/period";
 import { contactName } from "@/modules/contacts/search";
 import { cn } from "@/lib/cn";
@@ -31,6 +33,14 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
       <AppShell user={user} forbidden={sp.forbidden === "1"}>
         <AgentHeader t={t} role={user.role} name={ctx.me.name} status={ctx.me.status} active="home" />
         <TeamDashboard t={t} locale={locale} periodKey={period.key} team={team} />
+        {user.role === "ADMIN" && (
+          <MailboxSettings
+            rows={await listMailboxes()}
+            labels={t.team.mailboxes}
+            company={companySender()}
+            domains={process.env.MAIL_FROM_DOMAINS || (process.env.SMTP_FROM ?? "").match(/@([^>\s]+)/)?.[1] || null}
+          />
+        )}
       </AppShell>
     );
   }

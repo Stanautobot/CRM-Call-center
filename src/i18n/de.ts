@@ -585,6 +585,15 @@ export const de = {
     filter: { open: "Offen", paid: "Bezahlt", all: "Alle" },
   },
   team: {
+    mailboxes: {
+      title: "Postfächer der Operatoren",
+      hint: "E-Mails aus dem CRM gehen mit der Adresse des Operators als Absender raus; Antworten der Kunden landen in seinem Postfach, eine Kopie jeder gesendeten E-Mail ebenfalls. Erlaubte Domains: {domains}. Leer = Firmenabsender {company}.",
+      address: "E-Mail-Adresse",
+      save: "Speichern",
+      saved: "Gespeichert ✓",
+      companyFallback: "leer = Firma",
+      errors: { INVALID: "Ungültige E-Mail-Adresse.", DOMAIN: "Nur Adressen der eigenen Domain(s) erlaubt." },
+    },
     title: "Team: Arbeit der Operatoren",
     perOperator: "Je Operator",
     operator: "Operator",
@@ -823,6 +832,7 @@ export const de = {
   dialog: {
     title: { RECHNUNG: "Rechnung per E-Mail senden", EMAIL: "E-Mail senden", MAHNUNG: "Mahnung senden", SMS: "SMS senden", WHATSAPP: "WhatsApp-Nachricht", TRACKING: "Sendungsnummer per E-Mail", TRACKING_SMS: "Sendungsnummer per SMS", TRACKING_WHATSAPP: "Sendungsnummer per WhatsApp" },
     to: "An",
+    from: "Von",
     subject: "Betreff",
     message: "Nachricht",
     order: "Bestellung",
