@@ -42,8 +42,8 @@ const KIND_ICON: Record<HistoryItem["kind"], string> = {
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   return (
     <div className="grid grid-cols-[7rem_1fr] gap-2 py-0.5">
-      <dt className="text-stone-500">{label}</dt>
-      <dd className="break-words">{value || "—"}</dd>
+      <dt className="break-words text-stone-500">{label}</dt>
+      <dd className="whitespace-pre-wrap break-words">{value || "—"}</dd>
     </div>
   );
 }
@@ -145,6 +145,7 @@ export function LeadDetailsPanel({
             <Field label={L.customerNo} value={`#${d.personal.customerNo}`} />
             {d.personal.regularSince && <Field label={L.regularSince} value={`★ ${day.format(new Date(d.personal.regularSince))}`} />}
             <Field label={L.name} value={[d.personal.firstName, d.personal.lastName].filter(Boolean).join(" ")} />
+            {d.personal.company && <Field label={L.company} value={d.personal.company} />}
             <Field label={L.street} value={d.personal.street} />
             <Field label={L.zip} value={d.personal.zip} />
             <Field label={L.city} value={d.personal.city} />
@@ -168,6 +169,18 @@ export function LeadDetailsPanel({
             />
           </dl>
         </section>
+        {(d.fileData.extra.length > 0 || d.fileData.notes) && (
+          <section className="rounded-md border border-stone-200 bg-white p-3" data-testid="card-file-data">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">{L.fileData}</h3>
+            <dl>
+              {d.fileData.extra.map((e, i) => (
+                <Field key={i} label={e.label} value={e.value} />
+              ))}
+              {d.fileData.notes && <Field label={L.fileNote} value={d.fileData.notes} />}
+              {d.fileData.sourceRef && <Field label={L.fileSource} value={d.fileData.sourceRef} />}
+            </dl>
+          </section>
+        )}
         <section className="rounded-md border border-stone-200 bg-white p-3" data-testid="card-comment">
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">✎ {L.comment}</h3>
           {d.comment ? (

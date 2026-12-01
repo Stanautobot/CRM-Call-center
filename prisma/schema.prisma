@@ -318,6 +318,8 @@ model Contact {
   leadCommentById String?
   leadCommentBy   User?         @relation("LeadCommentBy", fields: [leadCommentById], references: [id])
   customerNo      Int           @unique @default(autoincrement()) // 5-stellige Kundennummer (ab 10001)
+  /// Weitere Spalten aus der Importdatei, die keinem Feld entsprechen: [{ label, value, file, at }] — in der Kundenkarte angezeigt
+  importData      Json?
 
   phones          Phone[]
   consents        Consent[]

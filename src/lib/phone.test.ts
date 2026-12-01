@@ -23,4 +23,13 @@ describe("formatPhone", () => {
   it("formatiert international", () => {
     expect(formatPhone("+493511234567")).toBe("+49 351 1234567");
   });
+
+  it("Excel-Zahlen ohne „+“ und in wissenschaftlicher Schreibweise", () => {
+    expect(normalizePhone("491701234567")).toBe("+491701234567");
+    expect(normalizePhone("4915112345678")).toBe("+4915112345678");
+    expect(normalizePhone("4,91701234567E+11")).toBe("+491701234567");
+    expect(normalizePhone("79161234567")).toBe("+79161234567");
+    expect(normalizePhone("1701234567")).toBe("+491701234567"); // führende 0 von Excel abgeschnitten
+    expect(normalizePhone("03511234567")).toBe("+493511234567");
+  });
 });

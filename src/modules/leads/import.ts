@@ -33,11 +33,12 @@ export function validateSheet(sheet: Sheet, mapping: Mapping) {
   const seen = new Map<string, number>();
   sheet.rows.forEach((cells, i) => {
     const rowNumber = i + 2;
-    const r = toLead(cells, mapping, rowNumber);
+    const r = toLead(cells, mapping, rowNumber, sheet.headers);
     if ("error" in r) return errors.push(r.error);
-    const dup = r.lead.phones.find((p) => seen.has(p.e164));
-    if (dup) return errors.push({ row: rowNumber, reason: "DUPLICATE_IN_FILE", value: `${dup.raw} (= Zeile ${seen.get(dup.e164)})` });
-    r.lead.phones.forEach((p) => seen.set(p.e164, rowNumber));
+    const keys = [...r.lead.phones.map((p) => ({ k: p.e164, raw: p.raw })), ...(r.lead.email ? [{ k: r.lead.email, raw: r.lead.email }] : [])];
+    const dup = keys.find((x) => seen.has(x.k));
+    if (dup) return errors.push({ row: rowNumber, reason: "DUPLICATE_IN_FILE", value: `${dup.raw} (= Zeile ${seen.get(dup.k)})` });
+    keys.forEach((x) => seen.set(x.k, rowNumber));
     leads.push(r.lead);
   });
   return { leads, errors };
@@ -50,20 +51,51 @@ export async function importLeads(sheet: Sheet, mapping: Mapping, opt: ImportOpt
   let turn = 0;
 
   const existingPhones = new Map(
-    (await prisma.phone.findMany({ where: { e164: { in: leads.flatMap((l) => l.phones.map((p) => p.e164)) } } })).map((p) => [p.e164, p.contactId]),
+    (await prisma.phone.findMany({ where: { e164: { in: leads.flatMap((l) => l.phones.map((p) => p.e164)) }, contact: { deletedAt: null } } })).map((p) => [p.e164, p.contactId]),
   );
+  const emails = leads.map((l) => l.email).filter((e): e is string => !!e);
+  const existingEmails = new Map(
+    (await prisma.contact.findMany({ where: { deletedAt: null, email: { in: emails } }, select: { id: true, email: true } })).map((c) => [c.email!, c.id]),
+  );
+  const now = new Date();
+  const extraOf = (l: LeadRow) => l.extra.map((e) => ({ ...e, file: opt.sourceRef, at: now.toISOString() }));
   const consentSource = (l: LeadRow) => l.consent?.source || `${opt.source === "PARTNER" ? "Partner" : "Import"}: ${opt.sourceRef}`;
 
   for (let i = 0; i < leads.length; i += 200) {
     await prisma.$transaction(async (tx) => {
       for (const l of leads.slice(i, i + 200)) {
         for (const w of l.warnings) report.warnings.push({ row: l.row, reason: w, value: "" });
-        const existingId = l.phones.map((p) => existingPhones.get(p.e164)).find(Boolean);
+        const existingId = l.phones.map((p) => existingPhones.get(p.e164)).find(Boolean) ?? (l.email ? existingEmails.get(l.email) : undefined);
         let contactId: string;
         if (existingId) {
           report.existing++;
-          report.warnings.push({ row: l.row, reason: "EXISTS", value: l.phones[0].raw });
+          report.warnings.push({ row: l.row, reason: "EXISTS", value: l.phones[0]?.raw ?? l.email ?? "" });
           contactId = existingId;
+          // Bestehender Kunde: nichts überschreiben, nur leere Felder ergänzen und alle Angaben aus der Datei mitnehmen
+          const cur = await tx.contact.findUniqueOrThrow({ where: { id: existingId }, include: { phones: true, company: true } });
+          const fill = <T,>(a: T | null | undefined, b: T | null) => (a === null || a === undefined || a === "" ? (b ?? undefined) : undefined);
+          const known = new Set(cur.phones.map((p) => p.e164));
+          const newPhones = l.phones.filter((p) => !known.has(p.e164) && !existingPhones.has(p.e164));
+          const prevExtra = Array.isArray(cur.importData) ? (cur.importData as object[]) : [];
+          await tx.contact.update({
+            where: { id: existingId },
+            data: {
+              firstName: fill(cur.firstName, l.firstName),
+              lastName: fill(cur.lastName, l.lastName),
+              email: fill(cur.email, l.email && !existingEmails.has(l.email) ? l.email : null),
+              street: fill(cur.street, l.street),
+              zip: fill(cur.zip, l.zip),
+              city: fill(cur.city, l.city),
+              country: l.country && (!cur.country || (cur.country === "DE" && !cur.street)) ? l.country : undefined,
+              whatsapp: fill(cur.whatsapp, l.whatsapp),
+              notes: l.notes ? [cur.notes, l.notes].filter(Boolean).join("\n") : undefined,
+              company: !cur.company && l.company ? { create: { name: l.company } } : undefined,
+              importData: l.extra.length ? [...prevExtra, ...extraOf(l)] : undefined,
+              phones: newPhones.length ? { create: newPhones.map((p) => ({ e164: p.e164, raw: p.raw, isPrimary: cur.phones.length === 0 && p === newPhones[0] })) } : undefined,
+            },
+          });
+          newPhones.forEach((p) => existingPhones.set(p.e164, existingId));
+          if (l.notes) await tx.activity.create({ data: { contactId, userId: opt.userId, type: "COMMENT", body: l.notes, data: { via: "import", file: opt.sourceRef } } });
           if (l.consent) {
             // neue Einwilligung als zusätzlicher Nachweis anhängen (Historie bleibt erhalten)
             await tx.consent.create({ data: { contactId, type: "CALLS", status: "GRANTED", grantedAt: l.consent.grantedAt, source: consentSource(l), proof: l.consent.proof } });
@@ -80,6 +112,13 @@ export async function importLeads(sheet: Sheet, mapping: Mapping, opt: ImportOpt
               street: l.street,
               zip: l.zip,
               city: l.city,
+              country: l.country ?? undefined,
+              whatsapp: l.whatsapp,
+              importData: l.extra.length ? extraOf(l) : undefined,
+              // Notiz aus der Datei = Kommentar des Leads (Tabelle und Karte)
+              leadComment: l.notes ? l.notes.slice(0, 500) : undefined,
+              leadCommentAt: l.notes ? now : undefined,
+              leadCommentBy: l.notes ? { connect: { id: opt.userId } } : undefined,
               owner: owners.length ? { connect: { id: owners[turn++ % owners.length] } } : undefined,
               isB2C: opt.isB2C ?? true,
               source: opt.source,
@@ -96,6 +135,7 @@ export async function importLeads(sheet: Sheet, mapping: Mapping, opt: ImportOpt
           report.assigned[c.ownerId ?? ""] = (report.assigned[c.ownerId ?? ""] ?? 0) + 1;
           if (l.consent) report.consents++;
           l.phones.forEach((p) => existingPhones.set(p.e164, c.id));
+          if (l.email) existingEmails.set(l.email, c.id);
         }
         if (opt.campaignId) {
           const r = await tx.campaignEntry.createMany({ data: [{ campaignId: opt.campaignId, contactId }], skipDuplicates: true });

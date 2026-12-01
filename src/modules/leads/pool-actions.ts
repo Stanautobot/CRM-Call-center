@@ -14,16 +14,19 @@ async function admin() {
   return s.user;
 }
 const refresh = () => revalidatePath("/agent", "layout");
-const MAX = 10 * 1024 * 1024;
+/** Vercel nimmt Anfragen bis 4,5 MB an. */
+const MAX = 4 * 1024 * 1024;
 
 async function readFile(fd: FormData) {
   const file = fd.get("file");
   if (!file || typeof file !== "object" || !("arrayBuffer" in file) || file.size === 0) return { error: "NO_FILE" as const };
   if (file.size > MAX) return { error: "TOO_LARGE" as const };
+  if (/\.(xls|ods|numbers)$/i.test(file.name)) return { error: "OLD_FORMAT" as const };
   try {
     const sheet = await parseSheet(await file.arrayBuffer(), file.name);
     return { sheet, name: file.name };
-  } catch {
+  } catch (e) {
+    console.error("lead import: parse failed", file.name, e instanceof Error ? e.message : e);
     return { error: "FORMAT" as const };
   }
 }
@@ -43,7 +46,8 @@ export async function previewLeadImportAction(fd: FormData) {
     columns: r.sheet.headers.map((h, i) => ({ header: h, field: mapping[i] || null })),
     sample: leads.slice(0, 5).map((l) => ({ row: l.row, name: [l.firstName, l.lastName].filter(Boolean).join(" "), phone: l.phones[0]?.raw, email: l.email, city: l.city })),
     errors: errors.slice(0, 50),
-    missingPhone: !mapping.includes("phone"),
+    missingPhone: !mapping.includes("phone") && !mapping.includes("email"),
+    extraColumns: r.sheet.headers.filter((_, i) => !mapping[i]),
   };
 }
 

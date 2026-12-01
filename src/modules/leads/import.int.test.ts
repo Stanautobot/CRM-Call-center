@@ -71,4 +71,35 @@ describe("Lead-Import (DB)", () => {
   it("unbekanntes Format wird abgelehnt", async () => {
     await expect(parseSheet(Buffer.from("x"), "leads.pdf")).rejects.toThrow("UNSUPPORTED_FORMAT");
   });
+
+  it("alle Spalten werden übernommen: bekannte Felder, Excel-Zahlen als Telefon, nur E-Mail, übrige Spalten als „Weitere Angaben“; Bestandskunde wird ergänzt", async () => {
+    const existing = await makeContact("+4917055554444", { lastName: "Bestand" });
+    const buf = await xlsx([
+      ["Vorname", "Nachname", "Telefon", "E-Mail", "Firma", "Land", "WhatsApp", "Notiz", "Geburtstag", "Produktinteresse", ""],
+      ["Anna", "Müller", 491701234567 as unknown as string, "anna@example.de", "Muster GmbH", "Österreich", "0171 9998887", "Bitte vormittags", "01.02.1980", "Omega-3", "Extra ohne Kopf"],
+      ["Nur", "Mail", "", "nur@example.de", "", "", "", "", "", "Vitamin D", ""],
+      ["Bestand", "Neu", "+49 170 5555 4444", "bestand@example.de", "", "", "", "Ruft zurück", "05.05.1975", "", ""],
+    ]);
+    const sheet = await parseSheet(buf, "kunden.xlsx");
+    const report = await importLeads(sheet, guessMapping(sheet.headers), { userId, source: "EXCEL_IMPORT", sourceRef: "kunden.xlsx" });
+    expect(report).toMatchObject({ created: 2, existing: 1, errors: [] });
+
+    const anna = await prisma.contact.findFirstOrThrow({ where: { lastName: "Müller" }, include: { phones: true, company: true } });
+    expect(anna.phones[0].e164).toBe("+491701234567");
+    expect(anna).toMatchObject({ country: "AT", whatsapp: "+491719998887", notes: "Bitte vormittags", leadComment: "Bitte vormittags", leadCommentById: userId });
+    expect(anna.company?.name).toBe("Muster GmbH");
+    expect((anna.importData as { label: string; value: string }[]).map((e) => [e.label, e.value])).toEqual([
+      ["Geburtstag", "01.02.1980"],
+      ["Produktinteresse", "Omega-3"],
+      ["Spalte 11", "Extra ohne Kopf"],
+    ]);
+
+    const mail = await prisma.contact.findFirstOrThrow({ where: { email: "nur@example.de" }, include: { phones: true } });
+    expect(mail.phones).toHaveLength(0);
+
+    const b = await prisma.contact.findUniqueOrThrow({ where: { id: existing.id } });
+    expect(b).toMatchObject({ lastName: "Bestand", email: "bestand@example.de", notes: "Ruft zurück" });
+    expect((b.importData as { label: string }[]).map((e) => e.label)).toEqual(["Geburtstag"]);
+    expect(await prisma.activity.count({ where: { contactId: existing.id, type: "COMMENT", body: "Ruft zurück" } })).toBe(1);
+  });
 });

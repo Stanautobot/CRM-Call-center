@@ -150,7 +150,7 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
         <input
           ref={fileRef}
           type="file"
-          accept=".xlsx,.csv"
+          accept=".xlsx,.csv,.txt"
           aria-label={labels.file}
           className="text-sm"
           data-testid="import-file"
@@ -167,7 +167,11 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
           onClick={() =>
             start(async () => {
               setError(null);
-              const r = await previewLeadImportAction(fd());
+              const file = fileRef.current?.files?.[0];
+              if (!file) return setError(labels.errors.NO_FILE);
+              if (file.size > 4 * 1024 * 1024) return setError(labels.errors.TOO_LARGE);
+              if (/\.(xls|ods|numbers)$/i.test(file.name)) return setError(labels.errors.OLD_FORMAT);
+              const r = await previewLeadImportAction(fd()).catch(() => ({ ok: false as const, error: "SERVER" as const }));
               if (!r.ok) return setError(labels.errors[String(r.error) as keyof P["errors"]] ?? String(r.error));
               setPreview(r);
             })
@@ -187,7 +191,7 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
             {labels.summary.replace("{valid}", String(preview.valid)).replace("{total}", String(preview.total)).replace("{errors}", String(preview.errors.length))}
           </p>
           <p className="text-xs text-stone-500">
-            {labels.columns}: {preview.columns.map((c) => `${c.header} → ${c.field ? (fieldNames[c.field] ?? c.field) : "—"}`).join(" · ")}
+            {labels.columns}: {preview.columns.map((c) => `${c.header} → ${c.field ? (fieldNames[c.field] ?? c.field) : labels.extraField}`).join(" · ")}
           </p>
           {preview.missingPhone && <p className="text-red-600">{labels.errors.NO_PHONE_COLUMN}</p>}
           {preview.errors.length > 0 && (
@@ -210,7 +214,8 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
             data-testid="import-run"
             onClick={() =>
               start(async () => {
-                const r = await runLeadImportAction(fd());
+                setError(null);
+                const r = await runLeadImportAction(fd()).catch(() => ({ ok: false as const, error: "SERVER" as const }));
                 if (!r.ok) return setError(labels.errors[String(r.error) as keyof P["errors"]] ?? String(r.error));
                 setResult(labels.done.replace("{created}", String(r.report.created)).replace("{existing}", String(r.report.existing)).replace("{errors}", String(r.report.errors.length)));
                 setPreview(null);

@@ -17,6 +17,8 @@ export const LEAD_FIELDS = [
   "street",
   "zip",
   "city",
+  "country",
+  "whatsapp",
 ] as const;
 export type LeadField = (typeof LEAD_FIELDS)[number];
 /** Spaltenindex → Feld (oder "" = ignorieren) */
@@ -49,6 +51,8 @@ const SYNONYMS: Record<LeadField, string[]> = {
   street: ["strasse", "strassehausnummer", "adresse", "anschrift", "street", "address", "улица", "адрес"],
   zip: ["plz", "postleitzahl", "zip", "zipcode", "postcode", "индекс"],
   city: ["ort", "stadt", "wohnort", "city", "town", "город"],
+  country: ["land", "country", "staat", "страна"],
+  whatsapp: ["whatsapp", "wa", "whatsappnummer", "ватсап", "вотсап"],
 };
 
 export function guessMapping(headers: string[]): Mapping {
@@ -105,15 +109,19 @@ export type LeadRow = {
   street: string | null;
   zip: string | null;
   city: string | null;
+  country: string | null;
+  whatsapp: string | null;
+  /** alle übrigen, nicht zugeordneten Spalten mit Inhalt (Überschrift → Wert) */
+  extra: { label: string; value: string }[];
   warnings: RowIssue[];
 };
-export type RowIssue = "NO_VALID_PHONE" | "INVALID_PHONE2" | "INVALID_EMAIL" | "CONSENT_WITHOUT_DATE" | "NO_NAME";
+export type RowIssue = "NO_VALID_PHONE" | "NO_CONTACT" | "INVALID_WHATSAPP" | "INVALID_PHONE2" | "INVALID_EMAIL" | "CONSENT_WITHOUT_DATE" | "NO_NAME";
 export type RowError = { row: number; reason: RowIssue | "DUPLICATE_IN_FILE" | "EXISTS"; value: string };
 
 const LOCALES: Record<string, "de" | "ru" | "en"> = { de: "de", deutsch: "de", german: "de", ru: "ru", russisch: "ru", russian: "ru", русский: "ru", en: "en", englisch: "en", english: "en" };
 
 /** Eine Zeile prüfen und normalisieren. Liefert Zeile oder Fehler (Zeile wird dann nicht importiert). */
-export function toLead(cells: string[], mapping: Mapping, rowNumber: number): { lead: LeadRow } | { error: RowError } {
+export function toLead(cells: string[], mapping: Mapping, rowNumber: number, headers: string[] = []): { lead: LeadRow } | { error: RowError } {
   const get = (f: LeadField) => {
     const i = mapping.indexOf(f);
     return i >= 0 ? (cells[i] ?? "").trim() : "";
@@ -129,12 +137,11 @@ export function toLead(cells: string[], mapping: Mapping, rowNumber: number): { 
   const warnings: RowIssue[] = [];
   const phoneRaw = get("phone");
   const e164 = normalizePhone(phoneRaw);
-  if (!e164) return { error: { row: rowNumber, reason: "NO_VALID_PHONE", value: phoneRaw } };
-  const phones = [{ e164, raw: phoneRaw }];
+  const phones: { e164: string; raw: string }[] = e164 ? [{ e164, raw: phoneRaw }] : [];
   const p2raw = get("phone2");
   if (p2raw) {
     const p2 = normalizePhone(p2raw);
-    if (p2 && p2 !== e164) phones.push({ e164: p2, raw: p2raw });
+    if (p2 && !phones.some((p) => p.e164 === p2)) phones.push({ e164: p2, raw: p2raw });
     else if (!p2) warnings.push("INVALID_PHONE2");
   }
   let email: string | null = get("email").toLowerCase() || null;
@@ -142,6 +149,12 @@ export function toLead(cells: string[], mapping: Mapping, rowNumber: number): { 
     warnings.push("INVALID_EMAIL");
     email = null;
   }
+  // Mindestens eine Telefonnummer oder eine E-Mail-Adresse; ungültige Hauptnummer bei vorhandener E-Mail → nur Hinweis
+  if (!phones.length && !email) return { error: { row: rowNumber, reason: phoneRaw ? "NO_VALID_PHONE" : "NO_CONTACT", value: phoneRaw } };
+  if (phoneRaw && !e164) warnings.push("NO_VALID_PHONE");
+  const waRaw = get("whatsapp");
+  const whatsapp = waRaw ? normalizePhone(waRaw) : null;
+  if (waRaw && !whatsapp) warnings.push("INVALID_WHATSAPP");
   if (!firstName && !lastName) warnings.push("NO_NAME");
 
   let consent: LeadRow["consent"] = null;
@@ -165,7 +178,29 @@ export function toLead(cells: string[], mapping: Mapping, rowNumber: number): { 
       street: get("street") || null,
       zip: get("zip") || null,
       city: get("city") || null,
+      country: countryCode(get("country")),
+      whatsapp,
+      extra: mapping.flatMap((f, i) => {
+        const value = (cells[i] ?? "").trim();
+        if (f !== "" || !value) return [];
+        // nicht zugeordnete Spalte; unbenannte Spalten heißen „Spalte n“
+        return [{ label: (headers[i] ?? "").trim() || `Spalte ${i + 1}`, value: value.slice(0, 2000) }];
+      }),
       warnings,
     },
   };
+}
+
+const COUNTRIES: Record<string, string> = {
+  deutschland: "DE", germany: "DE", германия: "DE", oesterreich: "AT", österreich: "AT", austria: "AT", австрия: "AT",
+  schweiz: "CH", switzerland: "CH", швейцария: "CH", polen: "PL", poland: "PL", польша: "PL", niederlande: "NL", netherlands: "NL",
+  belgien: "BE", belgium: "BE", frankreich: "FR", france: "FR", italien: "IT", italy: "IT", luxemburg: "LU", luxembourg: "LU",
+  tschechien: "CZ", czechia: "CZ", russland: "RU", russia: "RU", россия: "RU", ukraine: "UA", украина: "UA",
+};
+/** "Deutschland", "DE", "Germany" → "DE"; Unbekanntes bleibt als Text (max. 56 Zeichen). */
+export function countryCode(v: string): string | null {
+  const s = v.trim();
+  if (!s) return null;
+  if (/^[a-z]{2}$/i.test(s)) return s.toUpperCase();
+  return COUNTRIES[s.toLowerCase()] ?? s.slice(0, 56);
 }

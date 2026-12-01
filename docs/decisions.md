@@ -299,6 +299,16 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Links eine Auswahlliste „Status“: Alle, dann der Verkaufszyklus in Reihenfolge (Neu … Rechnung gesendet), darunter die Gruppe „Ausgeschieden“; jeweils mit Anzahl. Ersetzt die Segmentleiste vom 2026-11-30.
 - Rechts „Bestellung“ (grün, mit Anzahl) und daneben der Versandstand Bezahlt / Versandt / Zugestellt.
 
+## Lead-Import: alle Angaben aus der Datei übernehmen (2026-12-01)
+
+- Anlass: Import über „New Leads for Operator“ schlug beim Auftraggeber fehl. Gefundene Ursachen und Abhilfe:
+  - Excel speichert Telefonnummern oft als Zahl (49170… ohne „+“, teils 4,9E+11). Bisher wurde daraus eine falsche Nummer (+49 49…) oder die Zeile verworfen. Jetzt: eindeutige internationale Zahlen (49 + 10–11 Ziffern, 79 + 9 Ziffern) und wissenschaftliche Schreibweise werden korrekt gelesen; sonst wie bisher deutsch, zuletzt international.
+  - Zeilen nur mit E-Mail (ohne Telefon) werden nicht mehr verworfen; Pflicht ist Telefon oder E-Mail.
+  - .xls/.ods: klarer Hinweis „als .xlsx speichern“ statt allgemeinem Fehler; Serverfehler werden angezeigt statt still zu scheitern.
+  - Größe max. 4 MB (Vercel nimmt Anfragen bis 4,5 MB an).
+- Alle Spalten werden übernommen: bekannte Spalten in die Felder (neu: Land, WhatsApp; Firma jetzt in der Karte sichtbar), die Notiz wird Kommentar des Leads, alle übrigen Spalten mit Inhalt landen in `Contact.importData` und erscheinen in der Kundenkarte unter „Weitere Angaben“ (mit Dateiname als Quelle).
+- Bestehender Kunde (gleiche Nummer oder E-Mail): nichts wird überschrieben; leere Felder werden ergänzt, neue Nummern hinzugefügt, weitere Angaben angehängt, Notiz als Kommentar in die Historie.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

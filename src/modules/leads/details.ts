@@ -22,6 +22,7 @@ export async function leadDetails(contactId: string, viewerId: string) {
       invoices: { where: { paidAt: null }, orderBy: { issuedAt: "desc" }, select: { id: true, number: true, issuedAt: true, grossAmount: true } },
       activities: { orderBy: { createdAt: "desc" }, take: 200, include: { user: { select: { name: true } } } },
       leadCommentBy: { select: { name: true } },
+      company: { select: { name: true } },
     },
   });
   if (!c) return null;
@@ -49,7 +50,16 @@ export async function leadDetails(contactId: string, viewerId: string) {
       .map((a) => ({ id: a.id, text: a.body!, at: a.createdAt.toISOString(), by: a.user?.name ?? null })),
     consents: c.consents.map((x) => ({ type: x.type, status: x.status, source: x.source, at: (x.grantedAt ?? x.createdAt).toISOString() })),
     openInvoices: c.invoices.map((i) => ({ id: i.id, number: i.number, issuedAt: i.issuedAt.toISOString(), gross: Number(i.grossAmount) })),
-    personal: { regularSince: c.isRegular ? (c.regularSince ?? c.createdAt).toISOString() : null, customerNo: c.customerNo, firstName: c.firstName, lastName: c.lastName, street: c.street, zip: c.zip, city: c.city, country: c.country },
+    /** alles Weitere aus Importdatei / Formular: Notiz, Herkunft, nicht zugeordnete Spalten */
+    fileData: {
+      source: c.source,
+      sourceRef: c.sourceRef,
+      notes: c.notes,
+      extra: (Array.isArray(c.importData) ? (c.importData as { label?: unknown; value?: unknown; file?: unknown }[]) : [])
+        .filter((e) => e && typeof e.label === "string" && typeof e.value === "string")
+        .map((e) => ({ label: String(e.label), value: String(e.value), file: typeof e.file === "string" ? e.file : null })),
+    },
+    personal: { company: c.company?.name ?? null, regularSince: c.isRegular ? (c.regularSince ?? c.createdAt).toISOString() : null, customerNo: c.customerNo, firstName: c.firstName, lastName: c.lastName, street: c.street, zip: c.zip, city: c.city, country: c.country },
     contact: {
       phone: c.phones[0]?.e164 ?? null,
       phone2: c.phones[1]?.e164 ?? null,

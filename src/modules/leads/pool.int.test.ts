@@ -39,7 +39,7 @@ describe("Administrator: neue Leads importieren, je Herkunft verteilen, Webformu
       "leads.xlsx",
     );
     const r = await importLeads(sheet, guessMapping(sheet.headers), { userId: adminId, source: "EXCEL_IMPORT", sourceRef: "leads.xlsx", owners: [anna, boris] });
-    expect(r).toMatchObject({ created: 3, errors: [{ row: 5, reason: "NO_VALID_PHONE" }] });
+    expect(r).toMatchObject({ created: 3, errors: [{ row: 5, reason: "NO_CONTACT" }] });
     expect(r.assigned).toEqual({ [anna]: 2, [boris]: 1 });
     const a = await prisma.contact.findFirstOrThrow({ where: { lastName: "Alt" }, include: { consents: true } });
     expect(a).toMatchObject({ street: "Hauptstr. 1", zip: "01067", city: "Dresden", ownerId: anna, source: "EXCEL_IMPORT", notes: "Omega-3" });

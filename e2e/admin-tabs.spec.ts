@@ -33,14 +33,19 @@ test("Excel-Import im Einheitsformat → Vorschau → auf zwei Operatoren vertei
   const tpl = await page.request.get("/api/leads/template");
   expect(tpl.headers()["content-type"]).toContain("spreadsheetml");
   const file = await xlsx([
-    ["Vorname", "Nachname", "Telefon", "Telefon 2", "E-Mail", "Straße", "PLZ", "Ort", "Sprache", "Einwilligung", "Einwilligungsdatum", "Einwilligungsquelle", "Nachweis", "Notiz"],
-    ["Ida", "ImportEins", "0351 7770001", "", "ida@example.de", "Weg 1", "01067", "Dresden", "de", "ja", "01.11.2026", "Web", "DOI", "Excel"],
-    ["Ina", "ImportZwei", "0351 7770002", "", "", "", "", "", "de", "", "", "", "", ""],
-    ["Kein", "Telefon", "", "", "", "", "", "", "", "", "", "", "", ""],
+    ["Vorname", "Nachname", "Telefon", "Telefon 2", "E-Mail", "Straße", "PLZ", "Ort", "Sprache", "Einwilligung", "Einwilligungsdatum", "Einwilligungsquelle", "Nachweis", "Notiz", "Firma", "Geburtstag", "Lieblingsprodukt"],
+    ["Ida", "ImportEins", "0351 7770001", "", "ida@example.de", "Weg 1", "01067", "Dresden", "de", "ja", "01.11.2026", "Web", "DOI", "Excel", "Ida GmbH", "02.03.1970", "Magnesium"],
+    ["Ina", "ImportZwei", 4935177700020 as unknown as string, "", "", "", "", "", "de", "", "", "", "", "", "", "", ""],
+    ["Kein", "Telefon", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
   ]);
+  // Altes Excel-Format: verständlicher Hinweis statt stiller Fehler
+  await page.getByTestId("import-file").setInputFiles({ name: "alt.xls", mimeType: "application/vnd.ms-excel", buffer: Buffer.from("x") });
+  await page.getByTestId("import-preview").click();
+  await expect(page.getByTestId("lead-import").getByRole("alert")).toContainText(".xlsx");
   await page.getByTestId("import-file").setInputFiles({ name: "neue-leads.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: file });
   await page.getByTestId("import-preview").click();
   await expect(page.getByTestId("import-summary")).toContainText("2 von 3 Zeilen gültig");
+  await expect(page.getByTestId("import-summary")).toContainText("Geburtstag → Weitere Angaben");
   await expect(page.getByTestId("import-errors")).toContainText("Zeile 4");
   const picker = page.getByTestId("lead-import").getByTestId("owner-picker");
   await picker.getByLabel("Anna Becker").check();
@@ -50,6 +55,18 @@ test("Excel-Import im Einheitsformat → Vorschau → auf zwei Operatoren vertei
   const [a, b] = await Promise.all([db.contact.findFirstOrThrow({ where: { lastName: "ImportEins" }, include: { owner: true } }), db.contact.findFirstOrThrow({ where: { lastName: "ImportZwei" }, include: { owner: true } })]);
   expect(new Set([a.owner?.email, b.owner?.email])).toEqual(new Set(["agent1@demo.local", "agent2@demo.local"]));
   expect(a).toMatchObject({ city: "Dresden", source: "EXCEL_IMPORT" });
+  expect(await db.phone.findFirst({ where: { contactId: b.id } })).toMatchObject({ e164: "+4935177700020" });
+
+  // Operator sieht alle Angaben aus der Datei in der Kundenkarte
+  await page.getByRole("button", { name: "Abmelden" }).click();
+  await page.waitForURL(/\/login/);
+  await login(page, a.owner!.email);
+  await page.goto(`/agent/leads?q=${a.customerNo}&open=${a.id}`);
+  const card = page.getByTestId("lead-card");
+  await expect(card).toContainText("Ida GmbH");
+  const extra = card.getByTestId("card-file-data");
+  for (const t of ["Geburtstag", "02.03.1970", "Lieblingsprodukt", "Magnesium", "Excel", "neue-leads.xlsx"]) await expect(extra).toContainText(t);
+  await expect(page.locator(`tr[data-lead="${a.id}"]`)).toContainText("Excel"); // Notiz = Kommentar in der Tabelle
 });
 
 test("New Leads Email: Lead erfassen → nicht zugewiesen → einem Operator zuweisen", async ({ page }) => {
