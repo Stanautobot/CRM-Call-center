@@ -3,7 +3,26 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Dictionary } from "@/i18n/de";
-import { assignLeadsAction, createInboundLeadAction, previewLeadImportAction, runLeadImportAction } from "@/modules/leads/pool-actions";
+import { assignLeadsAction, createInboundLeadAction } from "@/modules/leads/pool-actions";
+
+type ImportError = { ok: false; error: string; detail?: string };
+type PreviewResult = { ok: true; file: string; total: number; valid: number; columns: { header: string; field: string | null }[]; errors: { row: number; reason: string; value: string }[]; missingPhone: boolean };
+type RunResult = { ok: true; report: { created: number; existing: number; errors: number } };
+
+/** POST an /api/leads/import; liefert immer ein Ergebnis (auch bei Netz-/Serverfehlern mit technischer Ursache). */
+async function postImport<T>(f: FormData): Promise<T | ImportError> {
+  try {
+    const res = await fetch("/api/leads/import", { method: "POST", body: f });
+    const text = await res.text();
+    try {
+      return JSON.parse(text) as T | ImportError;
+    } catch {
+      return { ok: false, error: "SERVER", detail: `HTTP ${res.status}${res.headers.get("x-vercel-error") ? ` ${res.headers.get("x-vercel-error")}` : ""}: ${text.slice(0, 200)}` };
+    }
+  } catch (e) {
+    return { ok: false, error: "SERVER", detail: e instanceof Error ? e.message : String(e) };
+  }
+}
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
@@ -119,7 +138,7 @@ export function PoolTable({ rows, operators, labels, locale }: { rows: Row[]; op
   );
 }
 
-type Preview = Extract<Awaited<ReturnType<typeof previewLeadImportAction>>, { ok: true }>;
+type Preview = PreviewResult;
 
 /** Excel-Import im Einheitsformat: Datei → Vorschau → Operatoren wählen → importieren. */
 export function LeadImport({ operators, labels, fieldNames }: { operators: Op[]; labels: P; fieldNames: Record<string, string> }) {
@@ -137,15 +156,16 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
     setFileName(fileRef.current?.files?.[0]?.name ?? null);
     runPreview();
   };
-  const fd = (extra: Record<string, number> = {}) => {
+  const fd = (extra: Record<string, number> = {}, mode: "preview" | "run" = "preview") => {
     const f = new FormData();
+    f.set("mode", mode);
     const file = fileRef.current?.files?.[0];
     if (file) f.set("file", file);
     f.set("owners", JSON.stringify(owners));
     for (const [k, v] of Object.entries(extra)) f.set(k, String(v));
     return f;
   };
-  const showError = (code: string) => setError(labels.errors[code as keyof P["errors"]] ?? code);
+  const showError = (code: string, detail?: string) => setError((labels.errors[code as keyof P["errors"]] ?? code) + (detail ? ` — ${detail}` : ""));
   /** Vorschau sofort nach Auswahl der Datei (und über den Knopf erneut). */
   const runPreview = () =>
     start(async () => {
@@ -156,8 +176,8 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
       if (!file) return showError("NO_FILE");
       if (file.size > 4 * 1024 * 1024) return showError("TOO_LARGE");
       if (/\.(xls|ods|numbers)$/i.test(file.name)) return showError("OLD_FORMAT");
-      const r = await previewLeadImportAction(fd()).catch(() => ({ ok: false as const, error: "SERVER" as const }));
-      if (!r.ok) return showError(String(r.error));
+      const r = await postImport<PreviewResult>(fd({}, "preview"));
+      if (!r.ok) return showError(r.error, r.detail);
       setPreview(r);
     });
   /** Import in Teilen à 100 gültige Zeilen, mit Fortschritt; bricht bei Fehler ab und meldet, wie weit er kam. */
@@ -169,10 +189,10 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
       let existing = 0;
       for (let from = 0; from < p.valid; from += STEP) {
         setProgress(labels.progress.replace("{done}", String(from)).replace("{total}", String(p.valid)));
-        const r = await runLeadImportAction(fd({ from, to: from + STEP, turnStart: created })).catch(() => ({ ok: false as const, error: "SERVER" as const }));
+        const r = await postImport<RunResult>(fd({ from, to: from + STEP, turnStart: created }, "run"));
         if (!r.ok) {
           setProgress(null);
-          showError(String(r.error));
+          showError(r.error, r.detail);
           if (created + existing > 0) setResult(labels.done.replace("{created}", String(created)).replace("{existing}", String(existing)).replace("{errors}", String(p.errors.length)));
           router.refresh();
           return;

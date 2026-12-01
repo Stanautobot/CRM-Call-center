@@ -320,6 +320,11 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Ursache beim Auftraggeber: Auf „New Leads for Operator“ wurde nach der Dateiauswahl „Anwenden/Применить“ gedrückt — das war der Knopf der Suche unter dem Import. Die Seite lud neu, die gewählte Datei war weg.
 - Jetzt: Suche heißt „Suchen“ (🔍), auch unter „Versand“. Import als Ablagefläche (Klick oder Drag & Drop) mit Schritten 1–4; Prüfung startet sofort nach der Auswahl, Dateiname bleibt sichtbar; danach nur noch „Importieren“.
 
+## Lead-Import über eigene Route statt Server-Aktion (2026-12-01)
+
+- Rückmeldung: auf Vercel schon bei der Prüfung „Import fehlgeschlagen (Serverfehler)“; lokal läuft dieselbe Datei (auch die heruntergeladene Vorlage) fehlerfrei. Vercel-Protokolle sind von hier nicht einsehbar, Anmeldung am Teststand aus der Entwicklungsumgebung ist gesperrt.
+- Abhilfe: Prüfung und Import laufen jetzt über `POST /api/leads/import` (wie der funktionierende Vorlagen-Download, Node-Runtime, nur Administrator, sonst 403) statt über eine Server-Aktion. Bei Fehlern zeigt die Oberfläche (nur für Administratoren) die technische Ursache mit Schritt (form/parse/mapping/import) bzw. HTTP-Status — so lässt sich ein weiterer Fehler ohne Protokolle eingrenzen.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

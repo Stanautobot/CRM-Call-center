@@ -24,6 +24,7 @@ test("Admin-Reiter: New Leads for Operator, New Leads Email, Leads from WS, Prod
   await expect(page.getByRole("link", { name: "New Leads for Operator", exact: true })).toHaveCount(0);
   expect((await page.goto("/agent/pool/operator"))?.url()).toMatch(/forbidden=1/);
   expect((await page.goto("/agent/products"))?.url()).toMatch(/forbidden=1/);
+  expect((await page.request.post("/api/leads/import", { multipart: { mode: "preview" } })).status()).toBe(403);
 });
 
 test("Excel-Import im Einheitsformat → Vorschau → auf zwei Operatoren verteilen → beim Operator sichtbar", async ({ page }) => {
