@@ -325,6 +325,13 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Rückmeldung: auf Vercel schon bei der Prüfung „Import fehlgeschlagen (Serverfehler)“; lokal läuft dieselbe Datei (auch die heruntergeladene Vorlage) fehlerfrei. Vercel-Protokolle sind von hier nicht einsehbar, Anmeldung am Teststand aus der Entwicklungsumgebung ist gesperrt.
 - Abhilfe: Prüfung und Import laufen jetzt über `POST /api/leads/import` (wie der funktionierende Vorlagen-Download, Node-Runtime, nur Administrator, sonst 403) statt über eine Server-Aktion. Bei Fehlern zeigt die Oberfläche (nur für Administratoren) die technische Ursache mit Schritt (form/parse/mapping/import) bzw. HTTP-Status — so lässt sich ein weiterer Fehler ohne Protokolle eingrenzen.
 
+## Import: Fehlerzeilen als Excel, Sammelbestätigung der Einwilligung (2026-12-01)
+
+- „Fehlerzeilen als Excel herunterladen“: alle nicht importierbaren Zeilen mit allen Originalspalten und einer Spalte „Fehler“ (Zeile + Grund). Korrigieren und dieselbe Datei erneut hochladen.
+- Erneuter Import derselben Datei ist unschädlich: keine doppelten Kunden, Notizen, weiteren Angaben oder Einwilligungen.
+- Auftraggeber: alle Kunden in seinen Dateien haben in Werbeanrufe eingewilligt. Häkchen beim Import: „Alle Kunden in dieser Datei haben eingewilligt (Nachweis liegt uns vor)“ (standardmäßig aus, bewusste Bestätigung). Speichert je Kunde ohne eigene Angabe eine Einwilligung CALLS: Quelle „Import: <Datei> (Sammelbestätigung)“, Datum = Einwilligungsdatum der Zeile oder Importtag, Nachweis „Bestätigt durch <Administrator> am <Datum>“. Ausgenommen: Widerruf oder „Nicht anrufen“. Danach erscheint die UWG-§7-Rückfrage beim Anrufen für diese Kunden nicht mehr.
+- Die Rückfrage selbst bleibt für Kunden ohne Einwilligung bestehen (UWG §7: Werbeanruf nur mit vorheriger ausdrücklicher Einwilligung; Nachweispflicht beim Unternehmen).
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

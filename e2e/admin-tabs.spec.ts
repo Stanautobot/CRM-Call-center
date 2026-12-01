@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import ExcelJS from "exceljs";
+import { readFile } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
 import { login } from "./helpers";
 import { E2E_DB } from "../playwright.config";
@@ -49,15 +50,32 @@ test("Excel-Import im Einheitsformat → Vorschau → auf zwei Operatoren vertei
   await expect(page.getByTestId("import-summary")).toContainText("2 von 3 Zeilen gültig");
   await expect(page.getByTestId("import-summary")).toContainText("Geburtstag → Weitere Angaben");
   await expect(page.getByTestId("import-errors")).toContainText("Zeile 4");
+  // Fehlerzeilen als Excel: Originalspalten + „Fehler“
+  const dl = page.waitForEvent("download");
+  await page.getByTestId("download-errors").click();
+  const d = await dl;
+  expect(d.suggestedFilename()).toBe("neue-leads-fehler.xlsx");
+  const ewb = new ExcelJS.Workbook();
+  await ewb.xlsx.load(await readFile((await d.path())!));
+  const ews = ewb.worksheets[0];
+  expect(ews.getRow(1).getCell(1).value).toBe("Vorname");
+  expect(String(ews.getRow(1).getCell(18).value)).toBe("Fehler");
+  expect(ews.getRow(2).getCell(2).value).toBe("Telefon");
+  expect(String(ews.getRow(2).getCell(18).value)).toContain("Zeile 4");
+  expect(ews.rowCount).toBe(2);
+  // Alle Kunden der Datei haben eingewilligt → Einwilligung wird gespeichert
+  await page.getByTestId("consent-all").locator("input").check();
   const picker = page.getByTestId("lead-import").getByTestId("owner-picker");
   await picker.getByLabel("Anna Becker").check();
   await picker.getByLabel("Jonas Wagner").check();
   await page.getByTestId("import-run").click();
   await expect(page.getByTestId("import-result")).toContainText("2 neu");
+  await expect(page.getByTestId("import-result")).toContainText("Einwilligungen gespeichert: 2");
   const [a, b] = await Promise.all([db.contact.findFirstOrThrow({ where: { lastName: "ImportEins" }, include: { owner: true } }), db.contact.findFirstOrThrow({ where: { lastName: "ImportZwei" }, include: { owner: true } })]);
   expect(new Set([a.owner?.email, b.owner?.email])).toEqual(new Set(["agent1@demo.local", "agent2@demo.local"]));
   expect(a).toMatchObject({ city: "Dresden", source: "EXCEL_IMPORT" });
   expect(await db.phone.findFirst({ where: { contactId: b.id } })).toMatchObject({ e164: "+4935177700020" });
+  expect(await db.consent.findFirst({ where: { contactId: b.id, status: "GRANTED" } })).toMatchObject({ source: "Import: neue-leads.xlsx (Sammelbestätigung)" });
 
   // Operator sieht alle Angaben aus der Datei in der Kundenkarte
   await page.getByRole("button", { name: "Abmelden" }).click();

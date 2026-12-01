@@ -6,8 +6,8 @@ import type { Dictionary } from "@/i18n/de";
 import { assignLeadsAction, createInboundLeadAction } from "@/modules/leads/pool-actions";
 
 type ImportError = { ok: false; error: string; detail?: string };
-type PreviewResult = { ok: true; file: string; total: number; valid: number; columns: { header: string; field: string | null }[]; errors: { row: number; reason: string; value: string }[]; missingPhone: boolean };
-type RunResult = { ok: true; report: { created: number; existing: number; errors: number } };
+type PreviewResult = { ok: true; file: string; total: number; valid: number; columns: { header: string; field: string | null }[]; errors: { row: number; reason: string; value: string }[]; errorRows: number; missingPhone: boolean };
+type RunResult = { ok: true; report: { created: number; existing: number; errors: number; consents: number } };
 
 /** POST an /api/leads/import; liefert immer ein Ergebnis (auch bei Netz-/Serverfehlern mit technischer Ursache). */
 async function postImport<T>(f: FormData): Promise<T | ImportError> {
@@ -151,14 +151,33 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
   const [pending, start] = useTransition();
   const [progress, setProgress] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
+  const [consentAll, setConsentAll] = useState(false);
+  const [errorRows, setErrorRows] = useState(0);
+  /** Excel mit den nicht importierbaren Zeilen (Originalspalten + Fehler) herunterladen */
+  const downloadErrors = () =>
+    start(async () => {
+      try {
+        const res = await fetch("/api/leads/import", { method: "POST", body: fd({}, "errors") });
+        if (!res.ok) return showError("SERVER", `HTTP ${res.status}`);
+        const url = URL.createObjectURL(await res.blob());
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = (fileName ?? "leads").replace(/\.[^.]+$/, "") + "-fehler.xlsx";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      } catch (e) {
+        showError("SERVER", e instanceof Error ? e.message : String(e));
+      }
+    });
   const [dragOver, setDragOver] = useState(false);
   const onFile = () => {
     setFileName(fileRef.current?.files?.[0]?.name ?? null);
     runPreview();
   };
-  const fd = (extra: Record<string, number> = {}, mode: "preview" | "run" = "preview") => {
+  const fd = (extra: Record<string, number> = {}, mode: "preview" | "run" | "errors" = "preview") => {
     const f = new FormData();
     f.set("mode", mode);
+    if (consentAll) f.set("consentAll", "1");
     const file = fileRef.current?.files?.[0];
     if (file) f.set("file", file);
     f.set("owners", JSON.stringify(owners));
@@ -172,6 +191,7 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
       setError(null);
       setResult(null);
       setPreview(null);
+      setErrorRows(0);
       const file = fileRef.current?.files?.[0];
       if (!file) return showError("NO_FILE");
       if (file.size > 4 * 1024 * 1024) return showError("TOO_LARGE");
@@ -179,6 +199,7 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
       const r = await postImport<PreviewResult>(fd({}, "preview"));
       if (!r.ok) return showError(r.error, r.detail);
       setPreview(r);
+      setErrorRows(r.errorRows);
     });
   /** Import in Teilen à 100 gültige Zeilen, mit Fortschritt; bricht bei Fehler ab und meldet, wie weit er kam. */
   const runImport = (p: Preview) =>
@@ -187,6 +208,7 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
       const STEP = 100;
       let created = 0;
       let existing = 0;
+      let consents = 0;
       for (let from = 0; from < p.valid; from += STEP) {
         setProgress(labels.progress.replace("{done}", String(from)).replace("{total}", String(p.valid)));
         const r = await postImport<RunResult>(fd({ from, to: from + STEP, turnStart: created }, "run"));
@@ -199,9 +221,13 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
         }
         created += r.report.created;
         existing += r.report.existing;
+        consents += r.report.consents;
       }
       setProgress(null);
-      setResult(labels.done.replace("{created}", String(created)).replace("{existing}", String(existing)).replace("{errors}", String(p.errors.length)));
+      setResult(
+        labels.done.replace("{created}", String(created)).replace("{existing}", String(existing)).replace("{errors}", String(p.errors.length)) +
+          (consents ? " " + labels.consentsSaved.replace("{n}", String(consents)) : ""),
+      );
       setPreview(null);
       router.refresh();
     });
@@ -282,6 +308,13 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
               ))}
             </ul>
           )}
+          <label className="flex items-start gap-2 rounded-md border border-green-200 bg-green-50 p-2" data-testid="consent-all">
+            <input type="checkbox" className="mt-0.5" checked={consentAll} onChange={(e) => setConsentAll(e.target.checked)} />
+            <span>
+              <span className="font-medium text-green-900">{labels.consentAll}</span>
+              <span className="mt-0.5 block text-xs text-green-800/80">{labels.consentAllHint}</span>
+            </span>
+          </label>
           <div className="rounded-md bg-stone-50 p-2">
             <p className="mb-1 text-xs font-medium text-stone-600">{labels.assignTo}</p>
             <OwnerPicker operators={operators} value={owners} onChange={setOwners} labels={labels} />
@@ -306,6 +339,14 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
         <p role="status" className="mt-2 text-sm text-green-700" data-testid="import-result">
           {result}
         </p>
+      )}
+      {errorRows > 0 && fileName && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50 p-2">
+          <Button type="button" variant="outline" disabled={pending} onClick={downloadErrors} data-testid="download-errors">
+            ⬇ {labels.downloadErrors.replace("{n}", String(errorRows))}
+          </Button>
+          <span className="text-xs text-red-800">{labels.downloadErrorsHint}</span>
+        </div>
       )}
     </details>
   );

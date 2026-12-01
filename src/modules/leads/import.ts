@@ -1,7 +1,7 @@
 import type { ContactSource } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { toLead, type LeadRow, type Mapping, type RowError } from "./mapping";
+import { parseDate, toLead, type LeadRow, type Mapping, type RowError } from "./mapping";
 import type { Sheet } from "./parse";
 
 export type ImportOptions = {
@@ -17,6 +17,12 @@ export type ImportOptions = {
   to?: number;
   /** Fortsetzung der Reihum-Verteilung (= Anzahl bereits neu angelegter Leads) */
   turnStart?: number;
+  /**
+   * Sammelbestätigung des Administrators: alle Kunden der Datei haben in Werbeanrufe eingewilligt (Nachweis liegt dem Unternehmen vor).
+   * Zeilen ohne eigene Einwilligung bekommen eine; Datum = Einwilligungsdatum der Zeile, sonst Importdatum.
+   * Nicht für Kunden mit widerrufener Einwilligung oder im Status „Nicht anrufen“.
+   */
+  consentAll?: { confirmedBy: string };
 };
 
 export type ImportReport = {
@@ -65,6 +71,15 @@ export async function importLeads(sheet: Sheet, mapping: Mapping, opt: ImportOpt
   );
   const now = new Date();
   const extraOf = (l: LeadRow) => l.extra.map((e) => ({ ...e, file: opt.sourceRef, at: now.toISOString() }));
+  const day = now.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" });
+  if (opt.consentAll) {
+    for (const l of leads) {
+      if (l.consent) continue;
+      const date = l.consentDateRaw ? parseDate(l.consentDateRaw) : null;
+      l.consent = { grantedAt: date ?? now, source: `Import: ${opt.sourceRef} (Sammelbestätigung)`, proof: `Bestätigt durch ${opt.consentAll.confirmedBy} am ${day}` };
+      l.warnings = l.warnings.filter((w) => w !== "CONSENT_WITHOUT_DATE");
+    }
+  }
   const consentSource = (l: LeadRow) => l.consent?.source || `${opt.source === "PARTNER" ? "Partner" : "Import"}: ${opt.sourceRef}`;
 
   // kleine Transaktionen mit großzügigem Zeitlimit: entfernte Datenbank (Vercel/Neon) braucht je Abfrage einige ms
@@ -84,7 +99,10 @@ export async function importLeads(sheet: Sheet, mapping: Mapping, opt: ImportOpt
           const fill = <T,>(a: T | null | undefined, b: T | null) => (a === null || a === undefined || a === "" ? (b ?? undefined) : undefined);
           const known = new Set(cur.phones.map((p) => p.e164));
           const newPhones = l.phones.filter((p) => !known.has(p.e164) && !existingPhones.has(p.e164));
-          const prevExtra = Array.isArray(cur.importData) ? (cur.importData as object[]) : [];
+          const prevExtra = Array.isArray(cur.importData) ? (cur.importData as { label?: string; value?: string }[]) : [];
+          // erneuter Import derselben Datei: nichts doppelt
+          const newExtra = extraOf(l).filter((e) => !prevExtra.some((x) => x.label === e.label && x.value === e.value));
+          const newNote = l.notes && !(cur.notes ?? "").includes(l.notes) ? l.notes : null;
           await tx.contact.update({
             where: { id: existingId },
             data: {
@@ -96,15 +114,18 @@ export async function importLeads(sheet: Sheet, mapping: Mapping, opt: ImportOpt
               city: fill(cur.city, l.city),
               country: l.country && (!cur.country || (cur.country === "DE" && !cur.street)) ? l.country : undefined,
               whatsapp: fill(cur.whatsapp, l.whatsapp),
-              notes: l.notes ? [cur.notes, l.notes].filter(Boolean).join("\n") : undefined,
+              notes: newNote ? [cur.notes, newNote].filter(Boolean).join("\n") : undefined,
               company: !cur.company && l.company ? { create: { name: l.company } } : undefined,
-              importData: l.extra.length ? [...prevExtra, ...extraOf(l)] : undefined,
+              importData: newExtra.length ? [...prevExtra, ...newExtra] : undefined,
               phones: newPhones.length ? { create: newPhones.map((p) => ({ e164: p.e164, raw: p.raw, isPrimary: cur.phones.length === 0 && p === newPhones[0] })) } : undefined,
             },
           });
           newPhones.forEach((p) => existingPhones.set(p.e164, existingId));
-          if (l.notes) await tx.activity.create({ data: { contactId, userId: opt.userId, type: "COMMENT", body: l.notes, data: { via: "import", file: opt.sourceRef } } });
-          if (l.consent) {
+          if (newNote) await tx.activity.create({ data: { contactId, userId: opt.userId, type: "COMMENT", body: newNote, data: { via: "import", file: opt.sourceRef } } });
+          const consents = l.consent ? await tx.consent.findMany({ where: { contactId, type: "CALLS" }, select: { status: true, source: true } }) : [];
+          const blocked = cur.leadStatus === "DO_NOT_CALL" || consents.some((x) => x.status === "REVOKED");
+          const already = consents.some((x) => x.status === "GRANTED" && x.source === consentSource(l));
+          if (l.consent && !blocked && !already) {
             // neue Einwilligung als zusätzlicher Nachweis anhängen (Historie bleibt erhalten)
             await tx.consent.create({ data: { contactId, type: "CALLS", status: "GRANTED", grantedAt: l.consent.grantedAt, source: consentSource(l), proof: l.consent.proof } });
             report.consents++;

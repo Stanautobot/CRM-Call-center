@@ -466,6 +466,12 @@ export const en: Dictionary = {
     reasons: { NO_NAME: "no name", BAD_PRICE: "invalid price", BAD_VAT: "VAT must be 0, 7 or 19", UNKNOWN_SUPPLIER: "unknown supplier", DUPLICATE_SKU: "duplicate article no." },
   },
   pool: {
+    errorColumn: "Error",
+    downloadErrors: "Download rows with errors as Excel ({n})",
+    downloadErrorsHint: "Fix the rows and upload the same file again — customers already imported are not duplicated.",
+    consentAll: "All customers in this file have consented to sales calls (we hold the proof).",
+    consentAllHint: "Stores a consent for every customer without their own entry (source: this file, date: consent date or today, confirmed by you). Not for customers who revoked consent or are “Do not call”. For customers already imported: import the same file again with this box ticked.",
+    consentsSaved: "Consents stored: {n}.",
     searchButton: "Search",
     dropTitle: "Drop an Excel file here or click to choose",
     dropHint: ".xlsx or .csv, up to 4 MB — checking starts right away",

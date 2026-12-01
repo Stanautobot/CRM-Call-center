@@ -464,6 +464,12 @@ export const de = {
     reasons: { NO_NAME: "ohne Namen", BAD_PRICE: "Preis ungültig", BAD_VAT: "USt. muss 0, 7 oder 19 sein", UNKNOWN_SUPPLIER: "unbekannter Lieferant", DUPLICATE_SKU: "Artikelnummer doppelt" },
   },
   pool: {
+    errorColumn: "Fehler",
+    downloadErrors: "Fehlerzeilen als Excel herunterladen ({n})",
+    downloadErrorsHint: "Zeilen korrigieren und dieselbe Datei erneut hochladen — bereits importierte Kunden werden nicht doppelt angelegt.",
+    consentAll: "Alle Kunden in dieser Datei haben in Werbeanrufe eingewilligt (der Nachweis liegt uns vor).",
+    consentAllHint: "Speichert für jeden Kunden ohne eigene Angabe eine Einwilligung (Quelle: diese Datei, Datum: Einwilligungsdatum oder heute, bestätigt durch Sie). Nicht für Kunden mit Widerruf oder „Nicht anrufen“. Auch für bereits importierte Kunden: dieselbe Datei mit diesem Häkchen erneut importieren.",
+    consentsSaved: "Einwilligungen gespeichert: {n}.",
     searchButton: "Suchen",
     dropTitle: "Excel-Datei hierher ziehen oder klicken zum Auswählen",
     dropHint: ".xlsx oder .csv, bis 4 MB — die Prüfung startet sofort",

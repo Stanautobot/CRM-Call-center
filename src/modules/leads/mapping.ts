@@ -105,6 +105,8 @@ export type LeadRow = {
   company: string | null;
   locale: "de" | "ru" | "en";
   consent: { grantedAt: Date; source: string | null; proof: string | null } | null;
+  /** Rohwert der Spalte Einwilligungsdatum (für die Sammelbestätigung beim Import) */
+  consentDateRaw: string | null;
   notes: string | null;
   street: string | null;
   zip: string | null;
@@ -174,6 +176,7 @@ export function toLead(cells: string[], mapping: Mapping, rowNumber: number, hea
       company: get("company") || null,
       locale: LOCALES[get("locale").toLowerCase()] ?? "de",
       consent,
+      consentDateRaw: get("consentDate") || null,
       notes: get("notes") || null,
       street: get("street") || null,
       zip: get("zip") || null,

@@ -102,4 +102,34 @@ describe("Lead-Import (DB)", () => {
     expect((b.importData as { label: string }[]).map((e) => e.label)).toEqual(["Geburtstag"]);
     expect(await prisma.activity.count({ where: { contactId: existing.id, type: "COMMENT", body: "Ruft zurück" } })).toBe(1);
   });
+
+  it("Sammelbestätigung Einwilligung: neue und bestehende Kunden bekommen eine, Widerruf/Nicht anrufen nicht; erneuter Import ohne Duplikate", async () => {
+    const old = await makeContact("+493514007777", { lastName: "Altkunde" });
+    const revoked = await makeContact("+493514008888", { lastName: "Widerruf" });
+    await prisma.consent.create({ data: { contactId: revoked.id, type: "CALLS", status: "REVOKED", source: "Telefon", revokedAt: new Date() } });
+    const buf = await xlsx([
+      ["Vorname", "Nachname", "Telefon", "Einwilligung", "Einwilligungsdatum", "Notiz", "Extra"],
+      ["Neu", "Kunde", "0351 4006666", "", "", "Notiz A", "X"],
+      ["Mit", "Datum", "0351 4005555", "ja", "", "", ""],
+      ["Alt", "Altkunde", "0351 4007777", "", "", "Notiz B", "Y"],
+      ["W", "Widerruf", "0351 4008888", "", "", "", ""],
+    ]);
+    const sheet = await parseSheet(buf, "zustimmung.xlsx");
+    const opt = { userId, source: "EXCEL_IMPORT" as const, sourceRef: "zustimmung.xlsx", consentAll: { confirmedBy: "Admin" } };
+    const r1 = await importLeads(sheet, guessMapping(sheet.headers), opt);
+    expect(r1).toMatchObject({ created: 2, existing: 2, consents: 3 });
+    const neu = await prisma.contact.findFirstOrThrow({ where: { lastName: "Kunde" }, include: { consents: true } });
+    expect(neu.consents[0]).toMatchObject({ status: "GRANTED", type: "CALLS", source: "Import: zustimmung.xlsx (Sammelbestätigung)" });
+    expect(neu.consents[0].proof).toContain("Bestätigt durch Admin");
+    expect(await prisma.consent.count({ where: { contactId: old.id, status: "GRANTED" } })).toBe(1);
+    expect(await prisma.consent.count({ where: { contactId: revoked.id, status: "GRANTED" } })).toBe(0);
+
+    // dieselbe Datei noch einmal: keine doppelten Einwilligungen, Notizen, weiteren Angaben
+    const r2 = await importLeads(sheet, guessMapping(sheet.headers), opt);
+    expect(r2).toMatchObject({ created: 0, existing: 4, consents: 0 });
+    const a = await prisma.contact.findUniqueOrThrow({ where: { id: old.id } });
+    expect(a.notes).toBe("Notiz B");
+    expect((a.importData as unknown[]).length).toBe(1);
+    expect(await prisma.activity.count({ where: { contactId: old.id, type: "COMMENT" } })).toBe(1);
+  });
 });
