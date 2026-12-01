@@ -27,6 +27,20 @@ describe("Administrator: neue Leads importieren, je Herkunft verteilen, Webformu
     boris = (await makeAgent("Boris", "102")).id;
   });
 
+  it("Import in Teilen (from/to, turnStart): alle Zeilen genau einmal, Reihum-Verteilung läuft über die Teile weiter", async () => {
+    const rows = Array.from({ length: 7 }, (_, i) => ["V" + i, "Teil" + i, `0351 55500${10 + i}`, "", "", "", "", "", "", "", "", "", "", ""]);
+    const sheet = await parseSheet(await xlsx([HEAD, ...rows]), "teile.xlsx");
+    const m = guessMapping(sheet.headers);
+    let created = 0;
+    for (let from = 0; from < 7; from += 3) {
+      const r = await importLeads(sheet, m, { userId: adminId, source: "EXCEL_IMPORT", sourceRef: "teile.xlsx", owners: [anna, boris], from, to: from + 3, turnStart: created });
+      created += r.created;
+    }
+    expect(created).toBe(7);
+    expect(await prisma.contact.count({ where: { sourceRef: "teile.xlsx", ownerId: anna } })).toBe(4);
+    expect(await prisma.contact.count({ where: { sourceRef: "teile.xlsx", ownerId: boris } })).toBe(3);
+  });
+
   it("Excel im Einheitsformat: Adresse übernommen, reihum auf Operatoren verteilt, Fehlerzeilen ausgelassen", async () => {
     const sheet = await parseSheet(
       await xlsx([

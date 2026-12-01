@@ -309,6 +309,12 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Alle Spalten werden übernommen: bekannte Spalten in die Felder (neu: Land, WhatsApp; Firma jetzt in der Karte sichtbar), die Notiz wird Kommentar des Leads, alle übrigen Spalten mit Inhalt landen in `Contact.importData` und erscheinen in der Kundenkarte unter „Weitere Angaben“ (mit Dateiname als Quelle).
 - Bestehender Kunde (gleiche Nummer oder E-Mail): nichts wird überschrieben; leere Felder werden ergänzt, neue Nummern hinzugefügt, weitere Angaben angehängt, Notiz als Kommentar in die Historie.
 
+## Lead-Import in Teilen (2026-12-01)
+
+- Rückmeldung: auf Vercel „Datei wird nicht geladen“. Lokal läuft derselbe Import. Wahrscheinliche Ursache: entfernte Datenbank → Prisma-Transaktion (Standard 5 s) für 200 Zeilen läuft ab bzw. Zeitlimit der Vercel-Funktion.
+- Abhilfe: Transaktionen à 25 Zeilen mit Zeitlimit 60 s; der Browser importiert in Teilen à 100 gültige Zeilen (mehrere Aufrufe, Reihum-Verteilung läuft weiter) und zeigt den Fortschritt; `maxDuration = 60` für die Seite. Bricht ein Teil ab, steht da, wie viele schon importiert sind; erneuter Import legt keine Duplikate an.
+- Vorschau startet sofort nach Auswahl der Datei; Serverfehler werden protokolliert (Vercel → Logs: „lead import failed“).
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

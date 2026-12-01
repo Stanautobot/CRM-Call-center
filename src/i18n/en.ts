@@ -492,6 +492,8 @@ export const en: Dictionary = {
     summary: "{valid} of {total} rows valid, {errors} with errors (not imported).",
     columns: "Detected columns",
     extraField: "additional info",
+    progress: "Importing … {done} of {total}",
+    reading: "Reading file …",
     row: "Row",
     assignTo: "Assign new leads to",
     noOwnerHint: "None selected: leads stay unassigned (distribute below).",

@@ -51,15 +51,26 @@ export async function previewLeadImportAction(fd: FormData) {
   };
 }
 
-/** Import: neue Leads (Quelle Excel-Import) reihum den gewählten Operatoren zuweisen — oder nicht zugewiesen. */
+/**
+ * Import: neue Leads (Quelle Excel-Import) reihum den gewählten Operatoren zuweisen — oder nicht zugewiesen.
+ * In Teilen: der Browser ruft die Aktion mit from/to mehrmals auf (Zeitlimit je Anfrage auf Vercel).
+ */
 export async function runLeadImportAction(fd: FormData) {
   const u = await admin();
   const r = await readFile(fd);
   if ("error" in r) return { ok: false as const, error: r.error };
   const owners = z.array(z.string().min(1)).max(50).parse(JSON.parse(String(fd.get("owners") ?? "[]")));
-  const report = await importLeads(r.sheet, guessMapping(r.sheet.headers), { userId: u.id, source: "EXCEL_IMPORT", sourceRef: r.name, owners });
-  refresh();
-  return { ok: true as const, report };
+  const num = (k: string) => (fd.get(k) == null ? undefined : z.coerce.number().int().min(0).parse(fd.get(k)));
+  const from = num("from");
+  const to = num("to");
+  try {
+    const report = await importLeads(r.sheet, guessMapping(r.sheet.headers), { userId: u.id, source: "EXCEL_IMPORT", sourceRef: r.name, owners, from, to, turnStart: num("turnStart") });
+    refresh();
+    return { ok: true as const, report };
+  } catch (e) {
+    console.error("lead import failed", r.name, from, to, e instanceof Error ? e.message : e);
+    return { ok: false as const, error: "SERVER" as const };
+  }
 }
 
 export async function assignLeadsAction(contactIds: string[], ownerIds: string[]) {

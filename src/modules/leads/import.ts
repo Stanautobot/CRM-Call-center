@@ -12,6 +12,11 @@ export type ImportOptions = {
   isB2C?: boolean;
   /** neue Leads reihum diesen Operatoren zuweisen (leer = nicht zugewiesen) */
   owners?: string[];
+  /** Import in Teilen (Vercel: Zeitlimit je Anfrage): nur gültige Zeilen [from, to) verarbeiten */
+  from?: number;
+  to?: number;
+  /** Fortsetzung der Reihum-Verteilung (= Anzahl bereits neu angelegter Leads) */
+  turnStart?: number;
 };
 
 export type ImportReport = {
@@ -45,10 +50,11 @@ export function validateSheet(sheet: Sheet, mapping: Mapping) {
 }
 
 export async function importLeads(sheet: Sheet, mapping: Mapping, opt: ImportOptions): Promise<ImportReport> {
-  const { leads, errors } = validateSheet(sheet, mapping);
+  const { leads: all, errors } = validateSheet(sheet, mapping);
+  const leads = all.slice(opt.from ?? 0, opt.to ?? all.length);
   const report: ImportReport = { total: sheet.rows.length, created: 0, existing: 0, addedToCampaign: 0, consents: 0, errors, warnings: [], assigned: {} };
   const owners = opt.owners ?? [];
-  let turn = 0;
+  let turn = opt.turnStart ?? 0;
 
   const existingPhones = new Map(
     (await prisma.phone.findMany({ where: { e164: { in: leads.flatMap((l) => l.phones.map((p) => p.e164)) }, contact: { deletedAt: null } } })).map((p) => [p.e164, p.contactId]),
@@ -61,9 +67,11 @@ export async function importLeads(sheet: Sheet, mapping: Mapping, opt: ImportOpt
   const extraOf = (l: LeadRow) => l.extra.map((e) => ({ ...e, file: opt.sourceRef, at: now.toISOString() }));
   const consentSource = (l: LeadRow) => l.consent?.source || `${opt.source === "PARTNER" ? "Partner" : "Import"}: ${opt.sourceRef}`;
 
-  for (let i = 0; i < leads.length; i += 200) {
+  // kleine Transaktionen mit großzügigem Zeitlimit: entfernte Datenbank (Vercel/Neon) braucht je Abfrage einige ms
+  const CHUNK = 25;
+  for (let i = 0; i < leads.length; i += CHUNK) {
     await prisma.$transaction(async (tx) => {
-      for (const l of leads.slice(i, i + 200)) {
+      for (const l of leads.slice(i, i + CHUNK)) {
         for (const w of l.warnings) report.warnings.push({ row: l.row, reason: w, value: "" });
         const existingId = l.phones.map((p) => existingPhones.get(p.e164)).find(Boolean) ?? (l.email ? existingEmails.get(l.email) : undefined);
         let contactId: string;
@@ -142,7 +150,7 @@ export async function importLeads(sheet: Sheet, mapping: Mapping, opt: ImportOpt
           report.addedToCampaign += r.count;
         }
       }
-    });
+    }, { timeout: 60_000, maxWait: 20_000 });
   }
 
   await audit({

@@ -490,6 +490,8 @@ export const de = {
     summary: "{valid} von {total} Zeilen gültig, {errors} mit Fehlern (werden nicht importiert).",
     columns: "Erkannte Spalten",
     extraField: "Weitere Angaben",
+    progress: "Importiere … {done} von {total}",
+    reading: "Datei wird gelesen …",
     row: "Zeile",
     assignTo: "Neue Leads zuweisen an",
     noOwnerHint: "Keiner gewählt: Leads bleiben nicht zugewiesen (hier unten verteilen).",

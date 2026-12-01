@@ -492,6 +492,8 @@ export const ru: Dictionary = {
     summary: "Корректных строк: {valid} из {total}, с ошибками: {errors} (не импортируются).",
     columns: "Распознанные колонки",
     extraField: "доп. данные",
+    progress: "Импорт … {done} из {total}",
+    reading: "Читаю файл …",
     row: "Строка",
     assignTo: "Назначить новых лидов",
     noOwnerHint: "Никто не выбран: лиды останутся неназначенными (распределите ниже).",

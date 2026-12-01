@@ -15,6 +15,9 @@ import { contactName } from "@/modules/contacts/search";
 import { formatPhone } from "@/lib/phone";
 import { cn } from "@/lib/cn";
 
+/** Server-Aktionen dieser Seite (Excel-Import) dürfen länger laufen (Vercel). */
+export const maxDuration = 60;
+
 type SP = { f?: string; q?: string; page?: string };
 
 /**

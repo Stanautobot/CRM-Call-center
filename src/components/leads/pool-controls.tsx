@@ -130,13 +130,55 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const fd = () => {
+  const [progress, setProgress] = useState<string | null>(null);
+  const fd = (extra: Record<string, number> = {}) => {
     const f = new FormData();
     const file = fileRef.current?.files?.[0];
     if (file) f.set("file", file);
     f.set("owners", JSON.stringify(owners));
+    for (const [k, v] of Object.entries(extra)) f.set(k, String(v));
     return f;
   };
+  const showError = (code: string) => setError(labels.errors[code as keyof P["errors"]] ?? code);
+  /** Vorschau sofort nach Auswahl der Datei (und über den Knopf erneut). */
+  const runPreview = () =>
+    start(async () => {
+      setError(null);
+      setResult(null);
+      setPreview(null);
+      const file = fileRef.current?.files?.[0];
+      if (!file) return showError("NO_FILE");
+      if (file.size > 4 * 1024 * 1024) return showError("TOO_LARGE");
+      if (/\.(xls|ods|numbers)$/i.test(file.name)) return showError("OLD_FORMAT");
+      const r = await previewLeadImportAction(fd()).catch(() => ({ ok: false as const, error: "SERVER" as const }));
+      if (!r.ok) return showError(String(r.error));
+      setPreview(r);
+    });
+  /** Import in Teilen à 100 gültige Zeilen, mit Fortschritt; bricht bei Fehler ab und meldet, wie weit er kam. */
+  const runImport = (p: Preview) =>
+    start(async () => {
+      setError(null);
+      const STEP = 100;
+      let created = 0;
+      let existing = 0;
+      for (let from = 0; from < p.valid; from += STEP) {
+        setProgress(labels.progress.replace("{done}", String(from)).replace("{total}", String(p.valid)));
+        const r = await runLeadImportAction(fd({ from, to: from + STEP, turnStart: created })).catch(() => ({ ok: false as const, error: "SERVER" as const }));
+        if (!r.ok) {
+          setProgress(null);
+          showError(String(r.error));
+          if (created + existing > 0) setResult(labels.done.replace("{created}", String(created)).replace("{existing}", String(existing)).replace("{errors}", String(p.errors.length)));
+          router.refresh();
+          return;
+        }
+        created += r.report.created;
+        existing += r.report.existing;
+      }
+      setProgress(null);
+      setResult(labels.done.replace("{created}", String(created)).replace("{existing}", String(existing)).replace("{errors}", String(p.errors.length)));
+      setPreview(null);
+      router.refresh();
+    });
   return (
     <details className="mb-4 rounded-lg border border-stone-200 bg-white p-3" data-testid="lead-import" open>
       <summary className="cursor-pointer text-sm font-medium">📥 {labels.importTitle}</summary>
@@ -154,28 +196,14 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
           aria-label={labels.file}
           className="text-sm"
           data-testid="import-file"
-          onChange={() => {
-            setPreview(null);
-            setResult(null);
-          }}
+          onChange={runPreview}
         />
         <Button
           type="button"
           variant="outline"
           disabled={pending}
           data-testid="import-preview"
-          onClick={() =>
-            start(async () => {
-              setError(null);
-              const file = fileRef.current?.files?.[0];
-              if (!file) return setError(labels.errors.NO_FILE);
-              if (file.size > 4 * 1024 * 1024) return setError(labels.errors.TOO_LARGE);
-              if (/\.(xls|ods|numbers)$/i.test(file.name)) return setError(labels.errors.OLD_FORMAT);
-              const r = await previewLeadImportAction(fd()).catch(() => ({ ok: false as const, error: "SERVER" as const }));
-              if (!r.ok) return setError(labels.errors[String(r.error) as keyof P["errors"]] ?? String(r.error));
-              setPreview(r);
-            })
-          }
+          onClick={runPreview}
         >
           {labels.preview}
         </Button>
@@ -212,20 +240,16 @@ export function LeadImport({ operators, labels, fieldNames }: { operators: Op[];
             type="button"
             disabled={pending || preview.valid === 0}
             data-testid="import-run"
-            onClick={() =>
-              start(async () => {
-                setError(null);
-                const r = await runLeadImportAction(fd()).catch(() => ({ ok: false as const, error: "SERVER" as const }));
-                if (!r.ok) return setError(labels.errors[String(r.error) as keyof P["errors"]] ?? String(r.error));
-                setResult(labels.done.replace("{created}", String(r.report.created)).replace("{existing}", String(r.report.existing)).replace("{errors}", String(r.report.errors.length)));
-                setPreview(null);
-                router.refresh();
-              })
-            }
+            onClick={() => runImport(preview)}
           >
             {labels.importRun.replace("{n}", String(preview.valid))}
           </Button>
         </div>
+      )}
+      {pending && (
+        <p role="status" className="mt-2 text-sm text-stone-600" data-testid="import-progress">
+          ⏳ {progress ?? labels.reading}
+        </p>
       )}
       {result && (
         <p role="status" className="mt-2 text-sm text-green-700" data-testid="import-result">
