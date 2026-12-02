@@ -349,3 +349,20 @@ test("Fünfstellige Kundennummer: in Tabelle, Karte und Suche", async ({ page })
   const all = await db.contact.findMany({ select: { customerNo: true } });
   expect(new Set(all.map((x) => x.customerNo)).size).toBe(all.length);
 });
+
+test("Anrufen ohne gespeicherte Einwilligung: keine Rückfrage, Zoiper wird geöffnet, Historie vermerkt es", async ({ page }) => {
+  await login(page, "agent1@demo.local");
+  const lead = await db.contact.create({
+    data: { lastName: "OhneEinwilligung", ownerId: await agentId("agent1@demo.local"), phones: { create: [{ e164: "+4935199887766", raw: "0351 99887766", isPrimary: true }] } },
+  });
+  let asked = false;
+  page.on("dialog", (d) => {
+    asked = true;
+    void d.dismiss();
+  });
+  await page.goto(`/agent/leads?q=${lead.customerNo}`);
+  await row(page, lead.id).getByRole("button", { name: /^Anrufen/ }).click();
+  await expect.poll(async () => db.activity.count({ where: { contactId: lead.id, type: "CALL_STARTED" } })).toBeGreaterThan(0);
+  expect(asked).toBe(false);
+  expect((await db.activity.findFirstOrThrow({ where: { contactId: lead.id, type: "CALL_STARTED" }, orderBy: { createdAt: "desc" } })).data).toMatchObject({ withoutConsent: true });
+});

@@ -365,6 +365,12 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Administrator, Team-Dashboard, Block „Telefonie · Zadarma“: Modus (nicht verbunden / Testmodus / Live), „Verbindung prüfen“ (Guthaben, SIP-Nummern), „Anrufe der letzten 7 Tage“ (Statistik, Zuordnung zu Leads über die Nummer). Nur lesen: nichts wird gespeichert, nichts gewählt. Grenzen der API: 100 Anfragen/Minute, Statistik 3/Minute.
 - Vorbereitet, noch nicht aktiv: Prüfung der Webhook-Signatur (NOTIFY_START/END, NOTIFY_OUT_START/END, NOTIFY_RECORD). Offen beim Auftraggeber: Anrufergebnisse in die Kundenhistorie? Click-to-Call (Rückruf über Zadarma)? SMS über Zadarma? Verhältnis zu Fonial/Zoiper.
 
+## Anrufen ohne Rückfrage zur Einwilligung (2026-12-02)
+
+- Auftraggeber: alle Kunden seiner Datenbank haben in Anrufe eingewilligt; die Rückfrage „keine Einwilligung (UWG §7) … Fortfahren?“ beim Klick auf „Anrufen“ entfällt.
+- Ohne gespeicherte Einwilligung wird das am Eintrag „Anruf gestartet“ vermerkt (`withoutConsent: true`) — Nachweis, falls nachgefragt wird. Die Verantwortung für die Einwilligungen liegt beim Auftraggeber.
+- Unverändert: Sperrliste und Status „Nicht anrufen“ blockieren den Anruf; Kampagnenanrufe prüfen weiterhin die Einwilligung (alter Bereich, nicht erweitert). Empfehlung bleibt: Einwilligung beim Import per Sammelbestätigung speichern.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

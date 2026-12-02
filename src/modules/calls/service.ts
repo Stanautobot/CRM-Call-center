@@ -55,8 +55,11 @@ export async function dial(input: {
 
   const now = input.now ?? new Date();
   if (contactId) {
+    // Nachweis: Anruf ohne gespeicherte Werbe-Einwilligung (keine Rückfrage mehr, Vorgabe des Auftraggebers 2026-12-02)
+    const c = await prisma.contact.findUnique({ where: { id: contactId }, include: { consents: true } });
+    const withoutConsent = c ? !marketingCallAllowed(c) : false;
     await prisma.activity.create({
-      data: { contactId, userId: input.agentId, type: "CALL_STARTED", data: { e164, campaignId: input.campaignId ?? null }, createdAt: now },
+      data: { contactId, userId: input.agentId, type: "CALL_STARTED", data: { e164, campaignId: input.campaignId ?? null, ...(withoutConsent ? { withoutConsent: true } : {}) }, createdAt: now },
     });
   }
   await audit({ userId: input.agentId, action: "dial", entityType: "Contact", entityId: contactId, meta: { e164 } });

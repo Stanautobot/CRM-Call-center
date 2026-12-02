@@ -38,7 +38,7 @@ export function CallButton({
   const [info, setInfo] = useState<string | null>(null);
 
   function onClick() {
-    if (noConsent && !window.confirm(labels.noConsentConfirm)) return;
+    // keine Rückfrage mehr (Vorgabe des Auftraggebers: Kunden haben eingewilligt); ohne gespeicherte Einwilligung vermerkt der Server das in der Historie
     setError(null);
     start(async () => {
       const res = await dialAction({ number: e164, contactId, campaignId });
