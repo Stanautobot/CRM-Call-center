@@ -1007,7 +1007,7 @@ export const de = {
       use: "Verwenden",
       current: "aktuell",
       invalid: "Ungültige Nummer.",
-      copied: "Nummer {number} kopiert",
+      copied: "Nummer {number} kopiert — falls Zoiper sie nicht übernimmt: in Zoiper einfügen (Strg+V / ⌘+V). Dauerhaft lösen: Mein Konto → Varianten testen.",
     },
     changePassword: "Passwort ändern",
     current: "Aktuelles Passwort",

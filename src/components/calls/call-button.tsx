@@ -40,8 +40,12 @@ export function CallButton({
   function onClick() {
     // keine Rückfrage mehr (Vorgabe des Auftraggebers: Kunden haben eingewilligt); ohne gespeicherte Einwilligung vermerkt der Server das in der Historie
     setError(null);
+    const request = dialAction({ number: e164, contactId, campaignId });
+    // Zwischenablage NOCH IM KLICK anstoßen (Safari & Co. erlauben das Kopieren nur direkt nach dem Klick, nicht nach der Server-Antwort).
+    // Inhalt kommt aus der Antwort (gewähltes Nummernformat); ohne Nummer (Zadarma/Fehler) wird nichts kopiert.
+    const copied = copyFromPromise(request.then((r) => (r.ok && !r.data.zadarma ? r.data.copyText : null)));
     start(async () => {
-      const res = await dialAction({ number: e164, contactId, campaignId });
+      const res = await request;
       if (!res.ok) {
         setError((labels.errors[res.error] ?? res.error) + ("detail" in res && res.detail ? ` — ${res.detail}` : ""));
         return;
@@ -53,15 +57,10 @@ export function CallButton({
         router.refresh();
         return;
       }
-      if (res.data.copyText) {
-        // Notlösung, falls das Softphone die Nummer aus dem Link nicht übernimmt: Strg+V in Zoiper
-        try {
-          await navigator.clipboard.writeText(res.data.copyText);
-          setInfo(`📋 ${labels.copied.replace("{number}", res.data.copyText)}`);
-          setTimeout(() => setInfo(null), 4000);
-        } catch {
-          /* Zwischenablage nicht erlaubt — kein Problem */
-        }
+      if (res.data.copyText && (await copied)) {
+        // Falls Zoiper die Nummer aus dem Link nicht übernimmt: in Zoiper einfügen (Strg+V / ⌘+V)
+        setInfo(`📋 ${labels.copied.replace("{number}", res.data.copyText)}`);
+        setTimeout(() => setInfo(null), 8000);
       }
       if (res.data.dialLink) {
         const a = document.createElement("a");
@@ -126,5 +125,38 @@ export function CallButton({
         </span>
       )}
     </span>
+  );
+}
+
+/** Text in die Zwischenablage — synchron im Klick gestartet, Inhalt folgt (ClipboardItem mit Promise); Rückfall: writeText. */
+function copyFromPromise(text: Promise<string | null>): Promise<boolean> {
+  try {
+    if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+      const blob = text.then((t) => {
+        if (!t) throw new Error("nichts zu kopieren");
+        return new Blob([t], { type: "text/plain" });
+      });
+      return navigator.clipboard
+        .write([new ClipboardItem({ "text/plain": blob })])
+        .then(() => true)
+        .catch(async () => {
+          const t = await text;
+          if (!t) return false;
+          return navigator.clipboard.writeText(t).then(
+            () => true,
+            () => false,
+          );
+        });
+    }
+  } catch {
+    /* ältere Browser */
+  }
+  return text.then((t) =>
+    t
+      ? navigator.clipboard.writeText(t).then(
+          () => true,
+          () => false,
+        )
+      : false,
   );
 }

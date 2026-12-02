@@ -1009,7 +1009,7 @@ export const en: Dictionary = {
       use: "Use",
       current: "current",
       invalid: "Invalid number.",
-      copied: "Number {number} copied",
+      copied: "Number {number} copied — if Zoiper did not take it: paste in Zoiper (Ctrl+V / ⌘+V). To fix for good: My account → Test variants.",
     },
     changePassword: "Change password",
     current: "Current password",

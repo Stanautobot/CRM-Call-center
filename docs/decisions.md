@@ -378,6 +378,12 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Historie: „Anruf gestartet“ mit `via: zadarma`. Testmodus (Sandbox): Anforderung geht an die Sandbox, kein echter Anruf.
 - Abweichung vom Grundsatz 2026-11-29 (nur Zoiper): das Gespräch läuft weiter im Zoiper, das CRM löst nur die Wahl über Zadarma aus.
 
+## „Anrufen“: Nummer zuverlässig in der Zwischenablage (2026-12-02)
+
+- Rückmeldung: Zoiper öffnet sich, die Nummer kommt aber nicht an (weder aus dem Link noch per Einfügen). Ursache der Zwischenablage: Kopieren erst nach der Server-Antwort — Browser (v. a. Safari) erlauben das nur unmittelbar im Klick.
+- Jetzt: Kopieren wird im Klick gestartet (ClipboardItem mit Promise), Inhalt aus der Antwort; Rückfall writeText. Hinweis am Knopf: „in Zoiper einfügen (Strg+V / ⌘+V)“ und „Mein Konto → Varianten testen“, um das Link-Format zu finden, bei dem Zoiper die Nummer selbst übernimmt (tel:/sip:/callto:, Format national/00/+).
+- Mit Zadarma-Durchwahl entfällt das Thema: Zadarma wählt selbst.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.
