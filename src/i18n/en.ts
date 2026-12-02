@@ -31,6 +31,8 @@ export const en: Dictionary = {
     createContact: "Create new lead",
   },
   call: {
+    zadarmaRinging: "☎ Zadarma is connecting: your Zoiper will ring — answer it, then the customer is dialled.",
+    zadarmaSandbox: "☎ Zadarma test mode: call requested (sandbox, no real call).",
     more: "Note / callback time", tableHint: "… or simply pick the status in the lead table.",
     dial: "Call",
     active: "Active call",
@@ -58,6 +60,7 @@ export const en: Dictionary = {
     DO_NOT_CALL: "Do not call",
   },
   errors: {
+    ZADARMA: "Zadarma rejected the call",
     NO_CONSENT: "No consent for marketing calls — campaign call not allowed.",
     INVALID_NUMBER: "Invalid phone number.",
     DO_NOT_CALL: "This number is on the do-not-call list.",
@@ -601,6 +604,12 @@ export const en: Dictionary = {
   },
   team: {
     zadarma: {
+      extensions: "Extension per operator",
+      extensionsHint: "Zadarma PBX extension (100, 101 …) the operator's Zoiper is registered with. With an extension: “Call” → Zoiper rings → answer → Zadarma dials the customer. Empty = Zoiper link only, as before.",
+      available: "PBX extensions",
+      save: "Save",
+      saved: "Saved ✓",
+      extErrors: { INVALID: "Digits only (2–8).", TAKEN: "Another operator already has this extension." },
       title: "Telephony · Zadarma",
       off: "not connected",
       sandbox: "Test mode",

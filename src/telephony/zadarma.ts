@@ -109,3 +109,20 @@ export function verifyZadarmaWebhook(body: Record<string, string>, signature: st
   const b = Buffer.from(signature);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+/**
+ * Rückruf / Click-to-Call (GET /v1/request/callback/): Zadarma ruft zuerst „from“ an (Durchwahl des Operators → Zoiper klingelt),
+ * nach Annahme wird „to“ (Kunde) gewählt. sip = Durchwahl, deren Rufnummer/Aufnahme/Statistik gilt.
+ * predicted: zuerst wird der Kunde angerufen und erst bei Annahme mit dem Operator verbunden.
+ */
+export const zadarmaCallback = (cfg: ZadarmaConfig, from: string, to: string, opt: { sip?: string; predicted?: boolean } = {}, f?: typeof fetch) =>
+  zadarmaCall<{ from: string | number; to: string | number; time: number }>(
+    cfg,
+    "/v1/request/callback/",
+    { from, to, ...(opt.sip ? { sip: opt.sip } : {}), ...(opt.predicted ? { predicted: "predicted" } : {}) },
+    "GET",
+    f,
+  );
+
+/** Durchwahlen der virtuellen Telefonanlage (GET /v1/pbx/internal/). */
+export const zadarmaPbxExtensions = (cfg: ZadarmaConfig, f?: typeof fetch) => zadarmaCall<{ pbx_id: number; numbers: (number | string)[] }>(cfg, "/v1/pbx/internal/", {}, "GET", f);

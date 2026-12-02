@@ -29,6 +29,8 @@ export const de = {
     createContact: "Neuen Lead anlegen",
   },
   call: {
+    zadarmaRinging: "☎ Zadarma verbindet: Ihr Zoiper klingelt gleich — annehmen, dann wird der Kunde gewählt.",
+    zadarmaSandbox: "☎ Testmodus Zadarma: Anruf angefordert (Sandbox, es wird nicht wirklich telefoniert).",
     more: "Notiz / Rückruftermin", tableHint: "… oder einfach den Status in der Lead-Tabelle wählen.",
     dial: "Anrufen",
     active: "Laufender Anruf",
@@ -56,6 +58,7 @@ export const de = {
     DO_NOT_CALL: "Nicht mehr anrufen",
   },
   errors: {
+    ZADARMA: "Zadarma hat den Anruf abgelehnt",
     NO_CONSENT: "Keine Einwilligung für Werbeanrufe — Kampagnenanruf nicht erlaubt.",
     INVALID_NUMBER: "Ungültige Telefonnummer.",
     DO_NOT_CALL: "Diese Nummer steht auf der Sperrliste und darf nicht angerufen werden.",
@@ -599,6 +602,12 @@ export const de = {
   },
   team: {
     zadarma: {
+      extensions: "Durchwahl je Operator",
+      extensionsHint: "Durchwahl der Zadarma-Telefonanlage (100, 101 …), mit der der Zoiper des Operators angemeldet ist. Mit Durchwahl: „Anrufen“ → Zoiper klingelt → annehmen → Zadarma wählt den Kunden. Leer = wie bisher nur Zoiper-Link.",
+      available: "Durchwahlen der Anlage",
+      save: "Speichern",
+      saved: "Gespeichert ✓",
+      extErrors: { INVALID: "Nur Ziffern (2–8).", TAKEN: "Diese Durchwahl hat schon ein anderer Operator." },
       title: "Telefonie · Zadarma",
       off: "nicht verbunden",
       sandbox: "Testmodus",

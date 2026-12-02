@@ -31,6 +31,8 @@ export const ru: Dictionary = {
     createContact: "Создать лид",
   },
   call: {
+    zadarmaRinging: "☎ Zadarma соединяет: сейчас зазвонит ваш Zoiper — ответьте, и начнётся набор клиента.",
+    zadarmaSandbox: "☎ Тестовый режим Zadarma: звонок запрошен (sandbox, реального звонка нет).",
     more: "Заметка / время перезвона", tableHint: "… или просто выберите статус в таблице лидов.",
     dial: "Позвонить",
     active: "Текущий звонок",
@@ -58,6 +60,7 @@ export const ru: Dictionary = {
     DO_NOT_CALL: "Больше не звонить",
   },
   errors: {
+    ZADARMA: "Zadarma отклонила звонок",
     NO_CONSENT: "Нет согласия на рекламные звонки — звонок в кампании запрещён.",
     INVALID_NUMBER: "Неверный номер телефона.",
     DO_NOT_CALL: "Номер в стоп-листе, звонить нельзя.",
@@ -601,6 +604,12 @@ export const ru: Dictionary = {
   },
   team: {
     zadarma: {
+      extensions: "Внутренний номер оператора",
+      extensionsHint: "Внутренний номер АТС Zadarma (100, 101 …), к которому подключён Zoiper оператора. С номером: «Позвонить» → звонит Zoiper → оператор отвечает → Zadarma набирает клиента. Пусто = как раньше, только ссылка в Zoiper.",
+      available: "Внутренние номера АТС",
+      save: "Сохранить",
+      saved: "Сохранено ✓",
+      extErrors: { INVALID: "Только цифры (2–8).", TAKEN: "Этот номер уже у другого оператора." },
       title: "Телефония · Zadarma",
       off: "не подключено",
       sandbox: "Тестовый режим",

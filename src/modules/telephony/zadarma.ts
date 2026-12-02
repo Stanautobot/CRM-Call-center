@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { normalizePhone } from "@/lib/phone";
-import { zadarmaBalance, zadarmaConfig, zadarmaSips, zadarmaStatistics, type ZadarmaConfig } from "@/telephony/zadarma";
+import { audit } from "@/lib/audit";
+import { zadarmaBalance, zadarmaConfig, zadarmaPbxExtensions, zadarmaSips, zadarmaStatistics, type ZadarmaConfig } from "@/telephony/zadarma";
 
 /** Datum für die Statistik: "YYYY-MM-DD HH:MM:SS" in Berliner Zeit. */
 function zdDate(d: Date) {
@@ -16,9 +17,16 @@ export function zadarmaMode(env: NodeJS.ProcessEnv = process.env) {
 /** Verbindung prüfen: Kontostand und SIP-Nummern (nur lesen). */
 export async function zadarmaCheck(cfg: ZadarmaConfig | null = zadarmaConfig(), f?: typeof fetch) {
   if (!cfg) return { ok: false as const, error: "NOT_CONFIGURED" };
-  const [b, s] = await Promise.all([zadarmaBalance(cfg, f), zadarmaSips(cfg, f)]);
+  const [b, s, x] = await Promise.all([zadarmaBalance(cfg, f), zadarmaSips(cfg, f), zadarmaPbxExtensions(cfg, f)]);
   if (!b.ok) return { ok: false as const, error: b.error };
-  return { ok: true as const, sandbox: cfg.sandbox, balance: b.balance, currency: b.currency, sips: s.ok ? s.sips.map((x) => ({ id: x.id, name: x.display_name })) : [] };
+  return {
+    ok: true as const,
+    sandbox: cfg.sandbox,
+    balance: b.balance,
+    currency: b.currency,
+    sips: s.ok ? s.sips.map((v) => ({ id: v.id, name: v.display_name })) : [],
+    extensions: x.ok ? (x.numbers ?? []).map(String) : [],
+  };
 }
 
 /** Anrufe der letzten Tage aus Zadarma, mit zugeordnetem Lead (über die Telefonnummer). Nur lesen — nichts wird gespeichert. */
@@ -50,4 +58,18 @@ export async function zadarmaRecentCalls(days = 7, cfg: ZadarmaConfig | null = z
       };
     }),
   };
+}
+
+/** Administrator: Durchwahl der Zadarma-Telefonanlage je Operator (100, 101 …) — damit „Anrufen“ über Zadarma läuft. Leer = Zoiper-Link wie bisher. */
+export async function setOperatorExtension(adminId: string, userId: string, extension: string) {
+  const ext = extension.trim();
+  if (ext && !/^[0-9]{2,8}$/.test(ext)) return { ok: false as const, error: "INVALID" as const };
+  if (ext && (await prisma.user.findFirst({ where: { extension: ext, NOT: { id: userId } } }))) return { ok: false as const, error: "TAKEN" as const };
+  await prisma.user.update({ where: { id: userId }, data: { extension: ext || null } });
+  await audit({ userId: adminId, action: "set_extension", entityType: "User", entityId: userId, meta: { extension: ext || null } });
+  return { ok: true as const };
+}
+
+export async function listOperatorExtensions() {
+  return prisma.user.findMany({ where: { active: true, role: { in: ["AGENT", "SUPERVISOR", "ADMIN"] } }, select: { id: true, name: true, extension: true }, orderBy: [{ role: "asc" }, { name: "asc" }] });
 }

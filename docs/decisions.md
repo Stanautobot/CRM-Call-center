@@ -371,6 +371,13 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Ohne gespeicherte Einwilligung wird das am Eintrag „Anruf gestartet“ vermerkt (`withoutConsent: true`) — Nachweis, falls nachgefragt wird. Die Verantwortung für die Einwilligungen liegt beim Auftraggeber.
 - Unverändert: Sperrliste und Status „Nicht anrufen“ blockieren den Anruf; Kampagnenanrufe prüfen weiterhin die Einwilligung (alter Bereich, nicht erweitert). Empfehlung bleibt: Einwilligung beim Import per Sammelbestätigung speichern.
 
+## „Anrufen“ über Zadarma (2026-12-02)
+
+- Ist Zadarma eingerichtet und hat der Operator eine Durchwahl der Zadarma-Anlage (Feld `User.extension`, Administrator trägt sie im Block „Telefonie · Zadarma“ auf dem Team-Dashboard ein), löst „Anrufen“ `GET /v1/request/callback/` aus (from = Durchwahl, to = Kundennummer ohne „+“, sip = Durchwahl): Zoiper des Operators klingelt, nach Annahme wählt Zadarma den Kunden. `ZADARMA_PREDICTED=1`: zuerst der Kunde, bei Annahme Verbindung zum Operator.
+- Ohne Durchwahl oder ohne Zadarma: wie bisher Zoiper-Link. Fehler von Zadarma werden mit Grund angezeigt; dann kein Eintrag „Anruf gestartet“.
+- Historie: „Anruf gestartet“ mit `via: zadarma`. Testmodus (Sandbox): Anforderung geht an die Sandbox, kein echter Anruf.
+- Abweichung vom Grundsatz 2026-11-29 (nur Zoiper): das Gespräch läuft weiter im Zoiper, das CRM löst nur die Wahl über Zadarma aus.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

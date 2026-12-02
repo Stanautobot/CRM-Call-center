@@ -25,7 +25,15 @@ describe("Zadarma im CRM (nur lesen)", () => {
   it("Verbindung prüfen: Guthaben und SIP-Nummern; ohne Schlüssel ehrlich „nicht eingerichtet“", async () => {
     expect(await zadarmaCheck(null)).toEqual({ ok: false, error: "NOT_CONFIGURED" });
     const f = (async (url: string) =>
-      new Response(JSON.stringify(url.includes("/v1/sip/") ? { status: "success", sips: [{ id: "523374", display_name: "SIP", lines: 3 }] } : { status: "success", balance: 15.39, currency: "EUR" }))) as unknown as typeof fetch;
-    expect(await zadarmaCheck(cfg, f)).toEqual({ ok: true, sandbox: true, balance: 15.39, currency: "EUR", sips: [{ id: "523374", name: "SIP" }] });
+      new Response(
+        JSON.stringify(
+          url.includes("/v1/sip/")
+            ? { status: "success", sips: [{ id: "523374", display_name: "SIP", lines: 3 }] }
+            : url.includes("/v1/pbx/internal/")
+              ? { status: "success", pbx_id: 1, numbers: [100, 101] }
+              : { status: "success", balance: 15.39, currency: "EUR" },
+        ),
+      )) as unknown as typeof fetch;
+    expect(await zadarmaCheck(cfg, f)).toEqual({ ok: true, sandbox: true, balance: 15.39, currency: "EUR", sips: [{ id: "523374", name: "SIP" }], extensions: ["100", "101"] });
   });
 });
