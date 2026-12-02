@@ -194,6 +194,15 @@ test("Produkte: Lieferant anlegen, Produkt von Hand, Excel-Import, Produkt beim 
   await page.reload();
   await expect(page.getByTestId("catalog-table").locator('[data-product="Cognitive Support E2E"]')).toContainText("26,91");
 
+  // Löschen: alle Produkte des Lieferanten „Supliful“ auswählen → löschen
+  page.once("dialog", (d) => d.accept());
+  await page.getByTestId("catalog-select-by").selectOption({ label: "Lieferant: Supliful" });
+  await expect(page.getByTestId("catalog-bulk")).toContainText("1 ausgewählt");
+  await page.getByTestId("catalog-delete").click();
+  await expect(page.getByTestId("catalog-delete-result")).toContainText("Gelöscht: 1");
+  await expect(page.getByTestId("catalog-table").locator('[data-product="Cognitive Support E2E"]')).toHaveCount(0);
+  expect(await db.product.count({ where: { sku: "STANI-CS-E2E" } })).toBe(0);
+
   // beim Operator im Angebot wählbar
   await page.goto("/agent/leads");
   await expect(page.locator('[data-testid="lead-table"] > tr[data-lead]').first().getByTestId("lead-product").locator("option", { hasText: "Kurkuma 60 Kapseln" })).toHaveCount(1);

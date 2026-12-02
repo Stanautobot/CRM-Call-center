@@ -5,7 +5,7 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { parsePrice, saveSupplier, syncSupplierApi } from "./catalog";
+import { deleteProducts, parsePrice, saveSupplier, syncSupplierApi } from "./catalog";
 
 async function admin() {
   const s = await auth();
@@ -56,4 +56,12 @@ export async function toggleCatalogProductAction(id: string, active: boolean) {
   await audit({ userId: u.id, action: active ? "activate" : "deactivate", entityType: "Product", entityId: id });
   refresh();
   return { ok: true as const };
+}
+
+/** Ausgewählte Produkte löschen (mit Bestellungen: nur deaktivieren). */
+export async function deleteProductsAction(ids: string[]) {
+  const u = await admin();
+  const r = await deleteProducts(u.id, z.array(z.string().min(1)).min(1).max(5000).parse(ids));
+  refresh();
+  return r;
 }

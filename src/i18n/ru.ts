@@ -421,6 +421,13 @@ export const ru: Dictionary = {
     count: "Записей: {count} (макс. 500)",
   },
   catalog: {
+    selected: "Выбрано: {n}",
+    selectAll: "Выбрать все",
+    selectBy: "Выбрать",
+    deleteSelected: "Удалить выбранные ({n})",
+    clearSelection: "Снять выбор",
+    deleteConfirm: "Удалить товаров: {n}? Товары с заказами будут только выключены (заказы и счета сохранятся). Уже сделанные предложения сохранят свои позиции.",
+    deleted: "Удалено: {deleted}, выключено (есть заказы): {deactivated}.",
     description: "Описание",
     costPrice: "Закупка",
     defaultVat: "НДС, если нет в файле",

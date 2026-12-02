@@ -50,7 +50,7 @@ describe("Verkaufszyklus: Angebot gesendet → Rechnung gesendet → Zahlung bes
     expect((await listLeads({}, {})).rows[0].invoices.map((i) => i.number)).toEqual([inv.number]);
     expect((await leadDetails(contactId, adminId))?.openInvoices.map((i) => i.number)).toEqual([inv.number]);
 
-    const now = new Date("2026-12-02T09:00:00Z");
+    const now = new Date(Date.now() + 60_000); // nach dem Versand der Rechnung
     expect(await confirmPayment(adminId, inv.id, now)).toMatchObject({ ok: true });
     expect(await status()).toBe("WON");
     const paid = await prisma.invoice.findUniqueOrThrow({ where: { id: inv.id }, include: { order: true } });

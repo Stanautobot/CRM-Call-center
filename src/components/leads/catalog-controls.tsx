@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Dictionary } from "@/i18n/de";
-import { saveCatalogProductAction, saveSupplierAction, syncSupplierAction, toggleCatalogProductAction } from "@/modules/products/catalog-actions";
+import { deleteProductsAction, saveCatalogProductAction, saveSupplierAction, syncSupplierAction, toggleCatalogProductAction } from "@/modules/products/catalog-actions";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
@@ -323,5 +323,141 @@ export function ActiveToggle({ id, active, labels }: { id: string; active: boole
     >
       {active ? labels.active : labels.inactive}
     </button>
+  );
+}
+
+export type CatalogRow = {
+  id: string;
+  name: string;
+  sku: string | null;
+  externalId: string | null;
+  price: number | null;
+  costPrice: number | null;
+  vatRate: number;
+  supplierId: string | null;
+  supplierName: string | null;
+  origin: string;
+  active: boolean;
+  imageUrl: string | null;
+  productUrl: string | null;
+  description: string | null;
+};
+
+/** Produktliste mit Auswahl: alle / alle eines Lieferanten / einzeln → löschen (mit Bestellungen nur deaktivieren). */
+export function CatalogTable({ rows, labels, suppliers, locale }: { rows: CatalogRow[]; labels: C; suppliers: Sup[]; locale: string }) {
+  const a = useAction();
+  const [sel, setSel] = useState<string[]>([]);
+  const eur = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
+  const all = rows.length > 0 && sel.length === rows.length;
+  const toggle = (id: string, on: boolean) => setSel((s) => (on ? [...s, id] : s.filter((x) => x !== id)));
+  const remove = () => {
+    if (!window.confirm(labels.deleteConfirm.replace("{n}", String(sel.length)))) return;
+    a.run(async () => {
+      const r = await deleteProductsAction(sel);
+      a.setMsg({ ok: true, text: labels.deleted.replace("{deleted}", String(r.deleted)).replace("{deactivated}", String(r.deactivated)) });
+      setSel([]);
+    });
+  };
+  return (
+    <>
+      <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-white p-2 text-sm" data-testid="catalog-bulk">
+        <span className="font-medium">{labels.selected.replace("{n}", String(sel.length))}</span>
+        <select
+          value=""
+          onChange={(e) => {
+            const v = e.target.value;
+            if (!v) return;
+            setSel(rows.filter((r) => (v === "__none" ? !r.supplierId : v === "__inactive" ? !r.active : r.supplierId === v)).map((r) => r.id));
+          }}
+          className="h-9 rounded-md border border-stone-300 bg-white px-2"
+          aria-label={labels.selectBy}
+          data-testid="catalog-select-by"
+        >
+          <option value="">{labels.selectBy} …</option>
+          {suppliers.map((s) => (
+            <option key={s.id} value={s.id}>
+              {labels.supplier}: {s.name}
+            </option>
+          ))}
+          <option value="__none">{labels.supplier}: —</option>
+          <option value="__inactive">{labels.inactive}</option>
+        </select>
+        <Button type="button" variant="outline" disabled={a.pending || sel.length === 0} onClick={remove} className="border-red-300 text-red-700 hover:bg-red-50" data-testid="catalog-delete">
+          🗑 {labels.deleteSelected.replace("{n}", String(sel.length))}
+        </Button>
+        {sel.length > 0 && (
+          <button type="button" className="text-xs underline" onClick={() => setSel([])}>
+            {labels.clearSelection}
+          </button>
+        )}
+        {a.msg && (
+          <span role="status" className="text-sm text-green-700" data-testid="catalog-delete-result">
+            {a.msg.text}
+          </span>
+        )}
+      </div>
+      <section className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
+        <table className="w-full text-left text-sm" data-testid="catalog-table">
+          <thead className="border-b border-stone-200 bg-stone-50 text-xs text-stone-500">
+            <tr>
+              <th className="w-8 px-3 py-2">
+                <input type="checkbox" checked={all} onChange={(e) => setSel(e.target.checked ? rows.map((r) => r.id) : [])} aria-label={labels.selectAll} data-testid="catalog-select-all" />
+              </th>
+              <th className="px-2 py-2">{labels.productName}</th>
+              <th className="px-2">{labels.sku}</th>
+              <th className="px-2 text-right">{labels.price}</th>
+              <th className="px-2 text-right">{labels.costPrice}</th>
+              <th className="px-2">{labels.vat}</th>
+              <th className="px-2">{labels.supplier}</th>
+              <th className="px-2">{labels.origin}</th>
+              <th className="px-2">{labels.status}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {rows.map((p) => (
+              <tr key={p.id} data-product={p.name} className={cn(p.active ? "" : "text-stone-400", sel.includes(p.id) && "bg-red-50/60")}>
+                <td className="px-3 py-1.5">
+                  <input type="checkbox" checked={sel.includes(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} aria-label={p.name} data-testid="catalog-select" />
+                </td>
+                <td className="px-2 py-1.5">
+                  <div className="flex items-start gap-2">
+                    {/* Bild vom Lieferanten (externe Adresse) */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {p.imageUrl && <img src={p.imageUrl} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-cover" />}
+                    <div className="min-w-0">
+                      {p.productUrl ? (
+                        <a href={p.productUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                          {p.name}
+                        </a>
+                      ) : (
+                        p.name
+                      )}
+                      {p.description && (
+                        <details className="text-xs text-stone-500" data-testid="product-description">
+                          <summary className="cursor-pointer">{labels.description}</summary>
+                          <p className="mt-1 max-w-xl whitespace-pre-wrap text-stone-700">{p.description}</p>
+                        </details>
+                      )}
+                    </div>
+                  </div>
+                </td>
+                <td className="px-2 font-mono text-xs">
+                  {p.sku ?? "—"}
+                  {p.externalId && <span className="block text-stone-400">{p.externalId}</span>}
+                </td>
+                <td className="px-2 text-right tabular-nums">{p.price != null ? eur.format(p.price) : "—"}</td>
+                <td className="px-2 text-right tabular-nums text-stone-500">{p.costPrice != null ? eur.format(p.costPrice) : "—"}</td>
+                <td className="px-2">{p.vatRate} %</td>
+                <td className="px-2">{p.supplierName ?? "—"}</td>
+                <td className="px-2 text-xs">{labels.origins[p.origin as keyof C["origins"]] ?? p.origin}</td>
+                <td className="px-2">
+                  <ActiveToggle id={p.id} active={p.active} labels={labels} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </>
   );
 }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { resetDb } from "@/test/db";
-import { parsePrice, productRowsFromSheet, productsFromApi, saveSupplier, syncSupplierApi, upsertProducts } from "./catalog";
+import { deleteProducts, parsePrice, productRowsFromSheet, productsFromApi, saveSupplier, syncSupplierApi, upsertProducts } from "./catalog";
 
 describe("Produktkatalog: Lieferanten, Excel, API", () => {
   let adminId: string;
@@ -85,5 +85,17 @@ describe("Produktkatalog: Lieferanten, Excel, API", () => {
     const all = await prisma.product.findMany({ where: { externalId: "JAG39REGU" } });
     expect(all).toHaveLength(1);
     expect([Number(all[0].price), Number(all[0].costPrice), all[0].description]).toEqual([40, 9.83, "Text\nmehrzeilig"]);
+  });
+
+  it("Löschen: ohne Bestellungen gelöscht (Lead-Spalte geleert, Angebot behält Position), mit Bestellungen nur deaktiviert", async () => {
+    const free = await prisma.product.create({ data: { name: "Alt-Demo", price: 9.9, vatRate: 7 } });
+    const sold = await prisma.product.create({ data: { name: "Verkauft", price: 19.9, vatRate: 7 } });
+    const c = await prisma.contact.create({ data: { lastName: "K", productId: free.id, offerItems: { create: [{ productId: free.id, productName: "Alt-Demo", unitPrice: 9.9, vatRate: 7, position: 1 }] } } });
+    await prisma.order.create({ data: { number: "X-1", orderedAt: new Date(), contactId: c.id, productId: sold.id, productName: "Verkauft", amount: 19.9, status: "PAID" } });
+    expect(await deleteProducts(adminId, [free.id, sold.id])).toEqual({ ok: true, deleted: 1, deactivated: 1 });
+    expect(await prisma.product.findUnique({ where: { id: free.id } })).toBeNull();
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: sold.id } })).active).toBe(false);
+    expect((await prisma.contact.findUniqueOrThrow({ where: { id: c.id } })).productId).toBeNull();
+    expect(await prisma.offerItem.findFirstOrThrow({ where: { contactId: c.id } })).toMatchObject({ productId: null, productName: "Alt-Demo" });
   });
 });

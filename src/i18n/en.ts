@@ -421,6 +421,13 @@ export const en: Dictionary = {
     count: "{count} entries (max. 500)",
   },
   catalog: {
+    selected: "{n} selected",
+    selectAll: "Select all",
+    selectBy: "Select",
+    deleteSelected: "Delete selected ({n})",
+    clearSelection: "Clear selection",
+    deleteConfirm: "Delete {n} products? Products with orders are only deactivated (orders and invoices are kept). Open offers keep their items.",
+    deleted: "Deleted: {deleted}, deactivated (with orders): {deactivated}.",
     description: "Description",
     costPrice: "Cost",
     defaultVat: "VAT if not in file",

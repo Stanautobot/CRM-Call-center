@@ -419,6 +419,13 @@ export const de = {
     count: "{count} Einträge (max. 500)",
   },
   catalog: {
+    selected: "{n} ausgewählt",
+    selectAll: "Alle auswählen",
+    selectBy: "Auswählen",
+    deleteSelected: "Ausgewählte löschen ({n})",
+    clearSelection: "Auswahl aufheben",
+    deleteConfirm: "{n} Produkte löschen? Produkte mit Bestellungen werden nur deaktiviert (Bestellungen und Rechnungen bleiben erhalten). Offene Angebote behalten ihre Positionen.",
+    deleted: "Gelöscht: {deleted}, deaktiviert (mit Bestellungen): {deactivated}.",
     description: "Beschreibung",
     costPrice: "EK",
     defaultVat: "USt., falls nicht in der Datei",

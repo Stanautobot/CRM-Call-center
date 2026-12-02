@@ -353,6 +353,11 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Preise in USD: Kurs im Import angeben (Standard 1 = Zahlen unverändert, z. B. 35,90 $ → 35,90 €). USt. falls nicht in der Datei wählbar, Standard 7 % (Nahrungsergänzungsmittel). Spalte „Status“ (Published/Not published bei Supliful) wird nicht übernommen — „Aktiv“ im CRM bleibt.
 - Erneuter Import aktualisiert über eigene Artikelnummer oder Supliful-SKU (keine Duplikate). Import läuft wie beim Lead-Import über eine Route (`/api/products/import`) statt Server-Aktion; Fehler mit technischer Ursache.
 
+## Produkte löschen (2026-12-02)
+
+- Produktliste mit Auswahl: einzeln, alle, alle eines Lieferanten, alle inaktiven → „Ausgewählte löschen“ (mit Rückfrage).
+- Produkte mit Bestellungen werden nicht gelöscht, sondern deaktiviert (Bestellungen/Rechnungen bleiben nachvollziehbar). Offene Angebote behalten ihre Positionen (Name/Preis sind Momentaufnahmen); die Produktspalte der Lead-Tabelle wird geleert.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

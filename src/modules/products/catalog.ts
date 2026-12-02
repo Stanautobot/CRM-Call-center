@@ -221,3 +221,25 @@ export async function syncSupplierApi(adminId: string, supplierId: string, fetch
   await prisma.supplier.update({ where: { id: s.id }, data: { lastSyncAt: now, lastSyncResult: `${r.created} neu, ${r.updated} aktualisiert` } });
   return { ok: true as const, ...r };
 }
+
+/**
+ * Produkte löschen (Administrator). Mit Bestellungen → nicht löschbar (Bestellungen/Rechnungen bleiben nachvollziehbar), stattdessen deaktiviert.
+ * Offene Angebote behalten ihre Positionen (Name/Preis als Momentaufnahme); die Produktspalte der Lead-Tabelle wird geleert.
+ */
+export async function deleteProducts(adminId: string, ids: string[]) {
+  let deleted = 0;
+  let deactivated = 0;
+  for (const id of [...new Set(ids)]) {
+    const p = await prisma.product.findUnique({ where: { id }, select: { id: true, name: true, _count: { select: { orders: true } } } });
+    if (!p) continue;
+    if (p._count.orders > 0) {
+      await prisma.product.update({ where: { id }, data: { active: false } });
+      deactivated++;
+      continue;
+    }
+    await prisma.$transaction([prisma.contact.updateMany({ where: { productId: id }, data: { productId: null } }), prisma.product.delete({ where: { id } })]);
+    deleted++;
+  }
+  await audit({ userId: adminId, action: "products_delete", entityType: "Product", meta: { requested: ids.length, deleted, deactivated } });
+  return { ok: true as const, deleted, deactivated };
+}
