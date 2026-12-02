@@ -76,6 +76,7 @@ export default async function ProductsTab() {
               <th className="px-3 py-2">{C.productName}</th>
               <th className="px-2">{C.sku}</th>
               <th className="px-2 text-right">{C.price}</th>
+              <th className="px-2 text-right">{C.costPrice}</th>
               <th className="px-2">{C.vat}</th>
               <th className="px-2">{C.supplier}</th>
               <th className="px-2">{C.origin}</th>
@@ -85,9 +86,34 @@ export default async function ProductsTab() {
           <tbody className="divide-y">
             {products.map((p) => (
               <tr key={p.id} data-product={p.name} className={p.active ? "" : "text-stone-400"}>
-                <td className="px-3 py-1.5">{p.name}</td>
-                <td className="px-2 font-mono text-xs">{p.sku ?? "—"}</td>
+                <td className="px-3 py-1.5">
+                  <div className="flex items-start gap-2">
+                    {/* Bild vom Lieferanten (externe Adresse) */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {p.imageUrl && <img src={p.imageUrl} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-cover" />}
+                    <div className="min-w-0">
+                      {p.productUrl ? (
+                        <a href={p.productUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                          {p.name}
+                        </a>
+                      ) : (
+                        p.name
+                      )}
+                      {p.description && (
+                        <details className="text-xs text-stone-500" data-testid="product-description">
+                          <summary className="cursor-pointer">{C.description}</summary>
+                          <p className="mt-1 max-w-xl whitespace-pre-wrap text-stone-700">{p.description}</p>
+                        </details>
+                      )}
+                    </div>
+                  </div>
+                </td>
+                <td className="px-2 font-mono text-xs">
+                  {p.sku ?? "—"}
+                  {p.externalId && <span className="block text-stone-400">{p.externalId}</span>}
+                </td>
                 <td className="px-2 text-right tabular-nums">{p.price ? eur.format(Number(p.price)) : "—"}</td>
+                <td className="px-2 text-right tabular-nums text-stone-500">{p.costPrice ? eur.format(Number(p.costPrice)) : "—"}</td>
                 <td className="px-2">{Number(p.vatRate)} %</td>
                 <td className="px-2">{p.supplier?.name ?? "—"}</td>
                 <td className="px-2 text-xs">{C.origins[p.origin as keyof typeof C.origins] ?? p.origin}</td>

@@ -70,4 +70,20 @@ describe("Produktkatalog: Lieferanten, Excel, API", () => {
     expect(() => productsFromApi({ foo: 1 })).toThrow("FORMAT");
     delete process.env.SUPPLIER_TEST_KEY;
   });
+
+  it("Supliful-Export: Spalten erkannt, USD mit Kurs umgerechnet, Zusatzangaben übernommen, erneuter Import aktualisiert über Supliful-SKU", async () => {
+    const H = ["Title", "Custom SKU", "Supliful SKU", "Retail Price (USD)", "Cost Price (USD)", "Status", "Description (text)", "Main image", "Supliful product page"];
+    const row = ["Reishi Relax Gummies", "STANI-RRG", "JAG39REGU", "39.5", "10.69", "Not published", "Text\nmehrzeilig", "https://x.example/img.jpeg", "https://app.supliful.com/myproducts/1"];
+    const r = productRowsFromSheet(H, [row], { rate: 0.92, defaultVat: 7 });
+    expect(r.currency).toBe("USD");
+    expect(r.errors).toEqual([]);
+    expect(r.items[0]).toMatchObject({ name: "Reishi Relax Gummies", sku: "STANI-RRG", externalId: "JAG39REGU", price: 36.34, costPrice: 9.83, vatRate: 7, active: true, imageUrl: "https://x.example/img.jpeg" });
+    expect(productRowsFromSheet(H, [row]).items[0].price).toBe(39.5); // ohne Kurs: Zahl unverändert
+    await upsertProducts(adminId, r.items, { origin: "EXCEL", defaultVat: 7 });
+    // eigene Artikelnummer geändert, Supliful-SKU gleich → gleiches Produkt
+    await upsertProducts(adminId, [{ ...r.items[0], sku: null, price: 40 }], { origin: "EXCEL" });
+    const all = await prisma.product.findMany({ where: { externalId: "JAG39REGU" } });
+    expect(all).toHaveLength(1);
+    expect([Number(all[0].price), Number(all[0].costPrice), all[0].description]).toEqual([40, 9.83, "Text\nmehrzeilig"]);
+  });
 });

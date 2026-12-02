@@ -5,7 +5,20 @@ import { audit } from "@/lib/audit";
  * Produktkatalog (Administrator, Reiter „Produkte“): Lieferanten, Produkte von Hand, per Excel oder per API des Lieferanten.
  * Preise sind Bruttopreise; USt.-Satz 0, 7 oder 19 %.
  */
-export type ProductInput = { sku?: string | null; name: string; price?: number | null; vatRate?: number | null; supplier?: string | null; active?: boolean };
+export type ProductInput = {
+  sku?: string | null;
+  name: string;
+  price?: number | null;
+  vatRate?: number | null;
+  supplier?: string | null;
+  active?: boolean;
+  /** Artikelnummer beim Lieferanten (z. B. „Supliful SKU“) */
+  externalId?: string | null;
+  costPrice?: number | null;
+  description?: string | null;
+  imageUrl?: string | null;
+  productUrl?: string | null;
+};
 export type ProductRowError = { row: number; reason: "NO_NAME" | "BAD_PRICE" | "BAD_VAT" | "UNKNOWN_SUPPLIER" | "DUPLICATE_SKU"; value: string };
 
 const VATS = [0, 7, 19];
@@ -15,7 +28,7 @@ const norm = (s: string) => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, 
 export function parsePrice(v: unknown): number | null {
   if (v === null || v === undefined || v === "") return null;
   if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : NaN;
-  let s = String(v).replace(/[€\s]/g, "");
+  let s = String(v).replace(/[€$\s]|USD|EUR/gi, "");
   if (!s) return null;
   if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
   else s = s.replace(/,/g, "");
@@ -30,16 +43,30 @@ function parseVat(v: unknown): number | null {
 }
 
 const COLS = {
-  sku: ["artikelnummer", "artnr", "sku", "artikel", "nummer", "id", "артикул"],
-  name: ["name", "produkt", "produktname", "bezeichnung", "product", "title", "название", "товар"],
-  price: ["preis", "bruttopreis", "vkpreis", "price", "цена"],
+  sku: ["artikelnummer", "artnr", "sku", "customsku", "artikel", "nummer", "id", "артикул"],
+  name: ["name", "produkt", "produktname", "bezeichnung", "product", "title", "producttitle", "название", "товар"],
+  price: ["preis", "bruttopreis", "vkpreis", "verkaufspreis", "uvp", "price", "retailprice", "retailpriceusd", "retailpriceeur", "цена"],
   vatRate: ["ust", "mwst", "steuer", "steuersatz", "vat", "tax", "ндс"],
   supplier: ["lieferant", "hersteller", "supplier", "vendor", "поставщик"],
   active: ["aktiv", "active", "активен"],
+  externalId: ["suplifulsku", "suppliersku", "lieferantenartikelnummer", "herstellerartikelnummer", "externalid", "артикулпоставщика"],
+  costPrice: ["einkaufspreis", "ekpreis", "ek", "costprice", "costpriceusd", "costpriceeur", "cost", "закупочнаяцена"],
+  description: ["beschreibung", "description", "descriptiontext", "produktbeschreibung", "описание"],
+  imageUrl: ["bild", "bildurl", "image", "imageurl", "mainimage", "foto", "фото"],
+  productUrl: ["produktseite", "productpage", "suplifulproductpage", "url", "link", "ссылка"],
 } as const;
 
+/** Preise in US-Dollar? (Überschrift „Retail Price (USD)“, „Preis $“ …) */
+export function priceCurrency(headers: string[]): "USD" | "EUR" {
+  const i = headers.map(norm).findIndex((x) => (COLS.price as readonly string[]).includes(x));
+  return i >= 0 && /usd|\$/i.test(headers[i]) ? "USD" : "EUR";
+}
+
 /** Excel/CSV im Einheitsformat: Artikelnummer, Name, Preis (brutto), USt. %, Lieferant, Aktiv. */
-export function productRowsFromSheet(headers: string[], rows: string[][]) {
+export function productRowsFromSheet(headers: string[], rows: string[][], opt: { rate?: number; defaultVat?: number } = {}) {
+  // Umrechnung (z. B. USD → EUR): Kurs vom Administrator; 1 = Preise wie in der Datei
+  const rate = priceCurrency(headers) === "USD" && opt.rate && opt.rate > 0 ? opt.rate : 1;
+  const conv = (n: number | null) => (n === null ? null : Math.round(n * rate * 100) / 100);
   const h = headers.map(norm);
   const idx = Object.fromEntries((Object.keys(COLS) as (keyof typeof COLS)[]).map((k) => [k, h.findIndex((x) => (COLS[k] as readonly string[]).includes(x))])) as Record<keyof typeof COLS, number>;
   const items: (ProductInput & { row: number })[] = [];
@@ -52,22 +79,37 @@ export function productRowsFromSheet(headers: string[], rows: string[][]) {
     if (!name) return errors.push({ row, reason: "NO_NAME", value: "" });
     const price = parsePrice(get("price"));
     if (Number.isNaN(price)) return errors.push({ row, reason: "BAD_PRICE", value: get("price") });
-    const vat = parseVat(get("vatRate"));
+    const cost = parsePrice(get("costPrice"));
+    const vat = parseVat(get("vatRate")) ?? (opt.defaultVat !== undefined ? opt.defaultVat : null);
     if (Number.isNaN(vat)) return errors.push({ row, reason: "BAD_VAT", value: get("vatRate") });
     const sku = get("sku") || null;
     if (sku && skus.has(sku)) return errors.push({ row, reason: "DUPLICATE_SKU", value: sku });
     if (sku) skus.add(sku);
     const act = get("active").toLowerCase();
-    items.push({ row, sku, name, price, vatRate: vat, supplier: get("supplier") || null, active: !["nein", "no", "0", "false", "нет"].includes(act) });
+    const url = (v: string) => (/^https?:\/\//i.test(v) ? v.slice(0, 1000) : null);
+    items.push({
+      row,
+      sku,
+      name,
+      price: conv(price),
+      vatRate: vat,
+      supplier: get("supplier") || null,
+      active: !["nein", "no", "0", "false", "нет"].includes(act),
+      externalId: get("externalId") || null,
+      costPrice: Number.isNaN(cost) ? null : conv(cost),
+      description: get("description").slice(0, 8000) || null,
+      imageUrl: url(get("imageUrl")),
+      productUrl: url(get("productUrl")),
+    });
   });
-  return { items, errors, missingName: idx.name < 0 };
+  return { items, errors, missingName: idx.name < 0, currency: priceCurrency(headers) };
 }
 
 /** Anlegen oder aktualisieren: gleiche Artikelnummer → aktualisieren, sonst gleicher Name beim gleichen Lieferanten. */
 export async function upsertProducts(
   adminId: string,
   items: ProductInput[],
-  opt: { supplierId?: string | null; origin: "EXCEL" | "API" | "MANUAL"; now?: Date },
+  opt: { supplierId?: string | null; origin: "EXCEL" | "API" | "MANUAL"; now?: Date; defaultVat?: number },
 ) {
   const now = opt.now ?? new Date();
   const suppliers = await prisma.supplier.findMany({ select: { id: true, name: true } });
@@ -84,20 +126,26 @@ export async function upsertProducts(
     const data = {
       name: it.name.slice(0, 200),
       price: it.price ?? null,
-      vatRate: it.vatRate ?? 19,
+      vatRate: it.vatRate ?? opt.defaultVat ?? 19,
       supplierId: supplierId ?? null,
       origin: opt.origin,
       syncedAt: opt.origin === "MANUAL" ? null : now,
       ...(it.active === undefined ? {} : { active: it.active }),
+      // Zusatzangaben nur setzen, wenn in der Datei vorhanden (bestehende nicht löschen)
+      ...(it.costPrice != null ? { costPrice: it.costPrice } : {}),
+      ...(it.description ? { description: it.description } : {}),
+      ...(it.imageUrl ? { imageUrl: it.imageUrl } : {}),
+      ...(it.productUrl ? { productUrl: it.productUrl } : {}),
     };
-    const existing = it.sku
-      ? await prisma.product.findUnique({ where: { sku: it.sku } })
-      : await prisma.product.findFirst({ where: { name: { equals: it.name, mode: "insensitive" }, supplierId: supplierId ?? null } });
+    const existing =
+      (it.sku ? await prisma.product.findUnique({ where: { sku: it.sku } }) : null) ??
+      (it.externalId ? await prisma.product.findUnique({ where: { externalId: it.externalId } }) : null) ??
+      (!it.sku && !it.externalId ? await prisma.product.findFirst({ where: { name: { equals: it.name, mode: "insensitive" }, supplierId: supplierId ?? null } }) : null);
     if (existing) {
-      await prisma.product.update({ where: { id: existing.id }, data });
+      await prisma.product.update({ where: { id: existing.id }, data: { ...data, ...(it.externalId && !existing.externalId ? { externalId: it.externalId } : {}) } });
       updated++;
     } else {
-      await prisma.product.create({ data: { ...data, sku: it.sku || null } });
+      await prisma.product.create({ data: { ...data, sku: it.sku || null, externalId: it.externalId || null } });
       created++;
     }
   }

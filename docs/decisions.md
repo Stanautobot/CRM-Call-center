@@ -346,6 +346,13 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Gesendete Nachrichten: voller Text in der Kundenhistorie aufklappbar (Betreff anklicken) — ersetzt die Kopie ins Postfach.
 - Anleitung für den Auftraggeber: `docs/email-postfaecher.ru.md`.
 
+## Produkt-Import: Export von Supliful (2026-12-02)
+
+- Der CSV-Export von Supliful wird direkt erkannt (Spalten „Title“, „Custom SKU“, „Supliful SKU“, „Retail Price (USD)“, „Cost Price (USD)“, „Description (text)“, „Main image“, „Supliful product page“). Lieferant „Supliful“ wird automatisch angelegt/zugeordnet, falls kein anderer gewählt ist.
+- Neue Produktfelder: Einkaufspreis, Beschreibung, Bild (Adresse beim Lieferanten), Produktseite; „Supliful SKU“ → `externalId`. Admin-Liste zeigt Bild, EK und aufklappbare Beschreibung.
+- Preise in USD: Kurs im Import angeben (Standard 1 = Zahlen unverändert, z. B. 35,90 $ → 35,90 €). USt. falls nicht in der Datei wählbar, Standard 7 % (Nahrungsergänzungsmittel). Spalte „Status“ (Published/Not published bei Supliful) wird nicht übernommen — „Aktiv“ im CRM bleibt.
+- Erneuter Import aktualisiert über eigene Artikelnummer oder Supliful-SKU (keine Duplikate). Import läuft wie beim Lead-Import über eine Route (`/api/products/import`) statt Server-Aktion; Fehler mit technischer Ursache.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

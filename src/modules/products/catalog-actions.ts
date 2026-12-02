@@ -5,8 +5,7 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { parseSheet } from "@/modules/leads/parse";
-import { parsePrice, productRowsFromSheet, saveSupplier, syncSupplierApi, upsertProducts } from "./catalog";
+import { parsePrice, saveSupplier, syncSupplierApi } from "./catalog";
 
 async function admin() {
   const s = await auth();
@@ -57,42 +56,4 @@ export async function toggleCatalogProductAction(id: string, active: boolean) {
   await audit({ userId: u.id, action: active ? "activate" : "deactivate", entityType: "Product", entityId: id });
   refresh();
   return { ok: true as const };
-}
-
-async function sheetFrom(fd: FormData) {
-  const file = fd.get("file");
-  if (!file || typeof file !== "object" || !("arrayBuffer" in file) || file.size === 0) return { error: "NO_FILE" as const };
-  if (file.size > 10 * 1024 * 1024) return { error: "TOO_LARGE" as const };
-  try {
-    return { sheet: await parseSheet(await file.arrayBuffer(), file.name) };
-  } catch {
-    return { error: "FORMAT" as const };
-  }
-}
-
-export async function previewProductImportAction(fd: FormData) {
-  await admin();
-  const r = await sheetFrom(fd);
-  if ("error" in r) return { ok: false as const, error: r.error };
-  const { items, errors, missingName } = productRowsFromSheet(r.sheet.headers, r.sheet.rows);
-  const skus = items.map((i) => i.sku).filter((x): x is string => !!x);
-  const existing = new Set((await prisma.product.findMany({ where: { sku: { in: skus } }, select: { sku: true } })).map((p) => p.sku));
-  return {
-    ok: true as const,
-    total: r.sheet.rows.length,
-    items: items.slice(0, 200).map((i) => ({ ...i, update: !!(i.sku && existing.has(i.sku)) })),
-    count: items.length,
-    errors: errors.slice(0, 50),
-    missingName,
-  };
-}
-
-export async function runProductImportAction(fd: FormData) {
-  const u = await admin();
-  const r = await sheetFrom(fd);
-  if ("error" in r) return { ok: false as const, error: r.error };
-  const { items, errors } = productRowsFromSheet(r.sheet.headers, r.sheet.rows);
-  const res = await upsertProducts(u.id, items, { supplierId: String(fd.get("supplierId") ?? "") || null, origin: "EXCEL" });
-  refresh();
-  return { ok: true as const, created: res.created, updated: res.updated, errors: errors.length + res.errors.length };
 }

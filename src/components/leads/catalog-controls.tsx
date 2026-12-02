@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Dictionary } from "@/i18n/de";
-import { previewProductImportAction, runProductImportAction, saveCatalogProductAction, saveSupplierAction, syncSupplierAction, toggleCatalogProductAction } from "@/modules/products/catalog-actions";
+import { saveCatalogProductAction, saveSupplierAction, syncSupplierAction, toggleCatalogProductAction } from "@/modules/products/catalog-actions";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
@@ -154,20 +154,55 @@ export function ProductForm({ labels, suppliers }: { labels: C; suppliers: Sup[]
   );
 }
 
-type Prev = Extract<Awaited<ReturnType<typeof previewProductImportAction>>, { ok: true }>;
+type PrevItem = { row: number; sku: string | null; externalId: string | null; name: string; price: number | null; costPrice: number | null; vatRate: number | null; imageUrl: string | null; update: boolean };
+type Prev = { ok: true; total: number; count: number; currency: "USD" | "EUR"; supliful: boolean; missingName: boolean; errors: { row: number; reason: keyof C["reasons"]; value: string }[]; items: PrevItem[] };
+type Fail = { ok: false; error: string; detail?: string };
 
+async function postProducts<T>(f: FormData): Promise<T | Fail> {
+  try {
+    const res = await fetch("/api/products/import", { method: "POST", body: f });
+    const text = await res.text();
+    try {
+      return JSON.parse(text) as T | Fail;
+    } catch {
+      return { ok: false, error: "SERVER", detail: `HTTP ${res.status}: ${text.slice(0, 200)}` };
+    }
+  } catch (e) {
+    return { ok: false, error: "SERVER", detail: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Produkt-Import: Einheitsformat oder Export des Lieferanten (z. B. Supliful, Preise in USD → Kurs angeben). */
 export function ProductImport({ labels, suppliers }: { labels: C; suppliers: Sup[] }) {
   const a = useAction();
   const file = useRef<HTMLInputElement>(null);
   const [supplierId, setSupplierId] = useState("");
+  const [rate, setRate] = useState("1");
+  const [vat, setVat] = useState("7");
   const [prev, setPrev] = useState<Prev | null>(null);
-  const fd = () => {
+  const fd = (mode: "preview" | "run") => {
     const f = new FormData();
     const x = file.current?.files?.[0];
     if (x) f.set("file", x);
+    f.set("mode", mode);
     f.set("supplierId", supplierId);
+    f.set("rate", rate);
+    f.set("defaultVat", vat);
     return f;
   };
+  const err = (r: Fail) => (labels.errors[r.error as keyof C["errors"]] ?? r.error) + (r.detail ? ` — ${r.detail}` : "");
+  const preview = () =>
+    a.run(async () => {
+      a.setMsg(null);
+      setPrev(null);
+      if (!file.current?.files?.[0]) return;
+      const r = await postProducts<Prev>(fd("preview"));
+      if (!r.ok) return a.setMsg({ ok: false, text: err(r) });
+      setPrev(r);
+    });
+  const n2 = (v: number | null) => (v === null ? "—" : v.toFixed(2).replace(".", ","));
+  const rateNum = Number(rate.replace(",", ".")) || 1;
+  const shown = (v: number | null) => (v === null ? null : prev?.currency === "USD" ? Math.round(v * rateNum * 100) / 100 : v);
   return (
     <div data-testid="product-import">
       <p className="mb-2 text-xs text-stone-500">
@@ -177,50 +212,70 @@ export function ProductImport({ labels, suppliers }: { labels: C; suppliers: Sup
         </a>
       </p>
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <input ref={file} type="file" accept=".xlsx,.csv" aria-label={labels.file} data-testid="product-file" onChange={() => setPrev(null)} />
+        <input ref={file} type="file" accept=".xlsx,.csv,.txt" aria-label={labels.file} data-testid="product-file" onChange={preview} />
         <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} aria-label={labels.defaultSupplier} className="h-9 rounded-md border border-stone-300 bg-white px-2">
-          <option value="">{labels.defaultSupplier}: —</option>
+          <option value="">{labels.defaultSupplier}: {prev?.supliful ? "Supliful" : "—"}</option>
           {suppliers.map((s) => (
             <option key={s.id} value={s.id}>
               {labels.defaultSupplier}: {s.name}
             </option>
           ))}
         </select>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={a.pending}
-          data-testid="product-preview"
-          onClick={() =>
-            a.run(async () => {
-              a.setMsg(null);
-              const r = await previewProductImportAction(fd());
-              if (!r.ok) return a.setMsg({ ok: false, text: labels.errors[String(r.error) as keyof C["errors"]] ?? String(r.error) });
-              setPrev(r);
-            })
-          }
-        >
+        <label className="inline-flex items-center gap-1">
+          <span className="text-xs text-stone-500">{labels.defaultVat}</span>
+          <select value={vat} onChange={(e) => setVat(e.target.value)} className="h-9 rounded-md border border-stone-300 bg-white px-2" data-testid="product-default-vat">
+            {["7", "19", "0"].map((v) => (
+              <option key={v} value={v}>
+                {v} %
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button type="button" variant="outline" disabled={a.pending} data-testid="product-preview" onClick={preview}>
           {labels.preview}
         </Button>
       </div>
       {prev && (
         <div className="mt-2 text-sm">
           <p data-testid="product-preview-summary">{labels.previewSummary.replace("{n}", String(prev.count)).replace("{total}", String(prev.total)).replace("{errors}", String(prev.errors.length))}</p>
+          {prev.supliful && <p className="text-xs text-stone-600" data-testid="product-supliful">✓ {labels.suplifulDetected}</p>}
+          {prev.currency === "USD" && (
+            <label className="mt-1 flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900" data-testid="product-rate">
+              <span className="font-medium">{labels.usdRate}</span>
+              <input value={rate} onChange={(e) => setRate(e.target.value)} inputMode="decimal" className="h-8 w-20 rounded border border-amber-300 bg-white px-2 text-right" aria-label={labels.usdRate} />
+              <span>{labels.usdRateHint}</span>
+            </label>
+          )}
           {prev.missingName && <p className="text-red-600">{labels.errors.NO_NAME_COLUMN}</p>}
-          <table className="mt-1 w-full text-left text-xs">
-            <tbody className="divide-y">
-              {prev.items.slice(0, 10).map((i) => (
-                <tr key={i.row}>
-                  <td className="py-0.5 pr-2 font-mono">{i.sku ?? "—"}</td>
-                  <td className="pr-2">{i.name}</td>
-                  <td className="pr-2 tabular-nums">{i.price ?? "—"}</td>
-                  <td className="pr-2">{i.vatRate ?? 19} %</td>
-                  <td className="pr-2">{i.supplier ?? ""}</td>
-                  <td className={i.update ? "text-orange-700" : "text-green-700"}>{i.update ? labels.willUpdate : labels.willCreate}</td>
+          <div className="mt-1 max-h-72 overflow-y-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="text-stone-500">
+                <tr>
+                  <th />
+                  <th className="pr-2">{labels.sku}</th>
+                  <th className="pr-2">{labels.productName}</th>
+                  <th className="pr-2 text-right">{labels.price} €</th>
+                  <th className="pr-2 text-right">{labels.costPrice} €</th>
+                  <th className="pr-2">{labels.vat}</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y">
+                {prev.items.slice(0, 50).map((i) => (
+                  <tr key={i.row}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <td className="py-0.5 pr-2">{i.imageUrl ? <img src={i.imageUrl} alt="" className="h-8 w-8 rounded object-cover" loading="lazy" /> : null}</td>
+                    <td className="pr-2 font-mono">{i.sku ?? "—"}</td>
+                    <td className="pr-2">{i.name}</td>
+                    <td className="pr-2 text-right tabular-nums">{n2(shown(i.price))}</td>
+                    <td className="pr-2 text-right tabular-nums text-stone-500">{n2(shown(i.costPrice))}</td>
+                    <td className="pr-2">{i.vatRate ?? vat} %</td>
+                    <td className={i.update ? "text-orange-700" : "text-green-700"}>{i.update ? labels.willUpdate : labels.willCreate}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {prev.errors.length > 0 && (
             <ul className="mt-1 text-xs text-red-700">
               {prev.errors.map((e, k) => (
@@ -237,9 +292,9 @@ export function ProductImport({ labels, suppliers }: { labels: C; suppliers: Sup
             data-testid="product-import-run"
             onClick={() =>
               a.run(async () => {
-                const r = await runProductImportAction(fd());
-                a.setMsg(r.ok ? { ok: true, text: labels.imported.replace("{created}", String(r.created)).replace("{updated}", String(r.updated)).replace("{errors}", String(r.errors)) } : { ok: false, text: labels.errors[String(r.error) as keyof C["errors"]] ?? String(r.error) });
-                setPrev(null);
+                const r = await postProducts<{ ok: true; created: number; updated: number; errors: number }>(fd("run"));
+                a.setMsg(r.ok ? { ok: true, text: labels.imported.replace("{created}", String(r.created)).replace("{updated}", String(r.updated)).replace("{errors}", String(r.errors)) } : { ok: false, text: err(r) });
+                if (r.ok) setPrev(null);
               })
             }
           >

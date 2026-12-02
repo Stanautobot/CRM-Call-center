@@ -175,6 +175,25 @@ test("Produkte: Lieferant anlegen, Produkt von Hand, Excel-Import, Produkt beim 
   const p = await db.product.findUniqueOrThrow({ where: { sku: "NW-001" } });
   expect([p.name, Number(p.price), p.origin]).toEqual(["Ashwagandha 90 Kapseln (neu)", 21.9, "EXCEL"]);
 
+  // Export von Supliful (CSV, Preise in USD, mehrzeilige Beschreibung): erkannt, Kurs angeben, alles übernommen
+  const H = ["Title", "Custom SKU", "Supliful SKU", "Retail Price (USD)", "Cost Price (USD)", "Status", "Description (text)", "Description (HTML)", "Main image", "Image 2", "Supplement Facts image", "Supliful product page"];
+  const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const csv =
+    "\ufeff" +
+    [H, ["Cognitive Support E2E", "STANI-CS-E2E", "JTP32E2E", "29.9", "8.45", "Not published", "Unterstützt die normale\nGehirnfunktion.\n\nIngredients: ...", "<p>x</p>", "https://storage.example.com/cs.jpeg", "", "", "https://app.supliful.com/myproducts/e2e"]]
+      .map((r) => r.map(q).join(","))
+      .join("\n");
+  await page.getByTestId("product-file").setInputFiles({ name: "supliful_all_products_export.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.getByTestId("product-supliful")).toBeVisible();
+  await page.getByTestId("product-rate").locator("input").fill("0,9");
+  await page.getByTestId("product-import-run").click();
+  await expect(page.getByTestId("product-import-result")).toContainText("1 neu");
+  const sp = await db.product.findUniqueOrThrow({ where: { sku: "STANI-CS-E2E" }, include: { supplier: true } });
+  expect([Number(sp.price), Number(sp.costPrice), Number(sp.vatRate), sp.externalId, sp.supplier?.name, sp.imageUrl, sp.productUrl]).toEqual([26.91, 7.61, 7, "JTP32E2E", "Supliful", "https://storage.example.com/cs.jpeg", "https://app.supliful.com/myproducts/e2e"]);
+  expect(sp.description).toContain("Gehirnfunktion");
+  await page.reload();
+  await expect(page.getByTestId("catalog-table").locator('[data-product="Cognitive Support E2E"]')).toContainText("26,91");
+
   // beim Operator im Angebot wählbar
   await page.goto("/agent/leads");
   await expect(page.locator('[data-testid="lead-table"] > tr[data-lead]').first().getByTestId("lead-product").locator("option", { hasText: "Kurkuma 60 Kapseln" })).toHaveCount(1);
