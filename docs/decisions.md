@@ -358,6 +358,13 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Produktliste mit Auswahl: einzeln, alle, alle eines Lieferanten, alle inaktiven → „Ausgewählte löschen“ (mit Rückfrage).
 - Produkte mit Bestellungen werden nicht gelöscht, sondern deaktiviert (Bestellungen/Rechnungen bleiben nachvollziehbar). Offene Angebote behalten ihre Positionen (Name/Preis sind Momentaufnahmen); die Produktspalte der Lead-Tabelle wird geleert.
 
+## Telefonie: Zadarma im Testmodus (2026-12-02)
+
+- Anbindung nach offizieller Dokumentation (zadarma.com/en/support/api) und offiziellem PHP-Client: Signatur base64(hex(HMAC-SHA1(methode + query + md5(query)))), Header „Authorization: KEY:SIGNATUR“; Testmodus = `https://api-sandbox.zadarma.com` (`ZADARMA_SANDBOX=1`). Mit den Schlüsseln des Auftraggebers geprüft (Guthaben, SIP-Nummern, Statistik).
+- Schlüssel nur als Umgebungsvariablen `ZADARMA_API_KEY`, `ZADARMA_API_SECRET` — nicht im Code, nicht in der Datenbank. (Der Auftraggeber hat sie im Chat geschickt → Empfehlung: im Kabinett neu erzeugen.)
+- Administrator, Team-Dashboard, Block „Telefonie · Zadarma“: Modus (nicht verbunden / Testmodus / Live), „Verbindung prüfen“ (Guthaben, SIP-Nummern), „Anrufe der letzten 7 Tage“ (Statistik, Zuordnung zu Leads über die Nummer). Nur lesen: nichts wird gespeichert, nichts gewählt. Grenzen der API: 100 Anfragen/Minute, Statistik 3/Minute.
+- Vorbereitet, noch nicht aktiv: Prüfung der Webhook-Signatur (NOTIFY_START/END, NOTIFY_OUT_START/END, NOTIFY_RECORD). Offen beim Auftraggeber: Anrufergebnisse in die Kundenhistorie? Click-to-Call (Rückruf über Zadarma)? SMS über Zadarma? Verhältnis zu Fonial/Zoiper.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

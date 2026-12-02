@@ -11,6 +11,8 @@ import { agentStats } from "@/modules/leads/agent-stats";
 import { teamStats } from "@/modules/leads/team-stats";
 import { TeamDashboard } from "@/components/leads/team-dashboard";
 import { MailboxSettings } from "@/components/leads/mailbox-settings";
+import { ZadarmaPanel } from "@/components/leads/zadarma-panel";
+import { zadarmaMode } from "@/modules/telephony/zadarma";
 import { companySender, listMailboxes } from "@/modules/messages/sender";
 import { resolvePeriod } from "@/modules/reports/period";
 import { contactName } from "@/modules/contacts/search";
@@ -41,6 +43,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
             domains={process.env.MAIL_FROM_DOMAINS || (process.env.SMTP_FROM ?? "").match(/@([^>\s]+)/)?.[1] || null}
           />
         )}
+        {user.role === "ADMIN" && <ZadarmaPanel mode={zadarmaMode()} labels={t.team.zadarma} locale={locale} />}
       </AppShell>
     );
   }
