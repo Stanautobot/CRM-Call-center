@@ -108,7 +108,7 @@ describe("Kampagnen-Warteschlange (DB)", () => {
     if (!r.ok) throw new Error();
     expect(r.data.contactId).toBe(a.id);
     const at = new Date(MON_11.getTime() + 2 * 3600_000);
-    await setLeadStatus(agentId, a.id, "CALLBACK", { callbackAt: at, now: MON_11 });
+    await setLeadStatus(agentId, a.id, "MEETING_SCHEDULED", { callbackAt: at, now: MON_11 });
 
     const before = await nextEntry(c.id, agentId, new Date(at.getTime() - 60_000));
     expect(before).toMatchObject({ ok: true, data: { contactId: b.id } });

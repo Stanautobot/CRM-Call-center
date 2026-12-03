@@ -167,6 +167,12 @@ export function LeadGrid({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState<string | null>(initialOpen ?? null);
+  // neuer Link mit ?open=… auf derselben Seite (z. B. „Neuer Lead“ im Reiter Leads): Karte öffnen, ohne neu zu laden
+  const [lastInitial, setLastInitial] = useState(initialOpen ?? null);
+  if ((initialOpen ?? null) !== lastInitial) {
+    setLastInitial(initialOpen ?? null);
+    if (initialOpen) setOpen(initialOpen);
+  }
   const [dialog, setDialog] = useState<{ contactId: string; kind: MessageKind; invoiceId?: string } | null>(null);
   const [invoiceFor, setInvoiceFor] = useState<string | null>(null);
   const [, start] = useTransition();
@@ -338,7 +344,17 @@ export function LeadGrid({
                     />
                   </td>
                   <td className="px-2 py-2">
-                    <LeadStatusSelect contactId={r.id} status={r.status} options={[]} labels={statusLabels} disabled={isLocked(r)} allowWon={canConfirmPayment} />
+                    <LeadStatusSelect
+                      contactId={r.id}
+                      status={r.status}
+                      options={[]}
+                      labels={statusLabels}
+                      disabled={isLocked(r)}
+                      allowWon={canConfirmPayment}
+                      callbackDue={r.callbackDue}
+                      callbackDueText={r.callbackDue ? dt.format(new Date(r.callbackDue)) : null}
+                      callbackOverdue={r.callbackDue ? new Date(r.callbackDue).getTime() < now : false}
+                    />
                     {isLocked(r) && (
                       <span className="mt-0.5 block text-[11px] text-slate-500" title={L.lockedHint} data-testid="locked-hint">
                         🔒 {L.locked}
@@ -360,11 +376,6 @@ export function LeadGrid({
                             {r.tracking.number}
                           </span>
                         )}
-                      </span>
-                    )}
-                    {r.callbackDue && (
-                      <span className={`mt-0.5 block text-xs ${new Date(r.callbackDue).getTime() < now ? "font-medium text-red-600" : "text-slate-500"}`} data-testid="callback-due">
-                        ⏰ {dt.format(new Date(r.callbackDue))}
                       </span>
                     )}
                     {canConfirmPayment &&

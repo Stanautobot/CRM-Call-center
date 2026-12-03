@@ -63,7 +63,7 @@ describe("Dashboard des Operators (Startseite)", () => {
   });
 
   it("fällige Rückrufe (bis morgen) des Operators", async () => {
-    await setLeadStatus(agentId, contactId, "CALLBACK", { callbackAt: new Date(Date.now() + 2 * 3600_000) });
+    await setLeadStatus(agentId, contactId, "MEETING_SCHEDULED", { callbackAt: new Date(Date.now() + 2 * 3600_000) });
     const s = await agentStats(agentId, period());
     expect(s.callbacksDue.map((c) => c.contact?.id)).toEqual([contactId]);
   });

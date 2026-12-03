@@ -4,7 +4,7 @@ import { getDictionary } from "@/i18n";
 import { AppShell } from "@/components/app-shell";
 import { AgentHeader } from "@/components/leads/agent-header";
 import { LeadTable, filterFromParams, isLeadStatus, type LeadParams } from "@/components/leads/lead-table";
-import { orderStageCounts, STATUS_ORDER, leadCounts, listLeads } from "@/modules/leads/status";
+import { CLOSED_STATUSES, FLOW_STATUSES, orderStageCounts, leadCounts, listLeads } from "@/modules/leads/status";
 import { agentContext } from "@/modules/leads/agent-context";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
@@ -34,7 +34,7 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
         )}
         <NewLeadButton labels={t.newLead} />
       </div>
-      {/* alle Status in einer Zeile, Reihenfolge = Ablauf; „Bestellung“ zuletzt */}
+      {/* Status in einer Zeile: Ablauf bis „Bestellung“, dann abgetrennt die negativen */}
       <nav className="mb-4 flex flex-nowrap gap-[3px] overflow-x-auto pb-1 text-xs" aria-label={t.home.status} data-testid="status-filter">
         <Link
           href="/agent/leads"
@@ -42,7 +42,7 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
         >
           {t.home.allShort} <span className="tabular-nums opacity-70">{total}</span>
         </Link>
-        {STATUS_ORDER.map((s) => (
+        {FLOW_STATUSES.map((s) => (
           <Link
             key={s}
             href={`/agent/leads?status=${s}`}
@@ -57,7 +57,27 @@ export default async function AgentLeads({ searchParams }: { searchParams: Promi
                   : "border-green-500 bg-green-50 font-semibold text-green-800 hover:bg-green-100"
                 : status === s
                   ? "border-slate-900 bg-slate-900 text-white"
-                  : cn("border-slate-300 bg-white hover:bg-slate-50", !counts[s] && "text-slate-400"),
+                  : cn(
+                      "border-slate-300 bg-white hover:bg-slate-50",
+                      s === "MEETING_SCHEDULED" && !!counts[s] && "border-amber-400 bg-amber-50 text-amber-800 hover:bg-amber-100",
+                      !counts[s] && "text-slate-400",
+                    ),
+            )}
+          >
+            {t.leadStatusShort[s]} <span className="tabular-nums opacity-70">{counts[s] ?? 0}</span>
+          </Link>
+        ))}
+        <span className="mx-1 shrink-0 self-stretch border-l border-slate-300" aria-hidden />
+        {CLOSED_STATUSES.map((s) => (
+          <Link
+            key={s}
+            href={`/agent/leads?status=${s}`}
+            data-status-filter={s}
+            title={t.leadStatus[s]}
+            aria-current={status === s ? "page" : undefined}
+            className={cn(
+              "shrink-0 whitespace-nowrap rounded-full border px-[7px] py-1",
+              status === s ? "border-slate-700 bg-slate-700 text-white" : "border-dashed border-slate-300 bg-slate-50 text-slate-500 hover:bg-slate-100",
             )}
           >
             {t.leadStatusShort[s]} <span className="tabular-nums opacity-70">{counts[s] ?? 0}</span>

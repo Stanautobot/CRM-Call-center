@@ -11,7 +11,7 @@ UPDATE "Contact" c SET "leadStatus" = CASE lc.disposition
     WHEN 'NO_ANSWER' THEN 'NO_ANSWER'::"LeadStatus"
     WHEN 'BUSY' THEN 'NO_ANSWER'::"LeadStatus"
     WHEN 'VOICEMAIL' THEN 'NO_ANSWER'::"LeadStatus"
-    WHEN 'CALLBACK' THEN 'CALLBACK'::"LeadStatus"
+    WHEN 'CALLBACK' THEN 'MEETING_SCHEDULED'::"LeadStatus"
     WHEN 'NOT_INTERESTED' THEN 'NOT_INTERESTED'::"LeadStatus"
     WHEN 'WRONG_NUMBER' THEN 'WRONG_NUMBER'::"LeadStatus"
     WHEN 'DO_NOT_CALL' THEN 'DO_NOT_CALL'::"LeadStatus"

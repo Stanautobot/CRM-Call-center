@@ -37,21 +37,22 @@ describe("Lead-Status (DB)", () => {
     expect(await prisma.activity.count()).toBe(0);
   });
 
-  it("manuell: DO_NOT_CALL → alle Nummern auf Sperrliste; CALLBACK → Aufgabe beim Betreuer", async () => {
+  it("manuell: DO_NOT_CALL → alle Nummern auf Sperrliste; „Termin“ → Rückruf-Aufgabe zum gewählten Zeitpunkt beim Betreuer", async () => {
     const owner = await makeAgent("Owner", "105");
     const c = await makeContact("+493514000137", { consent: true });
     await prisma.phone.create({ data: { e164: "+491701112223", contactId: c.id } });
     await prisma.contact.update({ where: { id: c.id }, data: { ownerId: owner.id } });
 
     const at = new Date("2026-12-01T09:00:00Z");
-    expect(await setLeadStatus(agentId, c.id, "CALLBACK", { callbackAt: at })).toEqual({ ok: true });
+    expect(await setLeadStatus(agentId, c.id, "MEETING_SCHEDULED", { callbackAt: at })).toEqual({ ok: true });
+    expect(await setLeadStatus(agentId, c.id, "CALLBACK", { callbackAt: at })).toEqual({ ok: false, error: "INVALID" }); // „Rückruf“ gibt es nicht mehr
     expect(await prisma.task.findFirst({ where: { contactId: c.id } })).toMatchObject({ assigneeId: owner.id, dueAt: at, type: "CALLBACK" });
 
     await setLeadStatus(agentId, c.id, "DO_NOT_CALL");
     expect((await prisma.doNotCall.findMany()).map((d) => d.e164).sort()).toEqual(["+491701112223", "+493514000137"]);
     expect(await prisma.auditLog.count({ where: { action: "lead_status", entityId: c.id } })).toBe(2);
     const hist = await prisma.activity.findMany({ where: { contactId: c.id, type: "STATUS_CHANGE" }, orderBy: { createdAt: "asc" } });
-    expect(hist.map((h) => (h.data as { to: string }).to)).toEqual(["CALLBACK", "DO_NOT_CALL"]);
+    expect(hist.map((h) => (h.data as { to: string }).to)).toEqual(["MEETING_SCHEDULED", "DO_NOT_CALL"]);
     expect(await setLeadStatus(agentId, c.id, "NEW")).toEqual({ ok: false, error: "INVALID" });
   });
 

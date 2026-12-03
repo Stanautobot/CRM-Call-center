@@ -631,7 +631,7 @@ export const de = {
     NO_ANSWER: "Nicht erreicht",
     CALLBACK: "Rückruf",
     INTERESTED: "Interessiert",
-    MEETING_SCHEDULED: "Termin vereinbart",
+    MEETING_SCHEDULED: "Termin (Rückruf)",
     OFFER_SENT: "Angebot gesendet",
     EMAIL_SENT: "E-Mail gesendet",
     INVOICE_SENT: "Rechnung gesendet",

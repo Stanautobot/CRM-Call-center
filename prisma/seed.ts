@@ -291,7 +291,7 @@ async function main() {
   });
 
   // Demo-Lead-Status direkt setzen (früher aus Demo-Anrufen abgeleitet; das CRM erfasst keine Anrufe mehr)
-  const demoStatuses = ["NO_ANSWER", "CALLBACK", "INTERESTED", "NOT_INTERESTED", "NO_ANSWER", "MEETING_SCHEDULED", "WON", "INTERESTED"] as const;
+  const demoStatuses = ["NO_ANSWER", "MEETING_SCHEDULED", "INTERESTED", "NOT_INTERESTED", "NO_ANSWER", "MEETING_SCHEDULED", "WON", "INTERESTED"] as const;
   for (const [i, c] of contacts.entries()) {
     const at = new Date(Date.now() - (i + 1) * 2 * HOUR);
     await prisma.contact.update({ where: { id: c.id }, data: { leadStatus: demoStatuses[i % demoStatuses.length], leadStatusAt: at, lastContactAt: at } });
@@ -322,8 +322,8 @@ async function main() {
       },
     });
   }
-  // Rückruf-Erinnerungen nur für Leads im Status „Rückruf“ (gleiche Regel wie im Betrieb)
-  await prisma.$executeRawUnsafe(`UPDATE "Task" t SET status = 'DONE', "doneAt" = NOW() FROM "Contact" c WHERE t."contactId" = c.id AND t.type = 'CALLBACK' AND t.status = 'OPEN' AND c."leadStatus" <> 'CALLBACK'`);
+  // Rückruf-Erinnerungen nur für Leads im Status „Termin“ (gleiche Regel wie im Betrieb)
+  await prisma.$executeRawUnsafe(`UPDATE "Task" t SET status = 'DONE', "doneAt" = NOW() FROM "Contact" c WHERE t."contactId" = c.id AND t.type = 'CALLBACK' AND t.status = 'OPEN' AND c."leadStatus" <> 'MEETING_SCHEDULED'`);
 
   // einige Leads haben bereits eine E-Mail bekommen
   const inProgress = await prisma.contact.findMany({ where: { leadStatus: "INTERESTED" }, take: 4, select: { id: true } });

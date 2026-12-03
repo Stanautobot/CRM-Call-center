@@ -131,19 +131,22 @@ test("Status „Bestellung“ steht zuletzt, ist grün und hat eine eigene Kache
   await page.goto("/agent/leads?status=NEW");
   const opOptions = await page.locator('[data-testid="lead-table"] > tr[data-lead]').first().getByTestId("lead-status").locator("option").allTextContents();
   expect(opOptions).not.toContain("Bestellung");
-  expect(opOptions.at(-1)).toBe("Rechnung gesendet");
+  // Ablauf endet (ohne „Bestellung“) mit „Rechnung gesendet“, danach abgetrennt die negativen Status
+  expect(opOptions.slice(-5)).toEqual(["Rechnung gesendet", "──────────", "Kein Interesse", "Falsche Nummer", "Nicht anrufen"]);
+  expect(opOptions).not.toContain("Rückruf");
   expect(opOptions).not.toContain("Gewonnen");
   await page.goto("/agent");
   const tile = page.getByTestId("lead-buckets").getByRole("link", { name: /Bestellung/ });
   await expect(tile).toHaveClass(/green/);
   await page.goto("/agent/leads");
   const chips = page.getByTestId("status-filter").getByRole("link");
-  await expect(chips.last()).toContainText("Bestellung");
-  await expect(chips.last()).toHaveClass(/green/);
-  // Reihenfolge = Ablauf: … → Angebot → Rechnung → Bestellung; alle Status in einer Zeile (1280 px)
+  const won = chips.filter({ hasText: "Bestellung" });
+  await expect(won).toHaveClass(/green/);
+  // Reihenfolge = Ablauf: … → Angebot → Rechnung → Bestellung, dann die negativen; alle Status in einer Zeile (1280 px)
   const order = await page.getByTestId("status-filter").locator("[data-status-filter]").evaluateAll((els) => els.map((e) => e.getAttribute("data-status-filter")));
-  expect(order.slice(-4)).toEqual(["EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"]);
-  expect(order).toHaveLength(12);
+  expect(order.slice(4, 8)).toEqual(["EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"]);
+  expect(order.slice(-3)).toEqual(["NOT_INTERESTED", "WRONG_NUMBER", "DO_NOT_CALL"]);
+  expect(order).toHaveLength(11);
   await page.setViewportSize({ width: 1280, height: 800 });
   const fit = await page.getByTestId("status-filter").evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, h: el.clientHeight }));
   expect(fit.sw).toBeLessThanOrEqual(fit.cw);
@@ -341,7 +344,8 @@ test("Administrator setzt „Bestellung“ von Hand → beim Operator gesperrt m
   await admin.goto(`/agent/leads?q=${lead.customerNo}`);
   const aRow = admin.locator(`tr[data-lead="${lead.id}"]`);
   const adminOptions = await aRow.getByTestId("lead-status").locator("option").allTextContents();
-  expect(adminOptions.at(-1)).toBe("Bestellung");
+  // „Bestellung“ schließt den Ablauf ab; danach nur die abgetrennten negativen Status
+  expect(adminOptions.slice(-5)).toEqual(["Bestellung", "──────────", "Kein Interesse", "Falsche Nummer", "Nicht anrufen"]);
   await aRow.getByTestId("lead-status").selectOption("WON");
   await expect.poll(async () => (await db.contact.findUniqueOrThrow({ where: { id: lead.id } })).orderStage).toBe("PAID");
 

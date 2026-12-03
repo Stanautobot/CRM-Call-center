@@ -3,29 +3,10 @@ import type { Disposition, LeadStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 
+import { CALLBACK_STATUS, MANUAL_STATUSES } from "./status-order";
+export { CALLBACK_STATUS, CLOSED_STATUSES, FLOW_STATUSES, LEAD_BUCKETS, MANUAL_STATUSES, STATUS_ORDER } from "./status-order";
+
 type Tx = Prisma.TransactionClient;
-
-/** Startseite: Kacheln (Reihenfolge wie im Entwurf), „Bestellung“ (WON) zuletzt und grün. */
-export const LEAD_BUCKETS: LeadStatus[] = ["NEW", "NO_ANSWER", "CALLBACK", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON"];
-
-/** Auswahl im Dropdown (manuell setzbar). NEW ist nur Ausgangszustand. */
-export const MANUAL_STATUSES: LeadStatus[] = [
-  // Reihenfolge = Ablauf: Ergebnisse des Anrufs (auch negative), dann Verkaufszyklus bis „Bestellung“ (zuletzt)
-  "NO_ANSWER",
-  "CALLBACK",
-  "NOT_INTERESTED",
-  "WRONG_NUMBER",
-  "DO_NOT_CALL",
-  "INTERESTED",
-  "MEETING_SCHEDULED",
-  "EMAIL_SENT",
-  "OFFER_SENT",
-  "INVOICE_SENT",
-  "WON", // „Bestellung“ — Abschluss, bewusst zuletzt
-];
-
-/** Anzeige-Reihenfolge aller Status (Filter, Statistik): „Bestellung“ zuletzt. */
-export const STATUS_ORDER: LeadStatus[] = ["NEW", ...MANUAL_STATUSES];
 
 /** Anrufergebnis → Lead-Status. null = Status bleibt (z. B. Support-Anruf). */
 export function leadStatusForDisposition(d: Disposition): LeadStatus | null {
@@ -35,7 +16,7 @@ export function leadStatusForDisposition(d: Disposition): LeadStatus | null {
     case "VOICEMAIL":
       return "NO_ANSWER";
     case "CALLBACK":
-      return "CALLBACK";
+      return CALLBACK_STATUS;
     case "NOT_INTERESTED":
       return "NOT_INTERESTED";
     case "WRONG_NUMBER":
@@ -55,6 +36,7 @@ export function dispositionForLeadStatus(s: LeadStatus): Disposition {
     case "NO_ANSWER":
       return "NO_ANSWER";
     case "CALLBACK":
+    case "MEETING_SCHEDULED":
       return "CALLBACK";
     case "WON":
       return "SUCCESS";
@@ -65,7 +47,7 @@ export function dispositionForLeadStatus(s: LeadStatus): Disposition {
     case "DO_NOT_CALL":
       return "DO_NOT_CALL";
     default:
-      return "CONNECTED"; // Interessiert, Termin, Angebot, E-Mail, In Bearbeitung
+      return "CONNECTED"; // Interessiert, Angebot, E-Mail, In Bearbeitung
   }
 }
 
@@ -90,7 +72,7 @@ export async function changeLeadStatusTx(
   });
   if (to === "WON") await tx.contact.updateMany({ where: { id: c.id, orderStage: null }, data: { orderStage: "PAID" } });
   // Rückruf-Erinnerung ist erledigt, sobald der Lead einen anderen Status bekommt
-  if (to !== "CALLBACK") await closeOpenCallbacks(tx, c.id, now);
+  if (to !== CALLBACK_STATUS) await closeOpenCallbacks(tx, c.id, now);
   if (c.leadStatus !== to) {
     await tx.activity.create({ data: { contactId: c.id, userId, type: "STATUS_CHANGE", data: { from: c.leadStatus, to, via }, createdAt: now } });
   }
@@ -98,7 +80,7 @@ export async function changeLeadStatusTx(
 
 export type LeadError = "NOT_FOUND" | "INVALID" | "DO_NOT_CALL" | "NO_CONSENT";
 
-/** Manuelle Änderung im Dropdown. DO_NOT_CALL → Sperrliste, CALLBACK → Rückruf-Aufgabe. */
+/** Manuelle Änderung im Dropdown. DO_NOT_CALL → Sperrliste, „Termin“ → Rückruf-Aufgabe zum gewählten Zeitpunkt. */
 export async function setLeadStatus(
   userId: string,
   contactId: string,
@@ -119,7 +101,7 @@ export async function setLeadStatus(
         await tx.doNotCall.upsert({ where: { e164: p.e164 }, update: {}, create: { e164: p.e164, reason: "Lead-Status: Nicht mehr anrufen", createdBy: userId } });
       }
     }
-    if (status === "CALLBACK") {
+    if (status === CALLBACK_STATUS) {
       await closeOpenCallbacks(tx, c.id, now); // neuer Termin ersetzt den alten
       await tx.task.create({
         data: {

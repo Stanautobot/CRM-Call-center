@@ -31,7 +31,7 @@ test("Startseite: Kacheln „Meine Leads“ mit Anzahl aus der DB → Klick öff
   await login(page, "agent1@demo.local");
   await expect(page.getByTestId("operator-name")).toHaveText("Operator Anna");
   const id = await agentId("agent1@demo.local");
-  for (const s of ["NEW", "NO_ANSWER", "CALLBACK", "OFFER_SENT", "EMAIL_SENT"] as const) {
+  for (const s of ["NEW", "NO_ANSWER", "MEETING_SCHEDULED", "INTERESTED", "OFFER_SENT", "EMAIL_SENT"] as const) {
     expect(await bucket(page, s)).toBe(await db.contact.count({ where: { ownerId: id, leadStatus: s, deletedAt: null } }));
   }
   await page.getByTestId("lead-buckets").getByRole("link", { name: /Nicht erreicht/ }).click();
@@ -336,4 +336,36 @@ test("Fünfstellige Kundennummer: in Tabelle, Karte und Suche", async ({ page })
   await expect(row(page, id)).toBeVisible();
   const all = await db.contact.findMany({ select: { customerNo: true } });
   expect(new Set(all.map((x) => x.customerNo)).size).toBe(all.length);
+});
+
+test("„Termin“ = einziger Rückruf-Status: Datum und Uhrzeit wählen, später über ⏰ ändern; kein „Rückruf“ mehr in Filter und Startseite", async ({ page }) => {
+  await login(page, "agent2@demo.local");
+  await expect(page.getByText("Eingehender Anruf")).toHaveCount(0);
+  await expect(page.getByTestId("bucket-MEETING_SCHEDULED")).toBeVisible();
+  await expect(page.getByTestId("bucket-CALLBACK")).toHaveCount(0);
+  const lead = await db.contact.findFirstOrThrow({
+    where: { owner: { email: "agent2@demo.local" }, deletedAt: null, leadStatus: { in: ["NEW", "NO_ANSWER", "INTERESTED"] } },
+  });
+  await page.goto(`/agent/leads?q=${lead.customerNo}`);
+  await expect(page.locator('[data-status-filter="CALLBACK"]')).toHaveCount(0);
+  const order = await page.getByTestId("status-filter").locator("[data-status-filter]").evaluateAll((l) => l.map((x) => x.getAttribute("data-status-filter")));
+  expect(order).toEqual(["NEW", "NO_ANSWER", "MEETING_SCHEDULED", "INTERESTED", "EMAIL_SENT", "OFFER_SENT", "INVOICE_SENT", "WON", "NOT_INTERESTED", "WRONG_NUMBER", "DO_NOT_CALL"]);
+
+  const r = row(page, lead.id);
+  await r.getByTestId("lead-status").selectOption("MEETING_SCHEDULED");
+  await expect(r.getByTestId("callback-picker")).toBeVisible();
+  await r.getByTestId("callback-at").fill("2030-05-14T15:30");
+  await r.getByTestId("callback-save").click();
+  await expect(r.getByTestId("callback-due")).toContainText("14.05.30, 15:30");
+  await expect(r.getByTestId("lead-status")).toHaveValue("MEETING_SCHEDULED");
+  const task = await db.task.findFirstOrThrow({ where: { contactId: lead.id, type: "CALLBACK", status: "OPEN" } });
+  expect(task.dueAt.toISOString()).toBe("2030-05-14T13:30:00.000Z");
+
+  // Termin verschieben
+  await r.getByTestId("callback-due").click();
+  await expect(r.getByTestId("callback-at")).toHaveValue("2030-05-14T15:30");
+  await r.getByTestId("callback-at").fill("2030-05-15T09:00");
+  await r.getByTestId("callback-save").click();
+  await expect(r.getByTestId("callback-due")).toContainText("15.05.30, 09:00");
+  expect(await db.task.count({ where: { contactId: lead.id, type: "CALLBACK", status: "OPEN" } })).toBe(1);
 });

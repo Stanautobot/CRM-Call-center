@@ -4,8 +4,6 @@ import { fmt, getDictionary } from "@/i18n";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Kpi } from "@/components/reports/kpi";
-import { InboundLookup } from "@/components/calls/inbound-lookup";
-import { inboundLabels } from "@/components/calls/labels";
 import { AgentHeader } from "@/components/leads/agent-header";
 import { LEAD_BUCKETS, leadCounts, orderStageCounts } from "@/modules/leads/status";
 import { agentContext } from "@/modules/leads/agent-context";
@@ -18,7 +16,7 @@ import { cn } from "@/lib/cn";
 
 type SP = { period?: string; forbidden?: string };
 
-/** Startseite = Dashboard des Operators: eingehender Anruf, Kennzahlen im Zeitraum, Verkaufszyklus, fällige Rückrufe, letzte Aktionen. */
+/** Startseite = Dashboard des Operators: Kennzahlen im Zeitraum, Verkaufszyklus, fällige Rückrufe, letzte Aktionen. */
 export default async function AgentHome({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireRole("AGENT", "SUPERVISOR", "ADMIN");
   const { t, locale } = await getDictionary();
@@ -48,13 +46,6 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
   return (
     <AppShell user={user} forbidden={sp.forbidden === "1"}>
       <AgentHeader t={t} name={ctx.me.name} role={user.role} status={ctx.me.status} active="home" />
-
-      <details className="mb-5 rounded-lg border border-slate-200 bg-white p-3" open>
-        <summary className="cursor-pointer text-sm font-medium text-slate-700">📞 {t.home.inbound}</summary>
-        <div className="mt-3">
-          <InboundLookup labels={inboundLabels(t)} />
-        </div>
-      </details>
 
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-lg font-semibold">{D.title}</h2>
@@ -92,7 +83,7 @@ export default async function AgentHome({ searchParams }: { searchParams: Promis
       </div>
 
       <h2 className="mb-2 text-lg font-semibold">{D.pipeline}</h2>
-      <ul className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-9" data-testid="lead-buckets">
+      <ul className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" data-testid="lead-buckets">
         {LEAD_BUCKETS.map((b) => (
           <li key={b}>
             <Link
