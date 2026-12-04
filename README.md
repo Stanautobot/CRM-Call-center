@@ -28,7 +28,9 @@ Für die Tests werden zwei zusätzliche, leere Datenbanken benötigt (einmalig):
 docker compose exec db psql -U crm -c "CREATE DATABASE crm_test;" -c "CREATE DATABASE crm_e2e;"
 ```
 
-### Demo-Zugänge (Passwort `demo1234`)
+### Demo-Zugänge (Passwort `demo1234`, nur lokal)
+
+Das Demo-Passwort funktioniert nur mit `ALLOW_DEMO_PASSWORD=1` (lokal, Tests) — auf Servern ist die Anmeldung damit gesperrt, weil es hier öffentlich steht. Eigener Administrator auf dem Server: `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` (siehe `.env.example`).
 
 | Rolle | E-Mail | Startseite |
 |---|---|---|

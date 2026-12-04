@@ -16,7 +16,7 @@
     "db:reset": "prisma migrate reset --force",
     "test:e2e": "playwright test --trace off",
     "postinstall": "prisma generate",
-    "vercel-build": "prisma generate && DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\" prisma migrate deploy && if [ \"$DEMO_SEED\" = \"1\" ]; then DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\" tsx prisma/seed.ts; fi && next build"
+    "vercel-build": "prisma generate && DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\" prisma migrate deploy && if [ \"$DEMO_SEED\" = \"1\" ]; then DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\" tsx prisma/seed.ts; fi && DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\" node scripts/bootstrap-admin.mjs && next build"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -24,8 +24,8 @@
     "exceljs": "^4.4.0",
     "libphonenumber-js": "^1.13.17",
     "next": "15.5.29",
-    "next-auth": "^5.0.0-beta.29",
-    "nodemailer": "^6.10.1",
+    "next-auth": "5.0.0-beta.32",
+    "nodemailer": "^10.6.3",
     "papaparse": "^5.7.1",
     "react": "19.1.0",
     "react-dom": "19.1.0",
@@ -52,5 +52,10 @@
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
+  },
+  "overrides": {
+    "next-auth": {
+      "nodemailer": "$nodemailer"
+    }
   }
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import { prisma } from "@/lib/db";
 import { resetDb, makeAgent, makeContact } from "@/test/db";
 import { setMessagingForTests } from "@/messaging";
@@ -42,7 +42,7 @@ describe("Nachrichten: echter Versand, Übergabe, kein vorgetäuschter Erfolg (D
 
   it("Eigenes Postfach des Operators: Absender, Antwortadresse und Kopie an ihn; fremde Domain wird nicht verwendet", async () => {
     const sent: Record<string, unknown>[] = [];
-    const transport = { sendMail: async (m: Record<string, unknown>) => (sent.push(m), { messageId: "x" }) } as unknown as nodemailer.Transporter;
+    const transport = { sendMail: async (m: Record<string, unknown>) => (sent.push(m), { messageId: "x" }) } as unknown as Transporter;
     setMessagingForTests({ EMAIL: smtpProvider({ SMTP_FROM: "Firma <crm@firma.de>" } as unknown as NodeJS.ProcessEnv, transport) });
     await prisma.user.update({ where: { id: agentId }, data: { mailFrom: "jonas@firma.de" } });
     expect((await sendMessage(agentId, { contactId, kind: "EMAIL", subject: "s", body: "b" })).ok).toBe(true);
@@ -78,7 +78,7 @@ describe("Nachrichten: echter Versand, Übergabe, kein vorgetäuschter Erfolg (D
   });
 
   it("SMTP-Fehler → FAILED in der Historie, Status bleibt", async () => {
-    const broken = { sendMail: async () => { throw new Error("535 auth failed"); } } as unknown as nodemailer.Transporter;
+    const broken = { sendMail: async () => { throw new Error("535 auth failed"); } } as unknown as Transporter;
     setMessagingForTests({ EMAIL: smtpProvider({ SMTP_FROM: "x@y.de" } as unknown as NodeJS.ProcessEnv, broken) });
     expect(await sendMessage(agentId, { contactId, kind: "EMAIL", subject: "s", body: "b" })).toMatchObject({ ok: false, error: "SEND_FAILED", detail: "535 auth failed" });
     expect((await prisma.activity.findFirstOrThrow()).delivery).toBe("FAILED");

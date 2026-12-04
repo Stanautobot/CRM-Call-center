@@ -15,6 +15,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}/login`,
     reuseExistingServer: false,
     timeout: 300_000,
-    env: { DATABASE_URL: E2E_DB, AUTH_TRUST_HOST: "true", SKIP_ENV_CHECK: "1", SMTP_HOST: "127.0.0.1", SMTP_PORT: "2525", SMTP_FROM: "crm@e2e.local" }, // Test-DB nutzt Standardpasswort
+    env: { DATABASE_URL: E2E_DB, AUTH_TRUST_HOST: "true", SKIP_ENV_CHECK: "1", ALLOW_DEMO_PASSWORD: "1", SMTP_HOST: "127.0.0.1", SMTP_PORT: "2525", SMTP_FROM: "crm@e2e.local" }, // Test-DB nutzt Standardpasswort
   },
 });

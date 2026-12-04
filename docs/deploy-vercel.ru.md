@@ -43,7 +43,13 @@
 3. Когда статус **Ready** — нажмите **Visit**. Адрес вида `https://crm-call-center-xxxx.vercel.app`.
 
 ## Шаг 5. Вход
-Пароль у всех: `demo1234`
+⚠️ Пароль демо-аккаунтов `demo1234` опубликован в репозитории, поэтому **на сервере вход с ним запрещён** (разрешён только локально с `ALLOW_DEMO_PASSWORD=1`).
+Свой администратор: в Vercel → Settings → Environment Variables задайте
+`ADMIN_BOOTSTRAP_EMAIL` (ваш e-mail или `admin@demo.local`) и `ADMIN_BOOTSTRAP_PASSWORD` (не меньше 12 символов) → Redeploy.
+При сборке этот администратор создаётся (или ему заменяется демо-пароль). Войдите, затем удалите `ADMIN_BOOTSTRAP_PASSWORD` из Vercel.
+Операторам новые пароли выдаёт администратор: адрес `/admin` → «Benutzer» → «Passwort zurücksetzen».
+
+Демо-аккаунты (только для локального запуска):
 
 | Роль | E-mail |
 |---|---|

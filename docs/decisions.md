@@ -384,6 +384,14 @@ Ersetzt die beiden vorherigen Abschnitte vom selben Tag (Anrufleiste, „Status 
 - Jetzt: Kopieren wird im Klick gestartet (ClipboardItem mit Promise), Inhalt aus der Antwort; Rückfall writeText. Hinweis am Knopf: „in Zoiper einfügen (Strg+V / ⌘+V)“ und „Mein Konto → Varianten testen“, um das Link-Format zu finden, bei dem Zoiper die Nummer selbst übernimmt (tel:/sip:/callto:, Format national/00/+).
 - Mit Zadarma-Durchwahl entfällt das Thema: Zadarma wählt selbst.
 
+## Sicherheit: Sofortmaßnahmen (2026-12-04)
+
+- Befund: Repository öffentlich; Demo-Passwort `demo1234` steht in README/Doku; auf dem Teststand liegen echte Kundendaten → jeder hätte sich als `admin@demo.local` anmelden können.
+- Anmeldung mit dem Demo-Passwort ist jetzt überall gesperrt, außer mit `ALLOW_DEMO_PASSWORD=1` (lokal, Tests); die Login-Seite zeigt Demo-Zugänge nur dann. Versuche werden protokolliert (`login_demo_password_blocked`) und zählen für die Sperre nach Fehlversuchen.
+- Eigener Administrator ohne Datenbankzugriff: `ADMIN_BOOTSTRAP_EMAIL` + `ADMIN_BOOTSTRAP_PASSWORD` (≥ 12 Zeichen) in Vercel → `scripts/bootstrap-admin.mjs` im Build (nach dem Seed): legt den Administrator an oder ersetzt nur ein noch bestehendes Demo-Passwort; ein später selbst geändertes Passwort bleibt. Danach die Variable löschen.
+- Abhängigkeiten: next-auth 5.0.0-beta.32 (@auth/core 0.41.3, kritische Lücke), nodemailer 10.6.3 (SMTP-Injection, Adress-Auslegung); `overrides` setzt das gepatchte nodemailer auch bei next-auth ein (dort nur für den nicht genutzten E-Mail-Login). Offen (nur Build-Zeit / nicht genutzt, Major-Updates): prisma 7 (deepmerge-ts, effect), next 16 (postcss), exceljs (uuid).
+- Beim Auftraggeber: Repository privat stellen, `DEMO_SEED` entfernen, Vercel Deployment Protection, Zadarma-Schlüssel und ggf. `AUTH_SECRET` erneuern.
+
 ## Testzugang (offen)
 
 - Öffentlicher Test-Link aus der Entwicklungsumgebung (Tunnel) ist dort nicht erlaubt. Optionen: lokal starten, Test-Server in DE (z. B. Hetzner) oder Tunnel nach ausdrücklicher Freigabe. Entscheidung steht aus.

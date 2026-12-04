@@ -7,7 +7,8 @@ const DEMO = ["agent1@demo.local", "supervisor@demo.local", "admin@demo.local"];
 
 export default async function LoginPage() {
   const { locale, t } = await getDictionary();
-  const showDemo = process.env.NODE_ENV !== "production" || process.env.SHOW_DEMO_LOGINS === "1";
+  // Demo-Zugänge nur zeigen, wo das Demo-Passwort überhaupt erlaubt ist (lokal/Tests)
+  const showDemo = process.env.ALLOW_DEMO_PASSWORD === "1" && (process.env.NODE_ENV !== "production" || process.env.SHOW_DEMO_LOGINS === "1");
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#f7f4ef] p-4">
       <div className="w-full max-w-sm space-y-4">

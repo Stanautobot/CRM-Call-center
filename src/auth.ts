@@ -6,6 +6,7 @@ import { authConfig } from "./auth.config";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { isBlocked, recordFailure, resetFailures } from "@/lib/rate-limit";
+import { isDemoPassword } from "@/lib/demo-password";
 
 const schema = z.object({ email: z.string().email(), password: z.string().min(1) });
 
@@ -22,6 +23,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const keys = { email, ip };
         if (isBlocked(keys)) {
           await audit({ action: "login_blocked", entityType: "User", meta: { email }, ip });
+          throw new CredentialsSignin();
+        }
+        // Öffentlich bekanntes Demo-Passwort nur lokal/in Tests (ALLOW_DEMO_PASSWORD=1) — nie auf einem Server mit echten Daten
+        if (isDemoPassword(parsed.data.password)) {
+          recordFailure(keys);
+          await audit({ action: "login_demo_password_blocked", entityType: "User", meta: { email }, ip });
           throw new CredentialsSignin();
         }
         const user = await prisma.user.findUnique({ where: { email } });
